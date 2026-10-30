@@ -146,7 +146,7 @@ const answerSchema = Type.Object({
   nodeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited note or entity IDs returned by this session's read-tool results." })),
   edgeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited edge IDs returned by this session's read-tool results." })),
   unprocessedIds: Type.Optional(Type.Array(Type.String(), { description: "Cited raw evidence chunk IDs returned by this session's read-tool results." })),
-});
+}, { additionalProperties: false });
 export function createRecallWorkflow(d: WorkflowDependencies, guidance: string): RecallWorkflow {
   const systemPrompt = `${recallPrompt}\n\n${guidance}`;
   return { async run(question, signal, hints = []) {

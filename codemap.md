@@ -108,13 +108,13 @@ Ships the knowledge tools as a pi package: one idiomatic extension file per tool
 
 **Dependencies:** Core for domain types, Storage for persistence, Embeddings for self-initialized storage
 
-**Files:** `packages/pi-second-brain/**`, `tests/knowledge.test.ts`
+**Files:** `packages/pi-second-brain/**`, `tests/knowledge.test.ts`, `tests/knowledge-schemas.test.ts`
 
 ### Agent runtime (`src/agent-runtime/`)
 
 Adapts Pi AgentSession to isolated, request-scoped workflow runs.
 
-**Responsibilities:** model selection, isolated file-backed sessions in per-workflow server directories, private transcript storage, extension loading from the configured package path, tool activation by name, closed Codemode loadouts, custom tools such as answerRecall, event observation and structured result collection, cancellation, disposal
+**Responsibilities:** model selection, isolated file-backed sessions in per-workflow server directories, private transcript storage, extension loading from the configured package path, tool activation by name, closed direct-tool loadouts without Codemode, MCP, or tool discovery, custom tools such as answerRecall, event observation and structured result collection, cancellation, disposal
 
 **Dependencies:** Core for workflow model references, the Pi package for discovered tools, Pi SDK for session execution
 

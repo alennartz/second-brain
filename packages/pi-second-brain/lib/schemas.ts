@@ -13,7 +13,7 @@ export const nodeFieldsSchema = Type.Object({
   content: Type.Optional(text),
   source: Type.Optional(Type.String()),
   summary: Type.Optional(Type.String()),
-}, { description: "Optional field updates applied to the surviving node." });
+}, { additionalProperties: false, description: "Optional field updates applied to the surviving node." });
 
 export const nodeSchema = Type.Object({
   id: nodeId,
@@ -63,7 +63,7 @@ export const storeNodeInput = Type.Union([
 export type StoreNodeInput = Static<typeof storeNodeInput>;
 export const storeNodeOutput = nodeSchema;
 
-export const storeEdgeInput = Type.Object({ fromId: nodeId, toId: nodeId, edgeType, context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })) });
+export const storeEdgeInput = Type.Object({ fromId: nodeId, toId: nodeId, edgeType, context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })) }, { additionalProperties: false });
 export const storeEdgeOutput = Type.Union([
   Type.Object({ status: Type.Literal("created"), edge: edgeSchema }),
   Type.Object({ status: Type.Literal("skipped"), reason: Type.Union([Type.Literal("self-edge"), Type.Literal("duplicate")]), edge: Type.Optional(edgeSchema) }),
@@ -81,40 +81,40 @@ export const updateNodeInput = Type.Object({
   ], { description: "Node field to edit. Read the node first and choose a field allowed by its kind." }),
   oldText: Type.String({ minLength: 1, description: "Existing text to replace; must match exactly once." }),
   newText: Type.String({ description: "Replacement text." }),
-});
+}, { additionalProperties: false });
 export const updateNodeOutput = nodeSchema;
 
-export const searchMemoryInput = Type.Object({ query: Type.String({ minLength: 1, description: "Text to search for." }), limit });
+export const searchMemoryInput = Type.Object({ query: Type.String({ minLength: 1, description: "Text to search for." }), limit }, { additionalProperties: false });
 export const searchMemoryOutput = Type.Object({ nodes: Type.Array(nodeSchema), unprocessed: Type.Array(raw) });
 
-export const getNodeInput = Type.Object({ id: nodeId });
+export const getNodeInput = Type.Object({ id: nodeId }, { additionalProperties: false });
 export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
 
-export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit });
+export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit }, { additionalProperties: false });
 export const exploreGraphOutput = graph;
 
-export const findSimilarInput = Type.Object({ id: nodeId, limit });
+export const findSimilarInput = Type.Object({ id: nodeId, limit }, { additionalProperties: false });
 export const findSimilarOutput = Type.Array(nodeSchema);
 
-export const findUnlinkedCooccurrencesInput = Type.Object({ limit });
+export const findUnlinkedCooccurrencesInput = Type.Object({ limit }, { additionalProperties: false });
 export const findUnlinkedCooccurrencesOutput = Type.Array(Type.Object({ fromId: nodeId, toId: nodeId, sharedNoteIds: Type.Array(nodeId) }));
 
 export const mergeNodesInput = Type.Object({
   survivorId: Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Node kept after the merge." }),
   loserIds: Type.Array(Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
   survivorFields: Type.Optional(nodeFieldsSchema),
-});
+}, { additionalProperties: false });
 export const mergeNodesOutput = Type.Object({ survivor: nodeSchema, removedIds: Type.Array(nodeId) });
 
 export const mergeEdgesInput = Type.Object({
   survivorId: Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge kept after the merge." }),
   loserIds: Type.Array(Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
   context: Type.Optional(Type.String({ description: "Optional context recorded on the surviving edge." })),
-});
+}, { additionalProperties: false });
 export const mergeEdgesOutput = Type.Object({ survivor: edgeSchema, removedIds: Type.Array(edgeId) });
 
-export const removeEdgeInput = Type.Object({ id: edgeId });
+export const removeEdgeInput = Type.Object({ id: edgeId }, { additionalProperties: false });
 export const removeEdgeOutput = Type.Object({ id: edgeId, removed: Type.Boolean() });
 
-export const renameEdgeTypeInput = Type.Object({ fromType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Existing relationship type." }), toType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "New relationship type." }) });
+export const renameEdgeTypeInput = Type.Object({ fromType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Existing relationship type." }), toType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "New relationship type." }) }, { additionalProperties: false });
 export const renameEdgeTypeOutput = Type.Object({ renamed: Type.Integer(), merged: Type.Integer() });

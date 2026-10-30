@@ -131,6 +131,9 @@ describe("KnowledgeGraph", () => {
     expect(result.map(n => n.id)).toEqual([b.id]);
     expect(JSON.stringify(result)).not.toContain("embedding");
   }));
+  test("rejects unsupported suggestion scope instead of ignoring it", () => run(async g => {
+    await expect(g.findUnlinkedCooccurrences({ id: "entity:a" } as never)).rejects.toThrow("Invalid findUnlinkedCooccurrences input");
+  }));
   test("discovers cooccurring nodes and excludes already linked pairs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const note = await g.storeNode({ kind: "note", content: "Ada met Grace" });

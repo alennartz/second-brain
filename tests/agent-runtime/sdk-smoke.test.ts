@@ -6,6 +6,7 @@ import {
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
+  getCurrentTools,
   type FauxProviderHandle,
   type FauxResponseStep,
 } from "@earendil-works/pi-ai";
@@ -252,14 +253,16 @@ describe("SDK-backed agent runtime seam", () => {
     });
   });
 
-  test("lets a Codemode script consume structured domain-tool results", async () => {
+  test("lets direct tool calls consume earlier structured results", async () => {
     const domain = createDomainFixture();
-    const script = `const found = await tools.searchMemory({ query: "ideas" });\nreturn await tools.selectNode({ nodeId: found.nodes[0] });`;
     await withRuntime(
-      [fauxAssistantMessage(fauxToolCall("codemode", { code: script })), fauxAssistantMessage("complete")],
+      [
+        fauxAssistantMessage(fauxToolCall("searchMemory", { query: "ideas" })),
+        fauxAssistantMessage(fauxToolCall("selectNode", { nodeId: "node-for:ideas" })),
+        fauxAssistantMessage("complete"),
+      ],
       async ({ runtime }) => {
         const result = await runtime.run(request(domain.tools));
-
         expect(result.settled).toBe(true);
         expect(domain.searchCalls).toEqual(["ideas"]);
         expect(domain.selectedNodeIds).toEqual(["node-for:ideas"]);
@@ -267,34 +270,23 @@ describe("SDK-backed agent runtime seam", () => {
     );
   });
 
-  test("keeps Codemode enabled while closing filesystem, shell, network, MCP, and model tools", async () => {
+  test("exposes only workflow tools without Codemode, MCP, or discovery", async () => {
     const domain = createDomainFixture();
-    const events: AgentEvent[] = [];
-    const script = [
-      "const absent = ['read', 'bash', 'web_fetch', 'mcp__external__search', 'models'].map(name => {",
-      "try { return typeof tools[name]; } catch (error) { return error.message; }",
-      "});",
-      "return [typeof tools.searchMemory, ...absent].join('|')",
-    ].join(" ");
-    await withRuntime(
-      [fauxAssistantMessage(fauxToolCall("codemode", { code: script })), fauxAssistantMessage("complete")],
-      async ({ runtime }) => {
-        const result = await runtime.run({
-          ...request(domain.tools),
-          onEvent: (event) => events.push(event),
-        });
-
-        expect(result.settled).toBe(true);
-        const serialized = JSON.stringify(events);
-        expect(serialized).toContain("tools.read does not exist");
-        expect(serialized).toContain("tools.bash does not exist");
-        expect(serialized).toContain("tools.web_fetch does not exist");
-        expect(serialized).toContain("tools.mcp__external__search does not exist");
-        expect(serialized).not.toContain('"name":"read"');
-        expect(serialized).not.toContain('"name":"bash"');
-        expect(serialized).not.toContain('"name":"web_fetch"');
-      },
-    );
+    const loadouts: string[][] = [];
+    const response = (context: { messages: readonly { role: string }[] }) => {
+      loadouts.push(getCurrentTools(context.messages).map(tool => tool.name).sort());
+      return fauxAssistantMessage("complete");
+    };
+    const workflows = ["ingest", "recall", "deduplicate", "connect"] as const;
+    await withRuntime(workflows.map(() => response), async ({ runtime }) => {
+      for (const workflow of workflows) {
+        await runtime.run({ ...request(domain.tools), workflow });
+      }
+      for (const names of loadouts) {
+        expect(names).toEqual(domain.tools.map(tool => tool.name).sort());
+      }
+      expect(loadouts).toHaveLength(workflows.length);
+    });
   });
 
   test("reports input schema failures from model-issued tool calls", async () => {

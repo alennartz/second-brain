@@ -38,11 +38,12 @@ until new activity.
 ### Explicit agent capabilities
 
 Pi provides request-scoped file-backed agent sessions. Transcripts live in
-server-owned per-workflow directories and do not carry context between runs. The ingest, recall, and
-dream workflows each receive a closed set of domain tools. Direct tools and
-Codemode share validated structured results. The runtime disables built-in
-filesystem, shell, network, MCP, and persistent-resource capabilities. Codemode
-cannot access the model catalog.
+server-owned per-workflow directories and do not carry context between runs.
+The ingest, recall, and dream workflows each receive a closed set of direct
+domain tools with validated structured results. The runtime loads only explicitly
+configured extensions. Codemode, MCP, tool discovery, filesystem, shell, network,
+and model-catalog tools are unavailable. Input schemas reject undeclared
+parameters, including nested survivor fields.
 
 ### Storage owns search and database details
 

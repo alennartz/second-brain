@@ -1,9 +1,6 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
-  "defaultTools": ["codemode"],
-  "codemode": {
-    "mode": "on"
-  },
+  "defaultTools": [],
   "compaction": {
     "enabled": false
   },

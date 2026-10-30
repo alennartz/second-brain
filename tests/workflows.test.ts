@@ -126,6 +126,7 @@ describe("recall workflow", () => {
     const workflow = createRecallWorkflow(dependencies(async request => {
       const answer = request.customTools!.find(tool => tool.name === "answerRecall")!;
       await expect(answer.execute({ answer: 1 }, new AbortController().signal)).rejects.toThrow();
+      await expect(answer.execute({ answer: "Evidence", unexpected: "ignored" }, new AbortController().signal)).rejects.toThrow();
       return settled;
     }));
     await expect(workflow.run("topic")).rejects.toThrow();

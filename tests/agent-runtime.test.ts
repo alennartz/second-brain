@@ -44,11 +44,11 @@ describe("AgentRuntime", () => {
     expect(f.sessions).toHaveLength(1);
     expect(f.sessions[0]!.disposed).toBe(1);
   });
-  test("uses selected model and only the explicit custom tools with Codemode", async () => {
+  test("uses selected model and only the explicit custom tools", async () => {
     const f = fixture();
     const tool = { name: "searchMemory", description: "search", parameters: Type.Object({}), outputSchema: Type.Object({}), execute: async () => result.toolResults[0]! };
     await f.runtime.run({ ...request, customTools: [tool] });
-    expect(f.options[0]).toMatchObject({ model: request.model, systemPrompt: request.systemPrompt, toolNames: [], customTools: [tool], builtInTools: [], resources: [], codemode: { mode: "on", models: false } });
+    expect(f.options[0]).toMatchObject({ model: request.model, systemPrompt: request.systemPrompt, toolNames: [], customTools: [tool], builtInTools: [], resources: [] });
   });
   test("disposes the session after normal settlement", async () => {
     const f = fixture();

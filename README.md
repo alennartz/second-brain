@@ -139,6 +139,10 @@ Pi reads standard provider credentials. For OpenAI, set `OPENAI_API_KEY`.
 Embeddings use the official OpenAI TypeScript client. Set `OPENAI_BASE_URL` for
 an OpenAI-compatible embedding endpoint.
 
+Server workflows use only their declared direct tools. Codemode, MCP, and tool
+discovery are unavailable. Knowledge-tool inputs reject undeclared parameters.
+Direct Pi sessions retain their own tool configuration.
+
 Each workflow invocation creates a new file-backed Pi session under
 `BRAIN_SESSION_DIR`, in `ingest/`, `recall/`, `deduplicate/`, or `connect/`.
 Sessions remain isolated and are not resumed automatically. Transcripts contain

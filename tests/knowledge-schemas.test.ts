@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { Value } from "@sinclair/typebox/value";
+import type { TSchema } from "@sinclair/typebox";
+import * as schemas from "../packages/pi-second-brain/lib/schemas";
+
+const signatures: [string, TSchema, Record<string, unknown>][] = [
+  ["store entity", schemas.storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
+  ["store note", schemas.storeNodeInput, { kind: "note", content: "Evidence" }],
+  ["store edge", schemas.storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],
+  ["update node", schemas.updateNodeInput, { id: "note:a", field: "content", oldText: "Old", newText: "New" }],
+  ["search", schemas.searchMemoryInput, { query: "Ada" }],
+  ["get node", schemas.getNodeInput, { id: "entity:a" }],
+  ["explore", schemas.exploreGraphInput, { id: "entity:a" }],
+  ["find similar", schemas.findSimilarInput, { id: "entity:a" }],
+  ["suggest edges", schemas.findUnlinkedCooccurrencesInput, {}],
+  ["merge nodes", schemas.mergeNodesInput, { survivorId: "entity:a", loserIds: ["entity:b"] }],
+  ["merge edges", schemas.mergeEdgesInput, { survivorId: "references:a", loserIds: ["references:b"] }],
+  ["remove edge", schemas.removeEdgeInput, { id: "references:a" }],
+  ["rename edge type", schemas.renameEdgeTypeInput, { fromType: "mentions", toType: "references" }],
+];
+
+for (const [name, schema, args] of signatures) {
+  test(`${name} accepts declared arguments and rejects additional parameters`, () => {
+    expect(Value.Check(schema, args)).toBe(true);
+    expect(Value.Check(schema, { ...args, unexpected: "ignored" })).toBe(false);
+  });
+}
+
+test("suggest edges rejects an unsupported node scope", () => {
+  expect(Value.Check(schemas.findUnlinkedCooccurrencesInput, { limit: 10 })).toBe(true);
+  expect(Value.Check(schemas.findUnlinkedCooccurrencesInput, { id: "entity:a" })).toBe(false);
+});
+
+test("merge nodes rejects undeclared survivor fields", () => {
+  const args = { survivorId: "entity:a", loserIds: ["entity:b"], survivorFields: { name: "Ada" } };
+  expect(Value.Check(schemas.mergeNodesInput, args)).toBe(true);
+  expect(Value.Check(schemas.mergeNodesInput, { ...args, survivorFields: { ...args.survivorFields, unexpected: "ignored" } })).toBe(false);
+});

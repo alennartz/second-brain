@@ -1,7 +1,7 @@
 import type { TSchema } from "@sinclair/typebox";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { createAgentSession, createCodemodeExtension, DefaultResourceLoader, SessionManager, SettingsManager, type ExtensionFactory, type ModelRuntime, type ToolAnnotations } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager, type ExtensionFactory, type ModelRuntime, type ToolAnnotations } from "@earendil-works/pi-coding-agent";
 import { Value } from "@sinclair/typebox/value";
 import type { ThinkingLevel, WorkflowModelRef } from "../core/config";
 
@@ -56,7 +56,6 @@ export type SessionOptions = {
   persistence: "file";
   builtInTools: readonly never[];
   resources: readonly never[];
-  codemode: { mode: "on"; models: false };
 };
 export interface RuntimeSession {
   prompt(text: string, options: { signal: AbortSignal; onEvent?: (event: AgentEvent) => void }): Promise<AgentRunResult>;
@@ -89,7 +88,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     const termination = { requested: false };
     const customNames = new Set(request.customTools?.map(tool => tool.name) ?? []);
     const customToolCallIds = new Set<string>();
-    const activeTools = ["codemode", ...request.toolNames, ...(request.customTools?.map(tool => tool.name) ?? [])];
+    const activeTools = [...request.toolNames, ...(request.customTools?.map(tool => tool.name) ?? [])];
     const settingsManager = SettingsManager.inMemory({
       compaction: { enabled: false },
       retry: { enabled: false },
@@ -98,8 +97,8 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     const resourceLoader = new DefaultResourceLoader({
       cwd: options.cwd, agentDir: options.agentDir, settingsManager,
       additionalExtensionPaths: [...(options.extensionPaths ?? [])],
-      noSkills: true, noPromptTemplates: true, noThemes: true,
-      extensionFactories: [createCodemodeExtension({ mode: "on", models: false }), createWorkflowPromptExtension(request.systemPrompt)],
+      noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true,
+      extensionFactories: [createWorkflowPromptExtension(request.systemPrompt)],
       agentsFilesOverride: () => ({ agentsFiles: [] }),
       systemPromptOverride: () => undefined,
     });
@@ -148,7 +147,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
       async prompt(text, execution) {
         const unsubscribe = session.subscribe(event => {
           execution.onEvent?.(event as unknown as AgentEvent);
-          if (event.type === "tool_execution_end" && event.toolName !== "codemode" && (!customNames.has(event.toolName) || !customToolCallIds.has(event.toolCallId))) {
+          if (event.type === "tool_execution_end" && (!customNames.has(event.toolName) || !customToolCallIds.has(event.toolCallId))) {
             const result = event.result as { structuredContent?: unknown } | undefined;
             results.push({ toolName: event.toolName, structuredContent: result?.structuredContent ?? result, isError: event.isError });
           }
@@ -174,7 +173,7 @@ export function createAgentRuntime(factory?: SessionFactory): AgentRuntime {
   return { async run(request) {
     const signal = request.signal ?? new AbortController().signal;
     if (signal.aborted) return { settled: true, aborted: true, toolResults: [] };
-    const session = await factory({ workflow: request.workflow, model: request.model, systemPrompt: request.systemPrompt, toolNames: request.toolNames, customTools: [...(request.customTools ?? [])], persistence: "file", builtInTools: [], resources: [], codemode: { mode: "on", models: false } });
+    const session = await factory({ workflow: request.workflow, model: request.model, systemPrompt: request.systemPrompt, toolNames: request.toolNames, customTools: [...(request.customTools ?? [])], persistence: "file", builtInTools: [], resources: [] });
     const cancellation = { pending: Promise.resolve() };
     const abort = () => { cancellation.pending = session.abort(); };
     signal.addEventListener("abort", abort, { once: true });

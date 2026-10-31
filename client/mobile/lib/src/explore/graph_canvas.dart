@@ -411,8 +411,8 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                   ),
                   if (moveEnabled)
                     Positioned(
-                      right: 0,
-                      top: 0,
+                      right: 10,
+                      top: 10,
                       width: _nodeHandleExtent,
                       height: _nodeHandleExtent,
                       child: GestureDetector(

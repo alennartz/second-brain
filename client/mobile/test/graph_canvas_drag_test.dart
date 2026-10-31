@@ -247,6 +247,26 @@ void main() {
     expect(selected, ['entity:first', 'entity:first']);
   });
 
+  testWidgets('six-dot grip stays inset from the node border', (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final card = find
+        .ancestor(
+          of: find.text('First'),
+          matching: find.byType(Card),
+        )
+        .first;
+    final icon = find.descendant(
+      of: find.byTooltip('Move First'),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    final cardRect = tester.getRect(card);
+    final iconRect = tester.getRect(icon);
+    expect(cardRect.right - iconRect.right, greaterThan(1));
+    expect(iconRect.top - cardRect.top, greaterThan(1));
+  });
+
   testWidgets('accessibility scroll moves a memory without panning',
       (tester) async {
     final semantics = tester.ensureSemantics();

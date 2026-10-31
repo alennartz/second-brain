@@ -27,7 +27,7 @@ void main() {
   });
 
   test(
-      'capture saves durably and clears composer without waiting for the server',
+      'capture stores local time with its UTC offset and clears composer before delivery',
       () async {
     gateway.intakeGate = Completer<IngestReceipt>();
     workflow.compose('Offline thought');
@@ -35,12 +35,23 @@ void main() {
     expect(workflow.composerText, isEmpty);
     expect(entry.text, 'Offline thought');
     expect(entry.brainId, home);
+    expect(
+      entry.capturedAt,
+      matches(
+          RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?[+-]\d\d:\d\d$')),
+    );
+    final localCaptureTime = now.toLocal();
+    expect(
+      entry.capturedAt.substring(0, entry.capturedAt.length - 6),
+      localCaptureTime.toIso8601String(),
+    );
     expect(DateTime.parse(entry.capturedAt), now);
     await store.close();
     store = await openTestMobileStore('${root.path}/mobile.db');
     final saved = (await store.outbox.pendingAll()).single;
     expect(saved.text, entry.text);
     expect(saved.idempotencyKey, entry.idempotencyKey);
+    expect(saved.capturedAt, entry.capturedAt);
     gateway.intakeGate!.complete(const IngestReceipt(chunksStored: 1));
   });
   test('app open and resume retry pending captures including inactive brains',

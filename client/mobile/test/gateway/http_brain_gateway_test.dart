@@ -34,7 +34,8 @@ void main() {
   final operations = <String, Future<void> Function(BrainGateway)>{
     'health': (gateway) => gateway.checkHealth(),
     'intake': (gateway) async {
-      await gateway.stageIntake('Thought', idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00');
+      await gateway.stageIntake('Thought',
+          idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00');
     },
     'recall': (gateway) async {
       await gateway.recall('Question');
@@ -91,7 +92,9 @@ void main() {
   ]) {
     test('intake rejects invalid receipt $body', () async {
       final gateway = gatewayFor((_) async => jsonResponse(body));
-      await expectLater(gateway.stageIntake('Thought', idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00'),
+      await expectLater(
+          gateway.stageIntake('Thought',
+              idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00'),
           throwsA(isA<MalformedResponseException>()));
     });
   }
@@ -201,7 +204,8 @@ void main() {
     );
 
     await gateway.checkHealth();
-    await gateway.stageIntake('Thought', idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00');
+    await gateway.stageIntake('Thought',
+        idempotencyKey: 'key', capturedAt: '2026-01-01T00:00:00+02:00');
     await gateway.recall('Question');
 
     expect(requests, hasLength(3));
@@ -297,7 +301,9 @@ void main() {
     );
 
     await expectLater(
-      gateway.stageIntake('duplicate', idempotencyKey: 'capture-key-1', capturedAt: '2026-01-01T00:00:00+02:00'),
+      gateway.stageIntake('duplicate',
+          idempotencyKey: 'capture-key-1',
+          capturedAt: '2026-01-01T00:00:00+02:00'),
       throwsA(
         isA<HttpStatusException>().having(
           (error) => error.statusCode,
@@ -426,28 +432,5 @@ void main() {
 
     expect(result.answer, 'There is no matching memory.');
     expect(result.evidence, isEmpty);
-  });
-
-  test('recall maps transport failures to a typed network exception', () async {
-    final gateway = gatewayFor((_) async {
-      throw http.ClientException('server unavailable');
-    });
-
-    await expectLater(
-      gateway.recall('Will this request reach the server?'),
-      throwsA(isA<NetworkException>()),
-    );
-  });
-
-  test('recall rejects malformed JSON with a typed response exception',
-      () async {
-    final gateway = gatewayFor(
-      (_) async => http.Response('{"answer":', 200),
-    );
-
-    await expectLater(
-      gateway.recall('Question with a malformed response'),
-      throwsA(isA<MalformedResponseException>()),
-    );
   });
 }

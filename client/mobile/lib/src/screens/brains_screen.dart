@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../gateway/brain_gateway.dart';
 import '../persistence/models.dart';
 import '../persistence/repositories.dart';
+import '../widgets/notice.dart';
 import 'server_settings_screen.dart';
 
 /// Named Brain profile management and active-profile switching.
@@ -72,7 +73,7 @@ final class _BrainsScreenState extends State<BrainsScreen> {
         const Text('Your connections'),
         if (_notice != null) ...[
           const SizedBox(height: 12),
-          _Notice(message: _notice!),
+          MobileNotice(message: _notice!),
         ],
         const SizedBox(height: 8),
         if (_profiles.isEmpty)
@@ -166,7 +167,7 @@ final class _BrainsScreenState extends State<BrainsScreen> {
         builder: (_) => ServerSettingsScreen(
           initialProfile: profile,
           profileRepository: widget.profiles,
-          gatewayForProfile: _gatewayForExistingProfile(profile),
+          gatewayForProfile: widget.gatewayForProfile,
           onProfileSaved: (saved, healthFailure) {
             _setSaveNotice(healthFailure);
           },
@@ -227,21 +228,6 @@ final class _BrainsScreenState extends State<BrainsScreen> {
     throw StateError('unknown Brain profile: $id');
   }
 
-  BrainGateway Function(BrainProfile) _gatewayForExistingProfile(
-    BrainProfile original,
-  ) {
-    return (saved) => widget.gatewayForProfile(
-          BrainProfile(
-            id: original.id,
-            name: original.name,
-            baseUrl: saved.baseUrl,
-            accessClientId: saved.accessClientId,
-            accessClientSecret: saved.accessClientSecret,
-            status: saved.status,
-          ),
-        );
-  }
-
   void _setSaveNotice(Object? healthFailure) {
     if (!mounted) return;
     setState(() {
@@ -272,24 +258,6 @@ final class _EmptyBrains extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(message),
     );
   }
 }

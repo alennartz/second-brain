@@ -4,7 +4,6 @@ import 'codecs.dart';
 import 'models.dart';
 import 'repositories.dart';
 
-/// SQLite adapter for [AnswerSnapshotRepository].
 final class SqliteAnswerSnapshotRepository implements AnswerSnapshotRepository {
   SqliteAnswerSnapshotRepository(this.database);
 
@@ -19,7 +18,7 @@ final class SqliteAnswerSnapshotRepository implements AnswerSnapshotRepository {
         'brain_id': brainId,
         'question': snapshot.question,
         'answer': snapshot.answer,
-        'answered_at': snapshot.answeredAt.toIso8601String(),
+        'answered_at': encodeTimestamp(snapshot.answeredAt),
         'evidence_json': encodeEvidenceJson(snapshot.evidence),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,

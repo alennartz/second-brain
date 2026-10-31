@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import 'explore_controller.dart';
+import '../gateway/errors.dart';
 import '../persistence/models.dart';
 import '../widgets/memory_labels.dart';
 
@@ -267,15 +268,26 @@ final class _GraphCanvasState extends State<GraphCanvas> {
   }
 
   void _controllerEdgeHandler(String id) {
-    // Canvas interaction is intentionally non-blocking. Screens that want to
-    // follow an edge provide [onSelectEdge] and await controller.followEdge.
     final target = widget.controller;
     if (target == null) return;
-    unawaited(
-      target
-          .followEdge(id)
-          .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
-    );
+    unawaited(_followEdge(target, id));
+  }
+
+  Future<void> _followEdge(
+    ExploreWorkspaceController target,
+    String id,
+  ) async {
+    try {
+      await target.followEdge(id);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = error is BrainClientException
+          ? error.message
+          : 'Could not follow this connection.';
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
   }
 
   Widget _nodeAction(
@@ -628,8 +640,6 @@ final class _GraphViewportState extends State<_GraphViewport> {
         _transform.value.getMaxScaleOnAxis().clamp(.6, 1.4).toDouble());
   }
 
-  /// Keeps the camera still while the user works with visible memories. The
-  /// view moves only when the selection falls outside the viewport.
   void _revealSelected() {
     final selected = widget.selectedNodeId;
     if (selected == null || _viewport.isEmpty) return;
@@ -769,7 +779,6 @@ final class _GraphLayout {
     required this.nodeSizes,
     required this.unloadedSize,
     required this.nodes,
-    required this.unloadedPositions,
     required this.edgeOffsets,
     required this.bounds,
     required this.origin,
@@ -780,7 +789,6 @@ final class _GraphLayout {
   final Map<String, Size> nodeSizes;
   final Size unloadedSize;
   final Map<String, WorkspaceNode> nodes;
-  final Map<String, Offset> unloadedPositions;
   final Map<String, double> edgeOffsets;
   final Rect bounds;
   final Offset origin;
@@ -817,8 +825,6 @@ final class _GraphLayout {
     final components = _graphComponents(state, ids);
 
     if (seeds.isNotEmpty) {
-      // Known positions are the user's mental map. Keep them exact and place
-      // only the new nodes next to their existing neighbors.
       final positions = _incrementalPositions(
         state,
         measurements,
@@ -848,7 +854,6 @@ final class _GraphLayout {
         measurements.sizes,
         measurements.unloadedSize,
         adjacency,
-        const <String, Offset>{},
       );
       positions.addAll(_optimizePositions(
         component.ids,
@@ -856,7 +861,6 @@ final class _GraphLayout {
         measurements.unloadedSize,
         component.edges,
         initial,
-        const <String, Offset>{},
         pinned,
       ));
     }
@@ -892,10 +896,6 @@ final class _GraphLayout {
     for (final id in measurements.ids) {
       current[id] = positions[id] ?? const Offset(56, 56);
     }
-    final unloadedPositions = <String, Offset>{};
-    for (final id in measurements.unloadedIds) {
-      unloadedPositions[id] = current[id]!;
-    }
     final edgeOffsets = _calculateEdgeOffsets(
       state.edges,
       current,
@@ -910,7 +910,6 @@ final class _GraphLayout {
       nodes: Map.unmodifiable({
         for (final item in state.nodes) item.node.id: item,
       }),
-      unloadedPositions: Map.unmodifiable(unloadedPositions),
       edgeOffsets: Map.unmodifiable(edgeOffsets),
       bounds:
           _graphBounds(current, measurements.sizes, measurements.unloadedSize),
@@ -948,9 +947,6 @@ final class _GraphLayout {
       nodeSizes: nodeSizes,
       unloadedSize: unloadedSize,
       nodes: nodes,
-      unloadedPositions: Map.unmodifiable({
-        for (final id in unloadedPositions.keys) id: next[id]!,
-      }),
       edgeOffsets: Map.unmodifiable(_calculateEdgeOffsets(
         edges,
         next,
@@ -968,7 +964,6 @@ final class _GraphLayout {
         nodeSizes: nodeSizes,
         unloadedSize: unloadedSize,
         nodes: nodes,
-        unloadedPositions: unloadedPositions,
         edgeOffsets: edgeOffsets,
         bounds: bounds,
         origin: nextOrigin,
@@ -982,9 +977,6 @@ final class _GraphLayout {
 
   Offset nodePosition(String id) => worldNodePosition(id) + origin;
 
-  Offset unloadedNodePosition(String id) =>
-      (unloadedPositions[id] ?? const Offset(56, 56)) + origin;
-
   Size endpointSize(String id) => nodeSizes[id] ?? unloadedSize;
 
   double edgeOffset(String id) => edgeOffsets[id] ?? 0;
@@ -996,13 +988,11 @@ final class _GraphLayout {
 final class _GraphMeasurements {
   _GraphMeasurements({
     required this.ids,
-    required this.unloadedIds,
     required this.sizes,
     required this.unloadedSize,
   });
 
   final List<String> ids;
-  final List<String> unloadedIds;
   final Map<String, Size> sizes;
   final Size unloadedSize;
 }
@@ -1057,7 +1047,6 @@ _GraphMeasurements _measureGraph(
   ids.addAll(unloadedIds);
   return _GraphMeasurements(
     ids: ids,
-    unloadedIds: unloadedIds,
     sizes: sizes,
     unloadedSize: unloadedSize,
   );
@@ -1128,24 +1117,13 @@ Map<String, Offset> _initialPositions(
   Map<String, Size> sizes,
   Size unloadedSize,
   Map<String, Set<String>> adjacency,
-  Map<String, Offset> seeds,
 ) {
   if (ids.isEmpty) return {};
   final positions = <String, Offset>{};
-  final seededIds = ids.where(seeds.containsKey).toSet();
-  for (final id in seededIds) {
-    positions[id] = seeds[id]!;
-  }
-
   final selected = state.selectedNodeId;
   final focusId =
       selected != null && ids.contains(selected) ? selected : ids.first;
-  final seededCenters = seededIds
-      .map((id) => seeds[id]! + (sizes[id] ?? unloadedSize).center(Offset.zero))
-      .toList();
-  final anchor = seededCenters.isEmpty
-      ? const Offset(360, 260)
-      : seededCenters.reduce((a, b) => a + b) / seededCenters.length.toDouble();
+  const anchor = Offset(360, 260);
 
   final distances = <String, int>{focusId: 0};
   final queue = <String>[focusId];
@@ -1157,13 +1135,10 @@ Map<String, Offset> _initialPositions(
       queue.add(next);
     }
   }
-  final unseeded = ids.where((id) => !seededIds.contains(id)).toList();
-  if (unseeded.contains(focusId)) {
-    positions[focusId] =
-        anchor - (sizes[focusId] ?? unloadedSize).center(Offset.zero);
-  }
+  positions[focusId] =
+      anchor - (sizes[focusId] ?? unloadedSize).center(Offset.zero);
   final groups = <int, List<String>>{};
-  for (final id in unseeded) {
+  for (final id in ids) {
     if (id == focusId) continue;
     final distance = math.max(1, distances[id] ?? 2);
     groups.putIfAbsent(distance, () => []).add(id);
@@ -1201,8 +1176,6 @@ Map<String, Offset> _incrementalPositions(
   ];
   if (newIds.isEmpty) return positions;
 
-  // Attach each new node to its already-placed neighbors. A component with no
-  // placed node gets its own local layout and moves clear of the old graph.
   for (final component in components) {
     final componentNewIds = <String>[
       for (final id in component.ids)
@@ -1212,8 +1185,6 @@ Map<String, Offset> _incrementalPositions(
     final adjacency = _adjacencyForEdges(component.edges, component.ids);
     final hasPlacedNode = component.ids.any(positions.containsKey);
     if (hasPlacedNode) {
-      // Place new nodes in neighbor order so each one attaches to an
-      // already-positioned node even when new nodes connect to each other.
       final remaining = <String>{...componentNewIds};
       while (remaining.isNotEmpty) {
         final deferred = <String>{};
@@ -1258,7 +1229,6 @@ Map<String, Offset> _incrementalPositions(
         sizes,
         unloadedSize,
         adjacency,
-        const <String, Offset>{},
       );
       final optimized = _optimizePositions(
         component.ids,
@@ -1266,7 +1236,6 @@ Map<String, Offset> _incrementalPositions(
         unloadedSize,
         component.edges,
         local,
-        const <String, Offset>{},
         const <String>{},
       );
       final placedBounds = positions.isEmpty
@@ -1282,7 +1251,6 @@ Map<String, Offset> _incrementalPositions(
     }
   }
 
-  // Resolve collisions without ever moving a node the user already knows.
   final endpointSizes = <String, Size>{
     for (final id in measurements.ids) id: sizes[id] ?? unloadedSize,
   };
@@ -1298,7 +1266,6 @@ Map<String, Offset> _optimizePositions(
   Size unloadedSize,
   List<WorkspaceEdge> edges,
   Map<String, Offset> initial,
-  Map<String, Offset> seeds,
   Set<String> pinned,
 ) {
   if (ids.length < 2) return {...initial};
@@ -1319,11 +1286,6 @@ Map<String, Offset> _optimizePositions(
   final initialCenters = <String, Offset>{
     for (final entry in initial.entries)
       entry.key: entry.value + endpointSizes[entry.key]!.center(Offset.zero),
-  };
-  final seedCenters = <String, Offset>{
-    for (final entry in seeds.entries)
-      if (positions.containsKey(entry.key))
-        entry.key: entry.value + endpointSizes[entry.key]!.center(Offset.zero),
   };
   for (var iteration = 0; iteration < 90; iteration++) {
     final forces = <String, Offset>{for (final id in ids) id: Offset.zero};
@@ -1375,17 +1337,10 @@ Map<String, Offset> _optimizePositions(
     }
     final cooling = 1 - iteration / 110;
     for (final id in ids) {
-      if (pinned.contains(id) && seedCenters.containsKey(id)) {
-        positions[id] =
-            seedCenters[id]! - endpointSizes[id]!.center(Offset.zero);
-        continue;
-      }
       var force = forces[id]!;
       final center = positions[id]! + endpointSizes[id]!.center(Offset.zero);
       final initialCenter = initialCenters[id];
       if (initialCenter != null) force += (initialCenter - center) * .5;
-      final seed = seedCenters[id];
-      if (seed != null) force += (seed - center) * .055;
       final distance = force.distance;
       if (distance > 22) force = force / distance * 22;
       positions[id] = positions[id]! + force * cooling;
@@ -1419,34 +1374,23 @@ void _separateOverlaps(
       final firstPinned = pinned.contains(first);
       final secondPinned = pinned.contains(second);
       if (firstPinned && secondPinned) continue;
-      if (overlapX < overlapY) {
-        final direction =
-            (a.dx + firstSize.width / 2) <= (b.dx + secondSize.width / 2)
-                ? -1.0
-                : 1.0;
-        final amount = overlapX + 12;
-        if (firstPinned && !secondPinned) {
-          positions[second] = b + Offset(-direction * amount, 0);
-        } else if (secondPinned && !firstPinned) {
-          positions[first] = a + Offset(direction * amount, 0);
-        } else {
-          positions[first] = a + Offset(direction * amount / 2, 0);
-          positions[second] = b + Offset(-direction * amount / 2, 0);
-        }
+      final horizontal = overlapX < overlapY;
+      final firstCenter = a + firstSize.center(Offset.zero);
+      final secondCenter = b + secondSize.center(Offset.zero);
+      final direction = horizontal
+          ? (firstCenter.dx <= secondCenter.dx ? -1.0 : 1.0)
+          : (firstCenter.dy <= secondCenter.dy ? -1.0 : 1.0);
+      final amount = (horizontal ? overlapX : overlapY) + 12;
+      final displacement = horizontal
+          ? Offset(direction * amount, 0)
+          : Offset(0, direction * amount);
+      if (firstPinned) {
+        positions[second] = b - displacement;
+      } else if (secondPinned) {
+        positions[first] = a + displacement;
       } else {
-        final direction =
-            (a.dy + firstSize.height / 2) <= (b.dy + secondSize.height / 2)
-                ? -1.0
-                : 1.0;
-        final amount = overlapY + 12;
-        if (firstPinned && !secondPinned) {
-          positions[second] = b + Offset(0, -direction * amount);
-        } else if (secondPinned && !firstPinned) {
-          positions[first] = a + Offset(0, direction * amount);
-        } else {
-          positions[first] = a + Offset(0, direction * amount / 2);
-          positions[second] = b + Offset(0, -direction * amount / 2);
-        }
+        positions[first] = a + displacement / 2;
+        positions[second] = b - displacement / 2;
       }
     }
   }

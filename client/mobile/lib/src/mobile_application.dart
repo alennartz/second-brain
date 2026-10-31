@@ -283,7 +283,6 @@ final class _DurableApplicationBootstrap extends StatefulWidget {
 final class _DurableApplicationBootstrapState
     extends State<_DurableApplicationBootstrap> {
   late final MobileWorkflow _workflow;
-  List<BrainProfile> _profiles = const [];
   BrainProfile? _activeProfile;
   String? _healthNotice;
   Object? _startupError;
@@ -296,7 +295,7 @@ final class _DurableApplicationBootstrapState
         createMobileWorkflow(
           store: widget.store,
           gatewayFor: widget.gatewayForProfile,
-          now: () => DateTime.now().toUtc(),
+          now: DateTime.now,
           newKey: widget.createIdempotencyKey,
         );
     unawaited(_loadProfiles());
@@ -358,7 +357,6 @@ final class _DurableApplicationBootstrapState
       }
       if (!mounted) return;
       setState(() {
-        _profiles = profiles;
         _activeProfile = active;
         _loading = false;
       });
@@ -380,10 +378,6 @@ final class _DurableApplicationBootstrapState
       final active = await _findProfile(profile.id);
       if (!mounted) return;
       setState(() {
-        _profiles = [
-          ..._profiles.where((item) => item.id != active.id),
-          active,
-        ];
         _activeProfile = active;
         _healthNotice = healthFailure == null
             ? null

@@ -90,7 +90,6 @@ extension SettingsStoreUrlAccess on SettingsStore {
   }
 }
 
-/// Shared Preferences adapter for [SettingsStore].
 final class SharedPreferencesSettingsStore implements SettingsStore {
   const SharedPreferencesSettingsStore(
     this.preferences, {

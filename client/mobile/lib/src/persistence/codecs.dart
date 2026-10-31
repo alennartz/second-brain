@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import '../capture_time.dart';
 import '../gateway/models.dart';
 import 'models.dart';
 
-/// Encodes a timestamp without dropping its instant or offset.
-String? encodeTimestamp(DateTime? value) => value?.toIso8601String();
+/// Encodes a timestamp without dropping its instant or local UTC offset.
+String? encodeTimestamp(DateTime? value) {
+  if (value == null) return null;
+  return value.isUtc ? value.toIso8601String() : formatCaptureTime(value);
+}
 
 /// Decodes a stored timestamp. A null value remains null.
 DateTime? decodeTimestamp(Object? value) {

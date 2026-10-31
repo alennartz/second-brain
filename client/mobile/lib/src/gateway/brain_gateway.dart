@@ -5,7 +5,7 @@ abstract interface class BrainGateway {
   /// Confirms that the configured server is healthy.
   Future<void> checkHealth();
 
-  /// Stages [text] and returns the number of stored chunks.
+  /// Stages [text] and returns a receipt containing the stored chunk count.
   Future<IngestReceipt> stageIntake(
     String text, {
     required String idempotencyKey,

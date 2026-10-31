@@ -4,6 +4,7 @@ import '../explore/explore_controller.dart';
 import '../gateway/models.dart';
 import '../persistence/models.dart';
 import '../widgets/memory_labels.dart';
+import '../widgets/notice.dart';
 
 /// Detail view for one selected Explore node.
 ///
@@ -124,7 +125,7 @@ final class _GraphNodeDetailScreenState extends State<GraphNodeDetailScreen> {
               ),
             ),
             if (_failure != null) ...[
-              _Notice(message: _messageFor(_failure)),
+              MobileNotice(message: _messageFor(_failure)),
               const SizedBox(height: 12),
             ],
             _NodeHeader(item: item, node: node),
@@ -253,7 +254,7 @@ final class _NodeHeader extends StatelessWidget {
           ),
           if (missing) ...[
             const SizedBox(height: 12),
-            const _Notice(
+            const MobileNotice(
                 message:
                     'This memory was reported missing. Showing cached data.'),
           ],
@@ -314,24 +315,6 @@ final class _ConnectionTile extends StatelessWidget {
           onTap: onTap,
         ),
       ),
-    );
-  }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(message),
     );
   }
 }

@@ -64,10 +64,7 @@ final class ExploreWorkspaceControllerImpl
         _gateway = gateway,
         _resolveGateway = resolveGateway,
         _fetchedAt = initialWorkspace?.fetchedAt,
-        _state = _stateFromWorkspace(initialWorkspace ?? _emptyWorkspace()) {
-    _savedState = _state;
-    _savedFetchedAt = _fetchedAt;
-  }
+        _state = _stateFromWorkspace(initialWorkspace ?? _emptyWorkspace());
 
   /// Loads one profile's workspace without contacting the server.
   static Future<ExploreWorkspaceControllerImpl> load({
@@ -95,16 +92,10 @@ final class ExploreWorkspaceControllerImpl
       _resolveGateway == null ? _gateway : await _resolveGateway();
   DateTime? _fetchedAt;
   ExploreWorkspaceState _state;
-  late ExploreWorkspaceState _savedState;
-  DateTime? _savedFetchedAt;
-
-  // Writes from void clearDeleted calls must retain their order. Later
-  // awaited operations drain this chain before writing their own snapshot.
-  Future<void> _pendingPersistence = Future<void>.value();
+  Future<void> _persistenceTail = Future<void>.value();
   Future<void>? _refreshInFlight;
   int _workspaceGeneration = 0;
   int _navigationGeneration = 0;
-  int _persistenceGeneration = 0;
 
   @override
   ExploreWorkspaceState get state => _state;
@@ -177,31 +168,16 @@ final class ExploreWorkspaceControllerImpl
   @override
   Future<void> refresh() {
     final inFlight = _refreshInFlight;
-    if (inFlight != null) {
-      return inFlight;
-    }
+    if (inFlight != null) return inFlight;
 
-    final completion = Completer<void>();
-    _refreshInFlight = completion.future;
-    _performRefresh().then<void>(
-      (_) {
-        if (identical(_refreshInFlight, completion.future)) {
-          _refreshInFlight = null;
-        }
-        if (!completion.isCompleted) {
-          completion.complete();
-        }
-      },
-      onError: (Object error, StackTrace stack) {
-        if (identical(_refreshInFlight, completion.future)) {
-          _refreshInFlight = null;
-        }
-        if (!completion.isCompleted) {
-          completion.completeError(error, stack);
-        }
-      },
-    );
-    return completion.future;
+    late final Future<void> completion;
+    completion = _performRefresh().whenComplete(() {
+      if (identical(_refreshInFlight, completion)) {
+        _refreshInFlight = null;
+      }
+    });
+    _refreshInFlight = completion;
+    return completion;
   }
 
   Future<void> _performRefresh() async {
@@ -225,8 +201,6 @@ final class ExploreWorkspaceControllerImpl
       results.addAll(response.results);
     }
 
-    // Do not publish a partial result. Every network request above completed
-    // before this single merge and persistence transition.
     if (generation != _workspaceGeneration) return;
     final next = mergeRefresh(_state, results);
     await _persistAndSet(next);
@@ -235,7 +209,8 @@ final class ExploreWorkspaceControllerImpl
   @override
   void clearDeleted() {
     final next = clearDeletedWorkspace(_state);
-    final workspaceChanged = !_sameWorkspace(_state, next);
+    final workspaceChanged = next.nodes.length != _state.nodes.length ||
+        next.edges.length != _state.edges.length;
     final selectionChanged = _state.selectedNodeId != next.selectedNodeId;
     if (!workspaceChanged && !selectionChanged) {
       return;
@@ -270,27 +245,13 @@ final class ExploreWorkspaceControllerImpl
   }
 
   Future<void> _queuePersistence(ExploreWorkspaceState state) {
-    final generation = ++_persistenceGeneration;
-    final fetchedAt = _fetchedAt;
-    final workspace = _workspaceFromState(state, fetchedAt: fetchedAt);
-    final write = _pendingPersistence.then<void>((_) async {
-      try {
-        await _workspaces.save(_brainId, workspace);
-        _savedState = state;
-        _savedFetchedAt = fetchedAt;
-      } catch (_) {
-        if (generation == _persistenceGeneration) {
-          _state = _savedState;
-          _fetchedAt = _savedFetchedAt;
-        }
-        rethrow;
-      }
-    });
-    // clearDeleted has no Future in the public contract. Consume a write
-    // failure so it cannot become an unhandled asynchronous error.
-    _pendingPersistence = write.then<void>(
+    final workspace = _workspaceFromState(state, fetchedAt: _fetchedAt);
+    final write = _persistenceTail.then<void>(
+      (_) => _workspaces.save(_brainId, workspace),
+    );
+    _persistenceTail = write.then<void>(
       (_) {},
-      onError: (_, __) {},
+      onError: (Object _, StackTrace __) {},
     );
     return write;
   }
@@ -317,33 +278,12 @@ ExploreWorkspaceState mergeOpenedNode(
     forceExpanded: true,
   );
 
-  final returnedEdgeIds = <String>{};
-  for (final connection in detail.connections) {
-    returnedEdgeIds.add(connection.edge.id);
-    final existingNode = _findNode(nodes, connection.node.id);
-    if (existingNode != null) {
-      _upsertNode(
-        nodes,
-        connection.node,
-        status: existingNode.status == WorkspaceItemStatus.missing
-            ? WorkspaceItemStatus.loaded
-            : existingNode.status,
-        expanded: existingNode.expanded,
-      );
-    }
-    _upsertEdge(
-      edges,
-      connection.edge,
-      status: WorkspaceItemStatus.loaded,
-    );
-  }
-
-  // A successful detail read is also a refresh of the opened node. Keep the
-  // cached edge records, but mark connections absent from the response.
-  _markAbsentConnectionsMissing(
+  _mergeConnections(
+    nodes,
     edges,
     openedId,
-    returnedEdgeIds,
+    detail.connections,
+    edgeStatus: (_) => WorkspaceItemStatus.loaded,
   );
 
   return _stateFor(
@@ -376,8 +316,6 @@ ExploreWorkspaceState mergeRefresh(
     }
   }
 
-  // First apply found data. A later missing result can then dim a node or edge
-  // returned as a connection from another refreshed node.
   for (final result in found) {
     _mergeFoundRefresh(nodes, edges, result);
   }
@@ -393,7 +331,7 @@ ExploreWorkspaceState mergeRefresh(
   );
 }
 
-/// Removes confirmed-missing items while retaining all other cached data.
+/// Removes missing nodes and edges, including edges attached to those nodes.
 ExploreWorkspaceState clearDeletedWorkspace(ExploreWorkspaceState state) {
   final removedNodeIds = state.nodes
       .where((node) => node.status == WorkspaceItemStatus.missing)
@@ -597,7 +535,6 @@ void _mergeFoundRefresh(
   List<WorkspaceEdge> edges,
   GraphRefreshFound result,
 ) {
-  final nodeId = result.id;
   _upsertNode(
     nodes,
     result.node,
@@ -605,10 +542,27 @@ void _mergeFoundRefresh(
     expanded: true,
     forceExpanded: false,
   );
-
-  final returnedEdgeIds = <String>{};
   final existingEdgeIds = edges.map((edge) => edge.edge.id).toSet();
-  for (final connection in result.connections) {
+  _mergeConnections(
+    nodes,
+    edges,
+    result.id,
+    result.connections,
+    edgeStatus: (edge) => existingEdgeIds.contains(edge.id)
+        ? WorkspaceItemStatus.loaded
+        : WorkspaceItemStatus.newItem,
+  );
+}
+
+void _mergeConnections(
+  List<WorkspaceNode> nodes,
+  List<WorkspaceEdge> edges,
+  String nodeId,
+  Iterable<GraphConnection> connections, {
+  required WorkspaceItemStatus Function(LinkedEdge edge) edgeStatus,
+}) {
+  final returnedEdgeIds = <String>{};
+  for (final connection in connections) {
     returnedEdgeIds.add(connection.edge.id);
     final existingNode = _findNode(nodes, connection.node.id);
     if (existingNode != null) {
@@ -624,12 +578,9 @@ void _mergeFoundRefresh(
     _upsertEdge(
       edges,
       connection.edge,
-      status: existingEdgeIds.contains(connection.edge.id)
-          ? WorkspaceItemStatus.loaded
-          : WorkspaceItemStatus.newItem,
+      status: edgeStatus(connection.edge),
     );
   }
-
   _markAbsentConnectionsMissing(edges, nodeId, returnedEdgeIds);
 }
 
@@ -656,54 +607,4 @@ void _markNodeMissing(
       );
     }
   }
-}
-
-bool _sameWorkspace(
-  ExploreWorkspaceState left,
-  ExploreWorkspaceState right,
-) {
-  if (left.nodes.length != right.nodes.length ||
-      left.edges.length != right.edges.length) {
-    return false;
-  }
-  for (var index = 0; index < left.nodes.length; index++) {
-    final a = left.nodes[index];
-    final b = right.nodes[index];
-    if (a.node.id != b.node.id ||
-        a.status != b.status ||
-        a.expanded != b.expanded ||
-        !_sameGraphNode(a.node, b.node)) {
-      return false;
-    }
-  }
-  for (var index = 0; index < left.edges.length; index++) {
-    final a = left.edges[index];
-    final b = right.edges[index];
-    if (a.edge.id != b.edge.id ||
-        a.status != b.status ||
-        !_sameLinkedEdge(a.edge, b.edge)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool _sameGraphNode(GraphNode left, GraphNode right) {
-  return left.id == right.id &&
-      left.table == right.table &&
-      left.content == right.content &&
-      left.name == right.name &&
-      left.type == right.type &&
-      left.description == right.description &&
-      left.summary == right.summary &&
-      left.freshnessAt == right.freshnessAt;
-}
-
-bool _sameLinkedEdge(LinkedEdge left, LinkedEdge right) {
-  return left.id == right.id &&
-      left.table == right.table &&
-      left.from == right.from &&
-      left.to == right.to &&
-      left.context == right.context &&
-      left.freshnessAt == right.freshnessAt;
 }

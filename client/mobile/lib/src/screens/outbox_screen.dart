@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../persistence/models.dart';
 import '../persistence/repositories.dart';
 import '../sync/sync_engine.dart';
+import '../widgets/notice.dart';
 
 /// Combined pending-capture view for every saved Brain profile.
 final class OutboxScreen extends StatefulWidget {
@@ -88,7 +89,7 @@ final class _OutboxScreenState extends State<OutboxScreen> {
           ),
           if (_notice != null) ...[
             const SizedBox(height: 12),
-            _Notice(message: _notice!),
+            MobileNotice(message: _notice!),
           ],
           const SizedBox(height: 8),
           if (_entries.isEmpty)
@@ -208,35 +209,13 @@ final class _OutboxScreenState extends State<OutboxScreen> {
   }
 
   Future<void> _discard(OutboxEntry entry) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard retained edit?'),
-        content: const Text(
-            'Delete this edit from this phone? The original capture remains accepted.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
     try {
       await widget.outbox.discardConflict(entry.id);
-      widget.onChanged?.call();
-      if (!mounted) return;
-      setState(() => _notice = 'Retained edit discarded.');
-      await _reload();
     } on Object {
-      if (!mounted) return;
-      setState(() => _notice = 'Could not discard the edit.');
+      return;
     }
+    widget.onChanged?.call();
+    await _reload();
   }
 
   Future<void> _requeue(OutboxEntry entry) async {
@@ -409,24 +388,6 @@ final class _EmptyOutbox extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(message),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second_brain_mobile/second_brain_mobile.dart';
 import 'android_contract_fixtures.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   late Directory root;
@@ -35,6 +36,43 @@ void main() {
     expect(profile.accessClientSecret, isNull);
     expect((await store.profiles.list()).map((p) => p.id),
         containsAll([home, other]));
+  });
+
+  test('address replacement persists the supplied credentials on reopen',
+      () async {
+    final home = await addBrain(store);
+    await store.profiles.updateAddress(home, 'https://new.test',
+        credentials: (clientId: 'new-id', clientSecret: 'new-secret'));
+    await store.close();
+    store = await openTestMobileStore(path);
+    final profile = (await store.profiles.active())!;
+    expect(profile.id, home);
+    expect(profile.name, draft.name);
+    expect(profile.baseUrl, 'https://new.test');
+    expect(profile.accessClientId, 'new-id');
+    expect(profile.accessClientSecret, 'new-secret');
+  });
+
+  test(
+      'failed credential removal preserves the original address and credentials',
+      () async {
+    await store.close();
+    final secrets = _FailingSecretStore();
+    store = await openMobileStore(path,
+        databaseFactory: databaseFactoryFfi, secretStore: secrets);
+    final home = await addBrain(store);
+    secrets.failDelete = true;
+    await expectLater(
+        store.profiles.updateAddress(home, 'https://new.test',
+            credentials: (clientId: 'new-id', clientSecret: 'new-secret')),
+        throwsA(isA<StateError>()));
+    await store.close();
+    store = await openMobileStore(path,
+        databaseFactory: databaseFactoryFfi, secretStore: secrets);
+    final profile = (await store.profiles.active())!;
+    expect(profile.baseUrl, draft.baseUrl);
+    expect(profile.accessClientId, draft.accessClientId);
+    expect(profile.accessClientSecret, draft.accessClientSecret);
   });
 
   test(
@@ -75,7 +113,39 @@ void main() {
         question: 'Garden?',
         answer: 'Behind shed',
         answeredAt: DateTime.utc(2026),
-        evidence: const [evidence]);
+        evidence: const [
+          GraphNodeEvidence(
+            node: GraphNode(
+                id: 'entity:garden',
+                table: 'entity',
+                name: 'Garden',
+                content: 'Garden content',
+                type: 'place',
+                description: 'A plot',
+                summary: 'Behind shed',
+                freshnessAt: '2026-01-02T03:04:05+02:00'),
+            links: [
+              LinkedEdge(
+                  id: 'references:1',
+                  table: 'references',
+                  from: 'entity:garden',
+                  to: 'note:layout',
+                  context: 'Location',
+                  freshnessAt: '2026-01-03T03:04:05+02:00')
+            ],
+          ),
+          UnprocessedEvidence(
+              chunk: IntakeChunk(
+                  id: 'intake_chunk:2',
+                  intakeId: 'intake:1',
+                  chunkPosition: 1,
+                  totalChunks: 3,
+                  content: 'Raw garden thought',
+                  source: 'mobile',
+                  hints: ['garden'],
+                  isUnprocessed: true,
+                  capturedAt: '2026-01-01T03:04:05+02:00')),
+        ]);
     await store.answers.save(home, snapshot);
     await store.close();
     store = await openTestMobileStore(path);
@@ -84,10 +154,31 @@ void main() {
     expect(saved.question, snapshot.question);
     expect(saved.answer, snapshot.answer);
     expect(saved.answeredAt, snapshot.answeredAt);
-    final item = saved.evidence.single as GraphNodeEvidence;
+    final item = saved.evidence.whereType<GraphNodeEvidence>().single;
     expect(item.node.name, 'Garden');
     expect(item.node.id, garden.id);
     expect(item.links.single.to, layout.id);
+    expect(item.node.table, 'entity');
+    expect(item.node.content, 'Garden content');
+    expect(item.node.type, 'place');
+    expect(item.node.description, 'A plot');
+    expect(item.node.summary, 'Behind shed');
+    expect(item.node.freshnessAt, '2026-01-02T03:04:05+02:00');
+    expect(item.links.single.id, edge.id);
+    expect(item.links.single.table, 'references');
+    expect(item.links.single.from, garden.id);
+    expect(item.links.single.context, 'Location');
+    expect(item.links.single.freshnessAt, '2026-01-03T03:04:05+02:00');
+    final raw = saved.evidence.whereType<UnprocessedEvidence>().single.chunk;
+    expect(raw.id, 'intake_chunk:2');
+    expect(raw.intakeId, 'intake:1');
+    expect(raw.chunkPosition, 1);
+    expect(raw.totalChunks, 3);
+    expect(raw.content, 'Raw garden thought');
+    expect(raw.source, 'mobile');
+    expect(raw.hints, ['garden']);
+    expect(raw.isUnprocessed, isTrue);
+    expect(raw.capturedAt, '2026-01-01T03:04:05+02:00');
     expect(await store.answers.find(other, 'Garden'), isEmpty);
     expect(await store.answers.find(home, 'absent'), isEmpty);
     await store.answers.delete(saved.id);
@@ -146,4 +237,21 @@ void main() {
     expect(await store.profiles.list(), hasLength(1));
     expect(await store.outbox.pendingAll(), hasLength(1));
   });
+}
+
+final class _FailingSecretStore implements SecretStore {
+  final values = <String, String>{};
+  bool failDelete = false;
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    if (failDelete) throw StateError('Secret store unavailable');
+    values.remove(key);
+  }
 }

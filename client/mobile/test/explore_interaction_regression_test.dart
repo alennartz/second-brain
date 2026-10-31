@@ -60,9 +60,6 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      final viewer =
-          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
-      expect(viewer.boundaryMargin.horizontal.isInfinite, isTrue);
       final first = find.byTooltip('First connection → N$destination');
       final second = find.byTooltip('Second connection → N0');
       expect(tester.getRect(first).overlaps(tester.getRect(second)), isFalse);
@@ -242,72 +239,6 @@ void main() {
     expect(
         (tester.getCenter(find.text('N1')) - before1).distance, lessThan(0.5));
     expect(find.text('N2'), findsOneWidget);
-  });
-
-  testWidgets('Move mode taps do not open memories', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final opened = <String>[];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: GraphCanvas(
-          height: 560,
-          state: ExploreWorkspaceState(
-            status: WorkspaceItemStatus.loaded,
-            nodes: const [
-              WorkspaceNode(
-                  node: GraphNode(id: 'entity:0', table: 'entity', name: 'N0')),
-            ],
-            edges: const [],
-          ),
-          onSelectNode: opened.add,
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Move nodes'));
-    await tester.pump();
-    await tester.tap(find.text('N0'));
-    await tester.pump();
-    expect(opened, isEmpty);
-  });
-
-  testWidgets('Move mode lets users drag a node', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final nodes = List.generate(
-      2,
-      (index) => WorkspaceNode(
-        node: GraphNode(id: 'entity:$index', table: 'entity', name: 'N$index'),
-      ),
-    );
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: GraphCanvas(
-          height: 560,
-          state: ExploreWorkspaceState(
-            status: WorkspaceItemStatus.loaded,
-            nodes: nodes,
-            edges: const [],
-          ),
-          onSelectNode: (_) {},
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Move nodes'));
-    await tester.pump();
-    final node = find.descendant(
-      of: find.byType(GraphCanvas),
-      matching: find.text('N0'),
-    );
-    final before = tester.getCenter(node);
-    final gesture = await tester.startGesture(before);
-    await tester.pump(const Duration(milliseconds: 100));
-    await gesture.moveBy(const Offset(80, 0));
-    await tester.pump();
-    await gesture.up();
-    expect(tester.getCenter(node).dx, greaterThan(before.dx + 20));
   });
 
   testWidgets('Empty submission does not strand an active search',

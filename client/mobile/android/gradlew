@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 
-# Gradle wrapper entry point generated for the Android Flutter target.
-
 APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
 

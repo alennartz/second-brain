@@ -4,10 +4,10 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import 'models.dart';
+import 'profile_credentials.dart';
 import 'repositories.dart';
 import 'settings_store.dart';
 
-/// SQLite adapter for [BrainProfileRepository].
 final class SqliteBrainProfileRepository implements BrainProfileRepository {
   SqliteBrainProfileRepository(this.database, this.secretStore);
 
@@ -56,7 +56,12 @@ final class SqliteBrainProfileRepository implements BrainProfileRepository {
       'base_url': draft.baseUrl,
       'status': _statusValue(BrainProfileStatus.neverConnected),
     });
-    await _saveCredentials(id, draft.accessClientId, draft.accessClientSecret);
+    await saveProfileCredentials(
+      secretStore,
+      id,
+      draft.accessClientId,
+      draft.accessClientSecret,
+    );
   }
 
   @override
@@ -65,8 +70,12 @@ final class SqliteBrainProfileRepository implements BrainProfileRepository {
     String url, {
     ({String clientId, String clientSecret})? credentials,
   }) async {
+    final replacementCredentials = normalizeProfileCredentials(
+      credentials?.clientId,
+      credentials?.clientSecret,
+    );
     // Keep the old address if removing its credentials fails.
-    await secretStore.delete(_credentialsKey(id));
+    await secretStore.delete(profileCredentialsKey(id));
     final changed = await database.update(
       'brain_profiles',
       {'base_url': url},
@@ -75,15 +84,8 @@ final class SqliteBrainProfileRepository implements BrainProfileRepository {
     );
     if (changed == 0) throw StateError('unknown Brain profile: $id');
 
-    final clientId = credentials?.clientId.trim();
-    final clientSecret = credentials?.clientSecret.trim();
-    if (clientId == null ||
-        clientSecret == null ||
-        clientId.isEmpty ||
-        clientSecret.isEmpty) {
-      return;
-    }
-    await _writeCredentials(id, clientId, clientSecret);
+    if (replacementCredentials == null) return;
+    await writeProfileCredentials(secretStore, id, replacementCredentials);
   }
 
   @override
@@ -130,7 +132,7 @@ final class SqliteBrainProfileRepository implements BrainProfileRepository {
   Future<({String clientId, String clientSecret})?> _readCredentials(
     String id,
   ) async {
-    final encoded = await secretStore.read(_credentialsKey(id));
+    final encoded = await secretStore.read(profileCredentialsKey(id));
     if (encoded == null) return null;
     try {
       final decoded = jsonDecode(encoded);
@@ -147,38 +149,7 @@ final class SqliteBrainProfileRepository implements BrainProfileRepository {
     }
   }
 
-  Future<void> _saveCredentials(
-    String id,
-    String? clientId,
-    String? clientSecret,
-  ) async {
-    final cleanId = clientId?.trim();
-    final cleanSecret = clientSecret?.trim();
-    if (cleanId == null ||
-        cleanSecret == null ||
-        cleanId.isEmpty ||
-        cleanSecret.isEmpty) {
-      await secretStore.delete(_credentialsKey(id));
-      return;
-    }
-    await _writeCredentials(id, cleanId, cleanSecret);
-  }
-
-  Future<void> _writeCredentials(
-    String id,
-    String clientId,
-    String clientSecret,
-  ) {
-    return secretStore.write(
-      _credentialsKey(id),
-      jsonEncode({'client_id': clientId, 'client_secret': clientSecret}),
-    );
-  }
-
   static const _activeProfileKey = 'active_brain_profile_id';
-
-  static String _credentialsKey(String id) =>
-      'second_brain_mobile.profile.$id.access_credentials';
 
   static int _statusValue(BrainProfileStatus status) => switch (status) {
         BrainProfileStatus.neverConnected => 0,

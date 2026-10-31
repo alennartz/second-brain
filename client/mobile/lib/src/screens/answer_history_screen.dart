@@ -6,6 +6,7 @@ import '../gateway/models.dart';
 import '../mobile_workflow.dart';
 import '../persistence/models.dart';
 import '../persistence/repositories.dart';
+import '../widgets/notice.dart';
 import 'recall_result_screen.dart';
 
 /// Local Answer snapshot history for one Brain profile.
@@ -131,7 +132,7 @@ final class _AnswerHistoryScreenState extends State<AnswerHistoryScreen> {
           ),
           if (_notice != null) ...[
             const SizedBox(height: 12),
-            _Notice(message: _notice!),
+            MobileNotice(message: _notice!),
           ],
           const SizedBox(height: 12),
           if (_loading) const LinearProgressIndicator(),
@@ -366,24 +367,6 @@ final class _FailureBody extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(message),
     );
   }
 }

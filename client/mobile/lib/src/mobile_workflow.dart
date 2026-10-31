@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'capture_time.dart';
 import 'explore/explore_controller.dart';
 import 'gateway/brain_gateway.dart';
 import 'gateway/models.dart';
@@ -24,6 +25,7 @@ abstract interface class MobileWorkflow {
 
   Future<AnswerSnapshot> ask(String question);
 
+  /// Reopens a locally saved snapshot without contacting the server.
   Future<AnswerSnapshot> reopenAnswer(String brainId, String snapshotId);
 
   Future<GraphNodeDetail> openGraphLink(String brainId, String nodeId);
@@ -59,11 +61,6 @@ final class MobileWorkflowImpl implements MobileWorkflow {
   String _composerText = '';
   final Map<String, Future<ExploreWorkspaceController>> _exploreControllers =
       <String, Future<ExploreWorkspaceController>>{};
-  final Set<String> _autoRefreshBrains = <String>{};
-
-  // Foreground sync calls are serialized. A Capture can start delivery without
-  // delaying the durable enqueue, while app-open and resume observe a stable
-  // pass after earlier delivery completes.
   Future<void> _syncTail = Future<void>.value();
 
   @override
@@ -86,11 +83,9 @@ final class MobileWorkflowImpl implements MobileWorkflow {
       profile.id,
       text,
       _newKey(),
-      _now().toIso8601String(),
+      formatCaptureTime(_now()),
     );
 
-    // Reset only after the durable write succeeds. Delivery starts in the
-    // background, so a slow or offline gateway never blocks the composer.
     if (_composerText == text) {
       _composerText = '';
     }
@@ -106,8 +101,6 @@ final class MobileWorkflowImpl implements MobileWorkflow {
 
   @override
   Future<AnswerSnapshot> ask(String question) async {
-    // Resolve the source before transport. A later profile switch cannot move
-    // the snapshot or its graph links to a different Brain.
     final profile = await _activeProfile();
     final gateway = _gatewayFor(profile);
     final result = await gateway.recall(question);
@@ -127,8 +120,6 @@ final class MobileWorkflowImpl implements MobileWorkflow {
     String brainId,
     String snapshotId,
   ) async {
-    // Snapshot reopening is local-only by contract. The gateway factory is
-    // intentionally absent from this path.
     final snapshots = await _store.answers.find(brainId, '');
     for (final snapshot in snapshots) {
       if (snapshot.id == snapshotId) return snapshot;
@@ -171,17 +162,13 @@ final class MobileWorkflowImpl implements MobileWorkflow {
       resolveGateway: () async => _gatewayFor(await _profileById(brainId)),
     );
 
-    if (_autoRefreshBrains.add(brainId)) {
-      final refresh = controller.refresh();
-      // The cached controller remains usable when transport is offline. The
-      // caller can inspect [refreshCompleted] when it needs the outcome.
-      unawaited(
-        refresh.then<void>(
-          (_) {},
-          onError: (Object _, StackTrace __) {},
-        ),
-      );
-    }
+    final refresh = controller.refresh();
+    unawaited(
+      refresh.then<void>(
+        (_) {},
+        onError: (Object _, StackTrace __) {},
+      ),
+    );
     return controller;
   }
 

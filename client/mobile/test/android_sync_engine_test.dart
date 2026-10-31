@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second_brain_mobile/second_brain_mobile.dart';
@@ -86,4 +87,49 @@ void main() {
             .every((x) => x.key == 'key' && x.time == '2026-01-01T00:00:00Z'),
         isTrue);
   });
+  for (final change in ['edit', 'requeue']) {
+    test('successful pending delivery retains a Capture after $change',
+        () async {
+      final home = await addBrain(store);
+      final entry = await store.outbox
+          .enqueue(home, 'Original', 'key', '2026-01-01T00:00:00Z');
+      final started = Completer<void>();
+      final response = Completer<IngestReceipt>();
+      final gateway = _PendingGateway(started, response);
+      final engine = createSyncEngine(store);
+      final sync = engine.syncAll((_) => gateway);
+      await started.future;
+      if (change == 'edit') {
+        await store.outbox.updateText(entry.id, 'Edited');
+      } else {
+        await store.outbox.markConflict(entry.id);
+        await store.outbox.requeueAsNew(entry.id);
+      }
+      response.complete(const IngestReceipt(chunksStored: 1));
+      await sync;
+      final retained = (await store.outbox.pendingAll()).single;
+      expect(retained.text, change == 'edit' ? 'Edited' : 'Original');
+      expect(retained.idempotencyKey, change == 'edit' ? 'key' : isNot('key'));
+      expect(retained.capturedAt, entry.capturedAt);
+      expect(retained.brainId, home);
+      expect((await engine.syncAll((_) => ControlledGateway())).accepted, 1);
+      expect(await store.outbox.pendingAll(), isEmpty);
+    });
+  }
+}
+
+final class _PendingGateway implements BrainGateway {
+  _PendingGateway(this.started, this.response);
+  final Completer<void> started;
+  final Completer<IngestReceipt> response;
+
+  @override
+  Future<IngestReceipt> stageIntake(String text,
+      {required String idempotencyKey, required String capturedAt}) {
+    started.complete();
+    return response.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

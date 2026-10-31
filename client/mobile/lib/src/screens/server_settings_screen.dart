@@ -8,6 +8,7 @@ import '../persistence/models.dart';
 import '../persistence/repositories.dart';
 import '../persistence/settings_store.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/notice.dart';
 
 /// A callback emitted after a legacy server configuration is saved and health
 /// is checked.
@@ -281,7 +282,7 @@ final class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ),
         if (_healthOk) ...[
           const SizedBox(height: 18),
-          _Notice(
+          MobileNotice(
             icon: Icons.check_circle_outline,
             color: Colors.green.shade700,
             message: 'Server is healthy. Your connection is ready.',
@@ -289,7 +290,7 @@ final class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ],
         if (_healthFailure != null) ...[
           const SizedBox(height: 18),
-          _Notice(
+          MobileNotice(
             icon: Icons.warning_amber_outlined,
             color: Colors.orange.shade800,
             message:
@@ -298,7 +299,7 @@ final class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ],
         if (_saveError != null) ...[
           const SizedBox(height: 18),
-          _Notice(
+          MobileNotice(
             icon: Icons.error_outline,
             color: Theme.of(context).colorScheme.error,
             message: _saveError!,
@@ -568,35 +569,4 @@ String _errorMessage(Object error) {
   if (error is BrainClientException) return error.message;
   final message = error.toString();
   return message.startsWith('Bad state: ') ? message.substring(11) : message;
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({
-    required this.icon,
-    required this.color,
-    required this.message,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withAlpha(24),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message)),
-        ],
-      ),
-    );
-  }
 }

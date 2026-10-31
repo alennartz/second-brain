@@ -135,27 +135,23 @@ final class _RecallResultScreenState extends State<RecallResultScreen> {
       if (question.trim().isEmpty) {
         throw StateError('An answer question is required');
       }
-      final result = workflow == null
-          ? await _recallThroughGateway(question)
-          : await workflow.ask(question);
-      if (!mounted || generation != _requestGeneration) return;
-      if (result is AnswerSnapshot) {
-        setState(() {
-          _phase = _RecallPhase.complete;
-          _snapshot = result;
-          _result = RecallResult(
-            answer: result.answer,
-            evidence: result.evidence,
-          );
-        });
-      } else if (result is RecallResult) {
-        setState(() {
-          _phase = _RecallPhase.complete;
-          _result = result;
-        });
+      late final RecallResult result;
+      AnswerSnapshot? snapshot;
+      if (workflow == null) {
+        result = await _recallThroughGateway(question);
       } else {
-        throw StateError('Unsupported answer result');
+        snapshot = await workflow.ask(question);
+        result = RecallResult(
+          answer: snapshot.answer,
+          evidence: snapshot.evidence,
+        );
       }
+      if (!mounted || generation != _requestGeneration) return;
+      setState(() {
+        _phase = _RecallPhase.complete;
+        _snapshot = snapshot;
+        _result = result;
+      });
     } on Object catch (error) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
@@ -171,7 +167,7 @@ final class _RecallResultScreenState extends State<RecallResultScreen> {
       widget.answerSnapshot?.question ??
       '';
 
-  Future<Object> _recallThroughGateway(String question) async {
+  Future<RecallResult> _recallThroughGateway(String question) async {
     final gateway = widget.gateway;
     if (gateway == null) {
       throw StateError('A gateway or workflow is required');

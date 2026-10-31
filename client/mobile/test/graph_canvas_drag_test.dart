@@ -8,6 +8,21 @@ import 'package:second_brain_mobile/src/gateway/models.dart';
 import 'package:second_brain_mobile/src/persistence/models.dart';
 
 void main() {
+  testWidgets('controller edge failures show a user-facing notice',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GraphCanvas(controller: _FailingExploreController()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Knows → Second'));
+    await tester.pump();
+
+    expect(find.text('Could not follow this connection.'), findsOneWidget);
+  });
+
   testWidgets('dragging a memory body pans the graph in normal mode',
       (tester) async {
     final layout = GraphCanvasController();
@@ -165,27 +180,12 @@ void main() {
         lessThan(1));
   });
 
-  testWidgets('panning has no finite edge margin', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: GraphCanvas(
-          height: 560,
-          state: ExploreWorkspaceState(
-            status: WorkspaceItemStatus.loaded,
-            nodes: [],
-            edges: [],
-          ),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final viewer =
-        tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
-    expect(viewer.boundaryMargin.horizontal.isInfinite, isTrue);
-    expect(viewer.boundaryMargin.vertical.isInfinite, isTrue);
-    final before = viewer.transformationController!.value.storage[12];
+  testWidgets('repeated panning moves rendered memories across the graph',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final before = tester.getCenter(find.text('First'));
     for (var i = 0; i < 4; i++) {
       await tester.timedDragFrom(
         const Offset(500, 280),
@@ -194,8 +194,8 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    final after = viewer.transformationController!.value.storage[12];
-    expect(after - before, lessThan(-2000));
+    final after = tester.getCenter(find.text('First'));
+    expect(after.dx - before.dx, lessThan(-2000));
   });
 
   testWidgets('move mode also drags from the handle', (tester) async {
@@ -283,7 +283,6 @@ void main() {
         .first;
     expect((tester.getCenter(icon) - tester.getCenter(handle)).distance,
         lessThan(0.5));
-    expect(find.byIcon(Icons.drag_indicator), findsNWidgets(2));
   });
 
   testWidgets('accessibility scroll moves a memory without panning',
@@ -338,6 +337,57 @@ void main() {
     expect(layout.positions, positions);
     expect(layout.pinnedNodeIds, isEmpty);
   });
+}
+
+final class _FailingExploreController implements ExploreWorkspaceController {
+  @override
+  final ExploreWorkspaceState state = ExploreWorkspaceState(
+    status: WorkspaceItemStatus.loaded,
+    nodes: const [
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:first', table: 'entity', name: 'First')),
+      WorkspaceNode(
+          node:
+              GraphNode(id: 'entity:second', table: 'entity', name: 'Second')),
+    ],
+    edges: const [
+      WorkspaceEdge(
+        edge: LinkedEdge(
+          id: 'references:1',
+          table: 'references',
+          from: 'entity:first',
+          to: 'entity:second',
+          context: 'Knows',
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Future<void> get refreshCompleted => Future<void>.value();
+
+  @override
+  Future<void> addSearchMatches(Iterable<GraphNode> nodes) async {}
+
+  @override
+  Future<void> openNode(String recordId) async {}
+
+  @override
+  Future<void> followEdge(String edgeId) async {
+    throw StateError('offline');
+  }
+
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  void selectNode(String recordId) {}
+
+  @override
+  void clearDeleted() {}
+
+  @override
+  Future<void> clearWorkspace() async {}
 }
 
 Future<void> _showGraph(

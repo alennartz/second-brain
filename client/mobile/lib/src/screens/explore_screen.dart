@@ -11,6 +11,7 @@ import '../mobile_workflow.dart';
 import '../persistence/models.dart';
 import '../persistence/repositories.dart';
 import '../widgets/memory_labels.dart';
+import '../widgets/notice.dart';
 import 'graph_node_detail_screen.dart';
 
 /// Graph workspace, memory search, and local workspace maintenance.
@@ -192,7 +193,7 @@ final class _ExploreScreenState extends State<ExploreScreen> {
           if (_searchFailure != null || _notice != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: _Notice(
+              child: MobileNotice(
                 message: _searchFailure == null
                     ? _notice!
                     : _messageFor(_searchFailure,
@@ -425,11 +426,10 @@ final class _ExploreScreenState extends State<ExploreScreen> {
             : null;
       });
       if (result.nodes.isNotEmpty) {
-        try {
-          await controller.refreshCompleted;
-        } on Object {
-          // This search still needs its own connection refresh.
-        }
+        await controller.refreshCompleted.then<void>(
+          (_) {},
+          onError: (Object _, StackTrace __) {},
+        );
         if (!mounted ||
             generation != _searchGeneration ||
             !identical(controller, _controller)) return;
@@ -594,16 +594,8 @@ final class _ExploreScreenState extends State<ExploreScreen> {
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () {
-                  final future = widget.controllerFuture ??
-                      widget.loadController?.call() ??
-                      widget.controllerLoader?.call() ??
-                      _loadControllerFromWorkflow() ??
-                      _loadControllerFromContracts();
-                  setState(() {
-                    _controllerFailure = null;
-                    _controllerFuture = future;
-                  });
-                  unawaited(_resolveController(future));
+                  setState(() => _controllerFailure = null);
+                  _startControllerLoad();
                 },
                 child: const Text('Retry'),
               ),
@@ -814,20 +806,4 @@ final class _EmptyWorkspace extends StatelessWidget {
       ),
     );
   }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(message),
-      );
 }

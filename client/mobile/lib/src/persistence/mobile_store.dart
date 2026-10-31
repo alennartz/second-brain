@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:sqflite/sqflite.dart' as platform_sqflite;
@@ -6,6 +5,7 @@ import 'package:sqflite/sqflite.dart'
     show Database, OpenDatabaseOptions, ConflictAlgorithm;
 import 'package:uuid/uuid.dart';
 
+import '../capture_time.dart';
 import '../gateway/errors.dart';
 
 import 'answer_snapshot_repository.dart';
@@ -13,6 +13,7 @@ import 'brain_profile_repository.dart';
 import 'capture_outbox_repository.dart';
 import 'graph_workspace_repository.dart';
 import 'models.dart';
+import 'profile_credentials.dart';
 import 'repositories.dart';
 import 'settings_store.dart';
 
@@ -143,7 +144,7 @@ Future<LegacyMobileData?> _readLegacyData(
       brainId: 'legacy',
       text: pending.text,
       idempotencyKey: pending.idempotencyKey,
-      capturedAt: pending.capturedAt ?? migrationClock().toIso8601String(),
+      capturedAt: pending.capturedAt ?? formatCaptureTime(migrationClock()),
     ),
   );
 }
@@ -194,11 +195,12 @@ final class _SqliteMobileStore implements MobileStore {
     final capturedAt = pending == null
         ? null
         : pending.capturedAt.isEmpty
-            ? migrationClock().toIso8601String()
+            ? formatCaptureTime(migrationClock())
             : pending.capturedAt;
 
     // Credentials must be durable before the migration marker commits.
-    await _saveCredentials(
+    await saveProfileCredentials(
+      _secretStore,
       profileId,
       legacy.profile.accessClientId,
       legacy.profile.accessClientSecret,
@@ -232,31 +234,8 @@ final class _SqliteMobileStore implements MobileStore {
     });
   }
 
-  Future<void> _saveCredentials(
-    String id,
-    String? clientId,
-    String? clientSecret,
-  ) async {
-    final cleanId = clientId?.trim();
-    final cleanSecret = clientSecret?.trim();
-    if (cleanId == null ||
-        cleanSecret == null ||
-        cleanId.isEmpty ||
-        cleanSecret.isEmpty) {
-      await _secretStore.delete(_credentialsKey(id));
-      return;
-    }
-    await _secretStore.write(
-      _credentialsKey(id),
-      jsonEncode({'client_id': cleanId, 'client_secret': cleanSecret}),
-    );
-  }
-
   static const _activeProfileKey = 'active_brain_profile_id';
   static const _migrationKey = 'legacy_settings_migrated';
-
-  static String _credentialsKey(String id) =>
-      'second_brain_mobile.profile.$id.access_credentials';
 
   static int _stateValue(OutboxState state) => switch (state) {
         OutboxState.pending => 0,

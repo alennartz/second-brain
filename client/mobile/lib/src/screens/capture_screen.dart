@@ -2,22 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../capture_time.dart';
 import '../gateway/brain_gateway.dart';
 import '../gateway/errors.dart';
 import '../persistence/settings_store.dart';
 import '../mobile_workflow.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/notice.dart';
 
 /// Returns the local capture time with its numeric UTC offset.
-String captureTimeNow() {
-  final now = DateTime.now();
-  final offset = now.timeZoneOffset;
-  final sign = offset.isNegative ? '-' : '+';
-  final minutes = offset.inMinutes.abs();
-  final hoursText = (minutes ~/ 60).toString().padLeft(2, '0');
-  final minutesText = (minutes % 60).toString().padLeft(2, '0');
-  return '${now.toIso8601String()}$sign$hoursText:$minutesText';
-}
+String captureTimeNow() => formatCaptureTime(DateTime.now());
 
 /// The Capture composer and its durable retry state.
 ///
@@ -130,7 +124,7 @@ final class _CaptureScreenState extends State<CaptureScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.healthNotice != null) ...[
-                    _Notice(
+                    MobileNotice(
                       icon: Icons.warning_amber_outlined,
                       color: Colors.orange.shade800,
                       message: widget.healthNotice!,
@@ -138,7 +132,7 @@ final class _CaptureScreenState extends State<CaptureScreen> {
                     const SizedBox(height: 14),
                   ],
                   if (_failureMessage != null) ...[
-                    _Notice(
+                    MobileNotice(
                       icon: Icons.error_outline,
                       color: Theme.of(context).colorScheme.error,
                       message: _usesWorkflow
@@ -148,7 +142,7 @@ final class _CaptureScreenState extends State<CaptureScreen> {
                     const SizedBox(height: 14),
                   ],
                   if (_acknowledgement != null) ...[
-                    _Notice(
+                    MobileNotice(
                       icon: Icons.check_circle_outline,
                       color: Colors.green.shade700,
                       message: _acknowledgement!,
@@ -413,37 +407,6 @@ final class _OutboxIcon extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-final class _Notice extends StatelessWidget {
-  const _Notice({
-    required this.icon,
-    required this.color,
-    required this.message,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withAlpha(24),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message)),
-        ],
-      ),
     );
   }
 }

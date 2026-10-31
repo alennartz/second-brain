@@ -4,7 +4,6 @@ import 'codecs.dart';
 import 'models.dart';
 import 'repositories.dart';
 
-/// SQLite adapter for [GraphWorkspaceRepository].
 final class SqliteGraphWorkspaceRepository implements GraphWorkspaceRepository {
   SqliteGraphWorkspaceRepository(this.database);
 

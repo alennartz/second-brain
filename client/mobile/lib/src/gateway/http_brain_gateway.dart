@@ -30,7 +30,7 @@ final class HttpBrainGateway implements BrainGraphGateway {
   /// The complete server endpoint and optional Access credentials.
   final ServerConfiguration configuration;
 
-  /// A normalized absolute HTTP or HTTPS server URL.
+  /// The configured server URL, returned unchanged.
   String get baseUrl => configuration.baseUrl;
 
   /// The HTTP transport. Tests inject a deterministic client.

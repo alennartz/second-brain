@@ -4,7 +4,6 @@ import 'package:uuid/uuid.dart';
 import 'models.dart';
 import 'repositories.dart';
 
-/// SQLite adapter for [CaptureOutboxRepository].
 final class SqliteCaptureOutboxRepository implements CaptureOutboxRepository {
   SqliteCaptureOutboxRepository(this.database);
 

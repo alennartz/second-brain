@@ -107,9 +107,7 @@ void main() {
       () async {
     final c = await controller();
     gateway.failure = const NetworkException('offline');
-    try {
-      await c.refresh();
-    } on BrainClientException {/* cached state remains available */}
+    await expectLater(c.refresh(), throwsA(isA<BrainClientException>()));
     expect(c.state.nodes.map((n) => n.node.id),
         containsAll([garden.id, layout.id]));
     expect(c.state.nodes.every((n) => n.status == WorkspaceItemStatus.loaded),

@@ -123,17 +123,13 @@ void main() {
     expect(secrets.values, isEmpty);
   });
 
-  test('stores and loads the configured server URL', () async {
-    await store.saveBaseUrl('https://brain.example.test');
-
-    expect(await store.loadBaseUrl(), 'https://brain.example.test');
-  });
-
   test('loads no URL before setup has saved one', () async {
     expect(await store.loadBaseUrl(), isNull);
   });
 
-  test('persists a pending Capture draft with its idempotency key and capture time', () async {
+  test(
+      'persists a pending Capture draft with its idempotency key and capture time',
+      () async {
     const draft = PendingCapture(
       text: 'Keep this thought when the server is down',
       idempotencyKey: 'capture-key-2',

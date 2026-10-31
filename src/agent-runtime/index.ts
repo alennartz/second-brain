@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager, type ExtensionFactory, type ModelRuntime, type ToolAnnotations } from "@earendil-works/pi-coding-agent";
 import { Value } from "@sinclair/typebox/value";
 import type { ThinkingLevel, WorkflowModelRef } from "../core/config";
+import { createProviderTraceExtension } from "./provider-trace";
 
 export type { ThinkingLevel, WorkflowModelRef } from "../core/config";
 export type StructuredToolResult = { toolName: string; structuredContent: unknown; isError?: boolean; stop?: boolean };
@@ -44,6 +45,7 @@ export type SdkAgentRuntimeOptions = {
   cwd: string;
   agentDir: string;
   sessionDir: string;
+  providerTrace?: boolean;
   extensionPaths?: readonly string[];
 };
 
@@ -94,21 +96,26 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
       retry: { enabled: false },
       defaultTools: activeTools,
     });
-    const resourceLoader = new DefaultResourceLoader({
-      cwd: options.cwd, agentDir: options.agentDir, settingsManager,
-      additionalExtensionPaths: [...(options.extensionPaths ?? [])],
-      noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true,
-      extensionFactories: [createWorkflowPromptExtension(request.systemPrompt)],
-      agentsFilesOverride: () => ({ agentsFiles: [] }),
-      systemPromptOverride: () => undefined,
-    });
-    await resourceLoader.reload();
     const sessionDir = join(options.sessionDir, request.workflow);
     mkdirSync(options.sessionDir, { recursive: true, mode: 0o700 });
     chmodSync(options.sessionDir, 0o700);
     mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
     chmodSync(sessionDir, 0o700);
     const sessionManager = SessionManager.create(options.cwd, sessionDir);
+    const extensionFactories = [createWorkflowPromptExtension(request.systemPrompt)];
+    if (options.providerTrace) extensionFactories.push(createProviderTraceExtension(
+      join(sessionDir, "provider-traces", `${sessionManager.getSessionId()}.jsonl`),
+      sessionManager.getSessionId(), request.workflow,
+    ));
+    const resourceLoader = new DefaultResourceLoader({
+      cwd: options.cwd, agentDir: options.agentDir, settingsManager,
+      additionalExtensionPaths: [...(options.extensionPaths ?? [])],
+      noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true,
+      extensionFactories,
+      agentsFilesOverride: () => ({ agentsFiles: [] }),
+      systemPromptOverride: () => undefined,
+    });
+    await resourceLoader.reload();
     const { session } = await createAgentSession({
       cwd: options.cwd, agentDir: options.agentDir, model, thinkingLevel: request.model.thinkingLevel,
       modelRuntime: options.modelRuntime, resourceLoader, settingsManager,

@@ -8,6 +8,13 @@ import {
 } from "../src/core/config.ts";
 
 describe("configuration contracts", () => {
+  test("provider tracing is opt-in and validates its setting", () => {
+    const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
+    expect(parseSettings(models).providerTrace).toBe(false);
+    expect(parseSettings({ ...models, BRAIN_PROVIDER_TRACE: "true" }).providerTrace).toBe(true);
+    expect(parseSettings({ ...models, BRAIN_PROVIDER_TRACE: "0" }).providerTrace).toBe(false);
+    expect(() => parseSettings({ ...models, BRAIN_PROVIDER_TRACE: "invalid" })).toThrow("Invalid BRAIN_PROVIDER_TRACE");
+  });
   test("defaults workflow transcripts to server state and accepts an override", () => {
     const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
     expect(parseSettings(models).sessionDir).toBe(join(homedir(), ".state", "second-brain"));

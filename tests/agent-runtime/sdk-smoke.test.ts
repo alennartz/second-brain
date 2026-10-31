@@ -171,6 +171,7 @@ describe("SDK-backed agent runtime seam", () => {
       for (const workflow of new Set(workflows)) {
         const folder = join(root, workflow);
         expect((await stat(folder)).mode & 0o777).toBe(0o700);
+        expect(await readdir(folder)).not.toContain("provider-traces");
         const sessions = await SessionManager.list(directory, folder);
         expect(sessions.length).toBe(workflow === "recall" ? 2 : 1);
         for (const session of sessions) {

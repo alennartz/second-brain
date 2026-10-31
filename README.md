@@ -114,6 +114,7 @@ All settings use environment variables. Workflow model references use
 |---|---|---|
 | `BRAIN_DB_PATH` | `data/brain.db` | Fresh SurrealKV database path |
 | `BRAIN_SESSION_DIR` | `~/.state/second-brain` | Parent directory for workflow transcripts |
+| `BRAIN_PROVIDER_TRACE` | `false` | Capture private provider requests and stream chunks |
 | `BRAIN_INGEST_MODEL` | required | Model for intake organization |
 | `BRAIN_RECALL_MODEL` | required | Model for evidence-backed recall |
 | `BRAIN_DREAM_MODEL` | required | Model for graph refinement |
@@ -150,6 +151,15 @@ source text, model messages, and tool results. Directories are owner-only, and
 completed transcript files use mode `0600`. There is no automatic retention
 cleanup. In Docker, set `BRAIN_SESSION_DIR=/data/sessions` to retain transcripts
 through the existing data mount. Database archives do not include these files.
+
+For provider diagnostics, set `BRAIN_PROVIDER_TRACE=true` and restart. Each
+session writes `provider-traces/<session-id>.jsonl` inside its workflow folder.
+The trace records request payloads, selected response headers, decoded provider
+chunks before normalization, and parsed assistant messages. It does not capture
+byte-for-byte HTTP/SSE frames. Authentication headers and cookies are excluded.
+Payloads contain private evidence. Files use mode `0600`, have no automatic
+cleanup, and are not included in database archives. Disable tracing after the
+investigation. Trace-write failures report a warning without failing the workflow.
 
 Changing embedding dimensions after initialization requires a new database.
 The HNSW indexes store their configured dimension.

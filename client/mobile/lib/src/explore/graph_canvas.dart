@@ -24,22 +24,31 @@ import '../widgets/memory_labels.dart';
 final class GraphCanvasController extends ChangeNotifier {
   final Map<String, Offset> _positions = {};
   final Set<String> _pinnedNodeIds = {};
+  Offset? _origin;
 
   Map<String, Offset> get positions => Map.unmodifiable(_positions);
+  Offset? get origin => _origin;
 
   Set<String> get pinnedNodeIds => Set.unmodifiable(_pinnedNodeIds);
 
-  void rememberGenerated(Map<String, Offset> positions) {
+  void rememberGenerated(
+    Map<String, Offset> positions, {
+    required Offset origin,
+  }) {
     for (final entry in positions.entries) {
       _positions.putIfAbsent(entry.key, () => entry.value);
     }
+    _origin ??= origin;
+  }
+
+  void rebaseOrigin(Offset origin) {
+    if (_origin == origin) return;
+    _origin = origin;
+    notifyListeners();
   }
 
   void moveNode(String id, Offset position) {
-    final next = Offset(
-      math.max(16.0, position.dx),
-      math.max(16.0, position.dy),
-    );
+    final next = position;
     if (_positions[id] == next && _pinnedNodeIds.contains(id)) return;
     _positions[id] = next;
     _pinnedNodeIds.add(id);
@@ -47,9 +56,10 @@ final class GraphCanvasController extends ChangeNotifier {
   }
 
   void reset() {
-    if (_positions.isEmpty && _pinnedNodeIds.isEmpty) return;
+    if (_positions.isEmpty && _pinnedNodeIds.isEmpty && _origin == null) return;
     _positions.clear();
     _pinnedNodeIds.clear();
+    _origin = null;
     notifyListeners();
   }
 }
@@ -152,7 +162,9 @@ final class _GraphCanvasState extends State<GraphCanvas> {
       });
       return;
     }
-    setState(() => _layout = layout.withPositions(positions));
+    setState(() => _layout = layout.withPositions(positions).withOrigin(
+          widget.layoutController!.origin ?? layout.origin,
+        ));
   }
 
   ExploreWorkspaceState get _state => widget._state;
@@ -168,9 +180,13 @@ final class _GraphCanvasState extends State<GraphCanvas> {
         context,
         seedPositions: seedPositions,
         pinnedNodeIds: controller?.pinnedNodeIds,
+        origin: controller?.origin,
       );
       _layoutKey = key;
-      controller?.rememberGenerated(_layout!.positions);
+      controller?.rememberGenerated(
+        _layout!.positions,
+        origin: _layout!.origin,
+      );
     } else {
       _layout = _layout!.updatedFor(state, context);
     }
@@ -444,7 +460,7 @@ final class _GraphCanvasState extends State<GraphCanvas> {
   void _moveNodeBy(String id, Offset delta) {
     final layout = _layout;
     if (layout == null || _draggingNodeId != id) return;
-    _moveNodeTo(id, layout.nodePosition(id) + delta);
+    _moveNodeTo(id, layout.worldNodePosition(id) + delta);
   }
 
   void _moveNodeTo(String id, Offset position) {
@@ -452,12 +468,24 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     if (layout == null || _draggingNodeId != id) return;
     final next = layout.withNodePosition(id, position);
     setState(() => _layout = next);
-    widget.layoutController?.moveNode(id, next.nodePosition(id));
+    widget.layoutController?.moveNode(id, next.worldNodePosition(id));
   }
 
   void _endNodeDrag(String id) {
     if (_draggingNodeId != id) return;
-    setState(() => _draggingNodeId = null);
+    final layout = _layout;
+    if (layout == null) return;
+    final nextOrigin = layout.recommendedOrigin;
+    final controller = widget.layoutController;
+    if (controller != null) {
+      controller.rebaseOrigin(nextOrigin);
+      setState(() => _draggingNodeId = null);
+    } else {
+      setState(() {
+        _layout = layout.withOrigin(nextOrigin);
+        _draggingNodeId = null;
+      });
+    }
   }
 
   void _moveNodeForAccessibility(String id, Offset delta) {
@@ -604,6 +632,12 @@ final class _GraphViewportState extends State<_GraphViewport> {
   @override
   void didUpdateWidget(covariant _GraphViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final originDelta = widget.layout.origin - oldWidget.layout.origin;
+    if (originDelta != Offset.zero) {
+      final transform = _transform.value.clone()
+        ..translate(-originDelta.dx, -originDelta.dy);
+      _transform.value = transform;
+    }
     if (oldWidget.focusRevision != widget.focusRevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusSelected();
@@ -676,7 +710,7 @@ final class _GraphViewportState extends State<_GraphViewport> {
             _viewport.height / (bounds.height + 56))
         .clamp(.2, 2.4)
         .toDouble();
-    _center(bounds.center, scale);
+    _center(widget.layout.displayBounds.center, scale);
   }
 
   @override
@@ -699,7 +733,7 @@ final class _GraphViewportState extends State<_GraphViewport> {
                   scaleEnabled: !widget.nodeMoveMode,
                   minScale: .2,
                   maxScale: 2.4,
-                  boundaryMargin: const EdgeInsets.all(1000),
+                  boundaryMargin: const EdgeInsets.all(double.infinity),
                   constrained: false,
                   child: widget.child,
                 ),
@@ -776,6 +810,7 @@ final class _GraphLayout {
     required this.unloadedPositions,
     required this.edgeOffsets,
     required this.bounds,
+    required this.origin,
   });
 
   final Map<String, Offset> positions;
@@ -786,15 +821,25 @@ final class _GraphLayout {
   final Map<String, Offset> unloadedPositions;
   final Map<String, double> edgeOffsets;
   final Rect bounds;
+  final Offset origin;
 
-  double get width => math.max(720.0, bounds.right + 56);
-  double get height => math.max(520.0, bounds.bottom + 56);
+  static const _canvasPadding = 8192.0;
+
+  Offset get recommendedOrigin => _originForBounds(bounds);
+
+  Rect get displayBounds => bounds.shift(origin);
+
+  double get width =>
+      math.max(720.0, origin.dx + bounds.right + _canvasPadding);
+  double get height =>
+      math.max(520.0, origin.dy + bounds.bottom + _canvasPadding);
 
   factory _GraphLayout.fromState(
     ExploreWorkspaceState state,
     BuildContext context, {
     Map<String, Offset>? seedPositions,
     Set<String>? pinnedNodeIds,
+    Offset? origin,
   }) {
     final measurements = _measureGraph(state, context);
     final ids = measurements.ids;
@@ -819,7 +864,17 @@ final class _GraphLayout {
         seeds,
         {...seeds.keys, ...pinned},
       );
-      return _GraphLayout._fromPositions(state, context, positions);
+      return _GraphLayout._fromPositions(
+        state,
+        context,
+        positions,
+        origin: origin ??
+            _originForBounds(_graphBounds(
+              positions,
+              measurements.sizes,
+              measurements.unloadedSize,
+            )),
+      );
     }
 
     final positions = <String, Offset>{};
@@ -851,11 +906,25 @@ final class _GraphLayout {
       state.selectedNodeId,
     );
     final normalized = _normalizePositions(separated, ids);
-    return _GraphLayout._fromPositions(state, context, normalized);
+    return _GraphLayout._fromPositions(
+      state,
+      context,
+      normalized,
+      origin: origin ??
+          _originForBounds(_graphBounds(
+            normalized,
+            measurements.sizes,
+            measurements.unloadedSize,
+          )),
+    );
   }
 
-  factory _GraphLayout._fromPositions(ExploreWorkspaceState state,
-      BuildContext context, Map<String, Offset> positions) {
+  factory _GraphLayout._fromPositions(
+    ExploreWorkspaceState state,
+    BuildContext context,
+    Map<String, Offset> positions, {
+    required Offset origin,
+  }) {
     final measurements = _measureGraph(state, context);
     final current = <String, Offset>{};
     for (final id in measurements.ids) {
@@ -883,11 +952,17 @@ final class _GraphLayout {
       edgeOffsets: Map.unmodifiable(edgeOffsets),
       bounds:
           _graphBounds(current, measurements.sizes, measurements.unloadedSize),
+      origin: origin,
     );
   }
 
   _GraphLayout updatedFor(ExploreWorkspaceState state, BuildContext context) =>
-      _GraphLayout._fromPositions(state, context, positions);
+      _GraphLayout._fromPositions(
+        state,
+        context,
+        positions,
+        origin: origin,
+      );
 
   _GraphLayout withPositions(Map<String, Offset> updates) {
     final next = <String, Offset>{...positions};
@@ -900,7 +975,7 @@ final class _GraphLayout {
   _GraphLayout withNodePosition(String id, Offset position) {
     if (!positions.containsKey(id)) return this;
     final next = <String, Offset>{...positions};
-    next[id] = Offset(math.max(16.0, position.dx), math.max(16.0, position.dy));
+    next[id] = position;
     return _copyWithPositions(next);
   }
 
@@ -921,17 +996,32 @@ final class _GraphLayout {
         unloadedSize,
       )),
       bounds: _graphBounds(next, nodeSizes, unloadedSize),
+      origin: origin,
     );
   }
+
+  _GraphLayout withOrigin(Offset nextOrigin) => _GraphLayout(
+        positions: positions,
+        edges: edges,
+        nodeSizes: nodeSizes,
+        unloadedSize: unloadedSize,
+        nodes: nodes,
+        unloadedPositions: unloadedPositions,
+        edgeOffsets: edgeOffsets,
+        bounds: bounds,
+        origin: nextOrigin,
+      );
 
   bool isLoaded(String id) => nodes.containsKey(id);
 
   WorkspaceNode? node(String id) => nodes[id];
 
-  Offset nodePosition(String id) => positions[id] ?? unloadedNodePosition(id);
+  Offset worldNodePosition(String id) => positions[id] ?? const Offset(56, 56);
+
+  Offset nodePosition(String id) => worldNodePosition(id) + origin;
 
   Offset unloadedNodePosition(String id) =>
-      unloadedPositions[id] ?? const Offset(56, 56);
+      (unloadedPositions[id] ?? const Offset(56, 56)) + origin;
 
   Size endpointSize(String id) => nodeSizes[id] ?? unloadedSize;
 
@@ -1485,6 +1575,11 @@ Map<String, Offset> _normalizePositions(
     for (final id in ids) id: positions[id]! + shift,
   };
 }
+
+Offset _originForBounds(Rect bounds) => Offset(
+      _GraphLayout._canvasPadding - math.min(0.0, bounds.left),
+      _GraphLayout._canvasPadding - math.min(0.0, bounds.top),
+    );
 
 Rect _graphBounds(
     Map<String, Offset> positions, Map<String, Size> sizes, Size unloadedSize) {

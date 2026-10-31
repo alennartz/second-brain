@@ -24,10 +24,13 @@ void main() {
         ),
       );
       final selected = <String>[];
+      final layoutController = GraphCanvasController();
+      addTearDown(layoutController.dispose);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: GraphCanvas(
             height: 560,
+            layoutController: layoutController,
             state: ExploreWorkspaceState(
               status: WorkspaceItemStatus.loaded,
               nodes: nodes,
@@ -56,6 +59,10 @@ void main() {
           ),
         ),
       ));
+      await tester.pumpAndSettle();
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      expect(viewer.boundaryMargin.horizontal.isInfinite, isTrue);
       final first = find.byTooltip('First connection → N$destination');
       final second = find.byTooltip('Second connection → N0');
       expect(tester.getRect(first).overlaps(tester.getRect(second)), isFalse);

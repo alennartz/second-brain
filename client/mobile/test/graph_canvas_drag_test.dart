@@ -148,6 +148,65 @@ void main() {
     expect(layout.positions['entity:second'], positions['entity:second']);
   });
 
+  testWidgets('moving a node left past the graph origin stays visible',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    await tester.tap(find.byTooltip('Move nodes'));
+    await tester.pump();
+    final firstBefore = tester.getCenter(find.text('First'));
+    final secondBefore = tester.getCenter(find.text('Second'));
+
+    await tester.timedDrag(
+      find.text('First'),
+      const Offset(-700, 0),
+      const Duration(milliseconds: 700),
+    );
+    await tester.pumpAndSettle();
+
+    final firstPosition = layout.positions['entity:first']!.dx;
+    expect(firstPosition, lessThan(0));
+    expect(find.text('First'), findsOneWidget);
+    expect((tester.getCenter(find.text('First')) - firstBefore).dx,
+        lessThan(-100));
+    expect((tester.getCenter(find.text('Second')) - secondBefore).distance,
+        lessThan(1));
+  });
+
+  testWidgets('panning has no finite edge margin', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GraphCanvas(
+          height: 560,
+          state: ExploreWorkspaceState(
+            status: WorkspaceItemStatus.loaded,
+            nodes: [],
+            edges: [],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final viewer =
+        tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+    expect(viewer.boundaryMargin.horizontal.isInfinite, isTrue);
+    expect(viewer.boundaryMargin.vertical.isInfinite, isTrue);
+    final before = viewer.transformationController!.value.storage[12];
+    for (var i = 0; i < 4; i++) {
+      await tester.timedDragFrom(
+        const Offset(500, 280),
+        const Offset(-600, 0),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+    }
+    final after = viewer.transformationController!.value.storage[12];
+    expect(after - before, lessThan(-2000));
+  });
+
   testWidgets('move mode also drags from the handle', (tester) async {
     final layout = GraphCanvasController();
     addTearDown(layout.dispose);

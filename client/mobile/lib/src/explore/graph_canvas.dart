@@ -8,6 +8,8 @@ import 'explore_controller.dart';
 import '../persistence/models.dart';
 import '../widgets/memory_labels.dart';
 
+const _nodeHandleExtent = 64.0;
+
 /// Keeps graph positions while a graph screen and its full-screen view share a
 /// workspace.
 ///
@@ -334,100 +336,112 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                   : null,
               onPanEnd: directDrag ? (_) => _endNodeDrag(id) : null,
               onPanCancel: directDrag ? () => _endNodeDrag(id) : null,
-              child: Card(
-                margin: EdgeInsets.zero,
-                color: dragging
-                    ? scheme.secondaryContainer
-                    : selected
-                        ? scheme.primaryContainer
-                        : scheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Card(
+                    margin: EdgeInsets.zero,
                     color: dragging
-                        ? scheme.secondary
+                        ? scheme.secondaryContainer
                         : selected
-                            ? scheme.primary
-                            : isNew
-                                ? scheme.tertiary
-                                : scheme.outlineVariant,
-                    width: selected || dragging ? 2 : 1,
-                  ),
-                ),
-                child: InkWell(
-                  onTap:
-                      handler == null || directDrag ? null : () => handler(id),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                            ? scheme.primaryContainer
+                            : scheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: dragging
+                            ? scheme.secondary
+                            : selected
+                                ? scheme.primary
+                                : isNew
+                                    ? scheme.tertiary
+                                    : scheme.outlineVariant,
+                        width: selected || dragging ? 2 : 1,
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: handler == null || directDrag
+                          ? null
+                          : () => handler(id),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                            ),
-                            if (moveEnabled)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                dragStartBehavior: DragStartBehavior.down,
-                                onTap: handler == null || directDrag
-                                    ? null
-                                    : () => handler(id),
-                                onPanStart: !directDrag
-                                    ? (_) => _startNodeDrag(id)
-                                    : null,
-                                onPanUpdate: !directDrag
-                                    ? (details) =>
-                                        _moveNodeBy(id, details.delta)
-                                    : null,
-                                onPanEnd: !directDrag
-                                    ? (_) => _endNodeDrag(id)
-                                    : null,
-                                onPanCancel:
-                                    !directDrag ? () => _endNodeDrag(id) : null,
-                                child: SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Align(
-                                    alignment: Alignment.topRight,
-                                    child: Icon(
-                                      Icons.drag_indicator,
-                                      size: 18,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
                                   ),
                                 ),
+                                if (moveEnabled)
+                                  const SizedBox(
+                                    width: _nodeHandleExtent,
+                                    height: _nodeHandleExtent,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              item.expanded
+                                  ? memoryKind(item.node)
+                                  : 'Tap to explore',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            if (status != null) ...[
+                              const SizedBox(height: 5),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: _StatusChip(label: status),
                               ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.expanded
-                              ? memoryKind(item.node)
-                              : 'Tap to explore',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (status != null) ...[
-                          const SizedBox(height: 5),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: _StatusChip(label: status),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                  if (moveEnabled)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      width: _nodeHandleExtent,
+                      height: _nodeHandleExtent,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        dragStartBehavior: DragStartBehavior.down,
+                        onTap: handler == null || directDrag
+                            ? null
+                            : () => handler(id),
+                        onPanStart:
+                            directDrag ? null : (_) => _startNodeDrag(id),
+                        onPanUpdate: directDrag
+                            ? null
+                            : (details) => _moveNodeBy(id, details.delta),
+                        onPanEnd: directDrag ? null : (_) => _endNodeDrag(id),
+                        onPanCancel: directDrag ? null : () => _endNodeDrag(id),
+                        child: Tooltip(
+                          message: 'Move $title',
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: Icon(
+                              Icons.drag_indicator,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -1033,7 +1047,7 @@ _GraphMeasurements _measureGraph(
     final statusHeight = status == null
         ? 0.0
         : 11 + textHeight(status, textTheme.labelSmall, 1, 144);
-    final headerHeight = math.max(title, 48.0);
+    final headerHeight = math.max(title, _nodeHandleExtent);
     sizes[item.node.id] =
         Size(180, 20 + headerHeight + 3 + kind + statusHeight);
     loadedIds.add(item.node.id);

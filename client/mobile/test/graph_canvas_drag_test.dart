@@ -36,10 +36,7 @@ void main() {
     final first = tester.getCenter(find.text('First'));
     final second = tester.getCenter(find.text('Second'));
     final positions = layout.positions;
-    final handle = find.descendant(
-      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
-      matching: find.byIcon(Icons.drag_indicator),
-    );
+    final handle = find.byTooltip('Move First');
 
     await tester.drag(handle, const Offset(70, 30));
     await tester.pumpAndSettle();
@@ -60,10 +57,7 @@ void main() {
     await _showGraph(tester, layout);
     final start = tester.getCenter(find.text('First'));
     final other = tester.getCenter(find.text('Second'));
-    final handle = find.descendant(
-      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
-      matching: find.byIcon(Icons.drag_indicator),
-    );
+    final handle = find.byTooltip('Move First');
     await tester.timedDrag(
         handle, const Offset(100, 40), const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
@@ -84,10 +78,7 @@ void main() {
     }
     final first = tester.getCenter(find.text('First'));
     final second = tester.getCenter(find.text('Second'));
-    final handle = find.descendant(
-      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
-      matching: find.byIcon(Icons.drag_indicator),
-    );
+    final handle = find.byTooltip('Move First');
     final start = tester.getCenter(handle);
     await tester.timedDragFrom(
         start, const Offset(80, 30), const Duration(milliseconds: 500));
@@ -214,10 +205,7 @@ void main() {
     await tester.tap(find.byTooltip('Move nodes'));
     await tester.pump();
     final positions = layout.positions;
-    final handle = find.descendant(
-      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
-      matching: find.byIcon(Icons.drag_indicator),
-    );
+    final handle = find.byTooltip('Move First');
 
     await tester.drag(handle, const Offset(70, 30));
     await tester.pumpAndSettle();
@@ -248,10 +236,7 @@ void main() {
     await tester.tap(find.text('First'));
     await tester.pump();
     expect(selected, ['entity:first']);
-    final handle = find.descendant(
-      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
-      matching: find.byIcon(Icons.drag_indicator),
-    );
+    final handle = find.byTooltip('Move First');
     await tester.tap(handle);
     await tester.pump();
     expect(selected, ['entity:first', 'entity:first']);

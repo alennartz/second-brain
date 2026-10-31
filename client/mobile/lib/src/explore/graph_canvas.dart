@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import 'explore_controller.dart';
@@ -100,8 +101,6 @@ final class _GraphCanvasState extends State<GraphCanvas> {
   _GraphLayout? _layout;
   String? _layoutKey;
   String? _draggingNodeId;
-  Offset? _dragStartPosition;
-  Offset? _dragStartLocalPosition;
   bool _moveMode = false;
 
   @override
@@ -335,10 +334,7 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     final dragging = _draggingNodeId == id;
     final moveEnabled = widget.allowNodeDragging;
     final directDrag = moveEnabled && _moveMode;
-    final holdDrag = moveEnabled && !_moveMode;
-    final gestureHint = directDrag
-        ? 'Drag to move this memory.'
-        : 'Long press, then drag to move this memory.';
+    const gestureHint = 'Drag to move this memory.';
 
     return Positioned(
       left: offset.dx,
@@ -347,93 +343,83 @@ final class _GraphCanvasState extends State<GraphCanvas> {
       child: Semantics(
         label: '$title. $gestureHint',
         button: handler != null,
-        child: Listener(
+        child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: directDrag ? (_) => _startNodeDrag(id) : null,
-          onPointerMove:
-              directDrag ? (event) => _moveNodeBy(id, event.delta) : null,
-          onPointerUp: directDrag ? (_) => _endNodeDrag(id) : null,
-          onPointerCancel: directDrag ? (_) => _endNodeDrag(id) : null,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onLongPressStart: holdDrag
-                ? (details) => _startNodeDrag(id, details.localPosition)
-                : null,
-            onLongPressMoveUpdate: holdDrag
-                ? (details) => _moveNodeFromLongPress(id, details.localPosition)
-                : null,
-            onLongPressEnd: holdDrag ? (_) => _endNodeDrag(id) : null,
-            onLongPressCancel: holdDrag ? () => _endNodeDrag(id) : null,
-            child: Opacity(
-              opacity: missing ? .42 : 1,
-              child: Card(
-                margin: EdgeInsets.zero,
-                color: dragging
-                    ? scheme.secondaryContainer
-                    : selected
-                        ? scheme.primaryContainer
-                        : scheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: dragging
-                        ? scheme.secondary
-                        : selected
-                            ? scheme.primary
-                            : isNew
-                                ? scheme.tertiary
-                                : scheme.outlineVariant,
-                    width: selected || dragging ? 2 : 1,
-                  ),
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: moveEnabled ? (_) => _startNodeDrag(id) : null,
+          onPanUpdate:
+              moveEnabled ? (details) => _moveNodeBy(id, details.delta) : null,
+          onPanEnd: moveEnabled ? (_) => _endNodeDrag(id) : null,
+          onPanCancel: moveEnabled ? () => _endNodeDrag(id) : null,
+          child: Opacity(
+            opacity: missing ? .42 : 1,
+            child: Card(
+              margin: EdgeInsets.zero,
+              color: dragging
+                  ? scheme.secondaryContainer
+                  : selected
+                      ? scheme.primaryContainer
+                      : scheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: dragging
+                      ? scheme.secondary
+                      : selected
+                          ? scheme.primary
+                          : isNew
+                              ? scheme.tertiary
+                              : scheme.outlineVariant,
+                  width: selected || dragging ? 2 : 1,
                 ),
-                child: InkWell(
-                  onTap: handler == null ? null : () => handler(id),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              child: InkWell(
+                onTap: handler == null || directDrag ? null : () => handler(id),
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          if (moveEnabled)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Icon(
+                                Icons.drag_indicator,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
-                            if (moveEnabled)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Icon(
-                                  Icons.drag_indicator,
-                                  size: 18,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.expanded
-                              ? memoryKind(item.node)
-                              : 'Tap to explore',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (status != null) ...[
-                          const SizedBox(height: 5),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: _StatusChip(label: status),
-                          ),
                         ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item.expanded
+                            ? memoryKind(item.node)
+                            : 'Tap to explore',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      if (status != null) ...[
+                        const SizedBox(height: 5),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: _StatusChip(label: status),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -444,25 +430,16 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     );
   }
 
-  void _startNodeDrag(String id, [Offset? localPosition]) {
+  void _startNodeDrag(String id) {
     final layout = _layout;
     if (layout == null || !layout.positions.containsKey(id)) return;
-    _draggingNodeId = id;
-    _dragStartPosition = layout.nodePosition(id);
-    _dragStartLocalPosition = localPosition ?? Offset.zero;
+    setState(() => _draggingNodeId = id);
   }
 
   void _moveNodeBy(String id, Offset delta) {
     final layout = _layout;
     if (layout == null || _draggingNodeId != id) return;
     _moveNodeTo(id, layout.nodePosition(id) + delta);
-  }
-
-  void _moveNodeFromLongPress(String id, Offset localPosition) {
-    final start = _dragStartPosition;
-    final initial = _dragStartLocalPosition;
-    if (start == null || initial == null || _draggingNodeId != id) return;
-    _moveNodeTo(id, start + localPosition - initial);
   }
 
   void _moveNodeTo(String id, Offset position) {
@@ -475,11 +452,7 @@ final class _GraphCanvasState extends State<GraphCanvas> {
 
   void _endNodeDrag(String id) {
     if (_draggingNodeId != id) return;
-    setState(() {
-      _draggingNodeId = null;
-      _dragStartPosition = null;
-      _dragStartLocalPosition = null;
-    });
+    setState(() => _draggingNodeId = null);
   }
 
   Widget _edgeAction(
@@ -581,10 +554,13 @@ final class _GraphViewportState extends State<_GraphViewport> {
   @override
   void didUpdateWidget(covariant _GraphViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedNodeId != widget.selectedNodeId ||
-        oldWidget.focusRevision != widget.focusRevision) {
+    if (oldWidget.focusRevision != widget.focusRevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusSelected();
+      });
+    } else if (oldWidget.selectedNodeId != widget.selectedNodeId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _revealSelected();
       });
     }
   }
@@ -604,6 +580,21 @@ final class _GraphViewportState extends State<_GraphViewport> {
         : widget.layout.positions.keys.first;
     _center(widget.layout.endpointPosition(id),
         _transform.value.getMaxScaleOnAxis().clamp(.6, 1.4).toDouble());
+  }
+
+  /// Keeps the camera still while the user works with visible memories. The
+  /// view moves only when the selection falls outside the viewport.
+  void _revealSelected() {
+    final selected = widget.selectedNodeId;
+    if (selected == null || _viewport.isEmpty) return;
+    if (!widget.layout.positions.containsKey(selected)) return;
+    final center = widget.layout.endpointPosition(selected);
+    final visible = Rect.fromPoints(
+      _transform.toScene(Offset.zero),
+      _transform.toScene(_viewport.bottomRight(Offset.zero)),
+    ).deflate(48);
+    if (visible.contains(center)) return;
+    _center(center, _transform.value.getMaxScaleOnAxis());
   }
 
   void _initializeView() {
@@ -757,15 +748,32 @@ final class _GraphLayout {
   }) {
     final measurements = _measureGraph(state, context);
     final ids = measurements.ids;
-    final seeds = seedPositions ?? const <String, Offset>{};
-    final pinned = pinnedNodeIds ?? const <String>{};
-    final positions = <String, Offset>{};
+    final idSet = ids.toSet();
+    final seeds = <String, Offset>{
+      for (final entry in (seedPositions ?? const <String, Offset>{}).entries)
+        if (idSet.contains(entry.key)) entry.key: entry.value,
+    };
+    final pinned = <String>{
+      for (final id in (pinnedNodeIds ?? const <String>{}))
+        if (idSet.contains(id)) id,
+    };
     final components = _graphComponents(state, ids);
+
+    if (seeds.isNotEmpty) {
+      // Known positions are the user's mental map. Keep them exact and place
+      // only the new nodes next to their existing neighbors.
+      final positions = _incrementalPositions(
+        state,
+        measurements,
+        components,
+        seeds,
+        {...seeds.keys, ...pinned},
+      );
+      return _GraphLayout._fromPositions(state, context, positions);
+    }
+
+    final positions = <String, Offset>{};
     for (final component in components) {
-      final componentSeeds = <String, Offset>{
-        for (final id in component.ids)
-          if (seeds.containsKey(id)) id: seeds[id]!,
-      };
       final adjacency = _adjacencyForEdges(component.edges, component.ids);
       final initial = _initialPositions(
         state,
@@ -773,7 +781,7 @@ final class _GraphLayout {
         measurements.sizes,
         measurements.unloadedSize,
         adjacency,
-        componentSeeds,
+        const <String, Offset>{},
       );
       positions.addAll(_optimizePositions(
         component.ids,
@@ -781,7 +789,7 @@ final class _GraphLayout {
         measurements.unloadedSize,
         component.edges,
         initial,
-        componentSeeds,
+        const <String, Offset>{},
         pinned,
       ));
     }
@@ -1080,6 +1088,113 @@ Map<String, Offset> _initialPositions(
   return positions;
 }
 
+Map<String, Offset> _incrementalPositions(
+  ExploreWorkspaceState state,
+  _GraphMeasurements measurements,
+  List<_GraphComponent> components,
+  Map<String, Offset> seeds,
+  Set<String> fixedIds,
+) {
+  final sizes = measurements.sizes;
+  final unloadedSize = measurements.unloadedSize;
+  final positions = <String, Offset>{...seeds};
+  final newIds = <String>[
+    for (final id in measurements.ids)
+      if (!seeds.containsKey(id)) id,
+  ];
+  if (newIds.isEmpty) return positions;
+
+  // Attach each new node to its already-placed neighbors. A component with no
+  // placed node gets its own local layout and moves clear of the old graph.
+  for (final component in components) {
+    final componentNewIds = <String>[
+      for (final id in component.ids)
+        if (!positions.containsKey(id)) id,
+    ];
+    if (componentNewIds.isEmpty) continue;
+    final adjacency = _adjacencyForEdges(component.edges, component.ids);
+    final hasPlacedNode = component.ids.any(positions.containsKey);
+    if (hasPlacedNode) {
+      // Place new nodes in neighbor order so each one attaches to an
+      // already-positioned node even when new nodes connect to each other.
+      final remaining = <String>{...componentNewIds};
+      while (remaining.isNotEmpty) {
+        final deferred = <String>{};
+        for (final id in remaining) {
+          final anchors = [
+            for (final neighbor in adjacency[id] ?? const <String>{})
+              if (positions.containsKey(neighbor)) neighbor,
+          ]..sort();
+          if (anchors.isEmpty) {
+            deferred.add(id);
+            continue;
+          }
+          final anchor = anchors.first;
+          final anchorCenter = positions[anchor]! +
+              (sizes[anchor] ?? unloadedSize).center(Offset.zero);
+          final angle = (_stableHash(id) % 360) * math.pi / 180;
+          final radius =
+              math.max(220.0, (sizes[anchor] ?? unloadedSize).width + 80);
+          positions[id] = anchorCenter +
+              Offset(math.cos(angle) * radius, math.sin(angle) * radius) -
+              (sizes[id] ?? unloadedSize).center(Offset.zero);
+        }
+        if (deferred.length == remaining.length) {
+          final anchor = component.ids.firstWhere(positions.containsKey);
+          final anchorCenter = positions[anchor]! +
+              (sizes[anchor] ?? unloadedSize).center(Offset.zero);
+          for (final id in deferred) {
+            final angle = (_stableHash(id) % 360) * math.pi / 180;
+            positions[id] = anchorCenter +
+                Offset(math.cos(angle) * 260, math.sin(angle) * 260) -
+                (sizes[id] ?? unloadedSize).center(Offset.zero);
+          }
+          break;
+        }
+        remaining.clear();
+        remaining.addAll(deferred);
+      }
+    } else {
+      final local = _initialPositions(
+        state,
+        component.ids,
+        sizes,
+        unloadedSize,
+        adjacency,
+        const <String, Offset>{},
+      );
+      final optimized = _optimizePositions(
+        component.ids,
+        sizes,
+        unloadedSize,
+        component.edges,
+        local,
+        const <String, Offset>{},
+        const <String>{},
+      );
+      final placedBounds = positions.isEmpty
+          ? null
+          : _graphBounds(positions, sizes, unloadedSize);
+      final newBounds = _graphBounds(optimized, sizes, unloadedSize);
+      final shift = placedBounds == null
+          ? Offset.zero
+          : Offset(placedBounds.right + 80 - newBounds.left, 0);
+      for (final id in component.ids) {
+        positions[id] = optimized[id]! + shift;
+      }
+    }
+  }
+
+  // Resolve collisions without ever moving a node the user already knows.
+  final endpointSizes = <String, Size>{
+    for (final id in measurements.ids) id: sizes[id] ?? unloadedSize,
+  };
+  for (var pass = 0; pass < 4; pass++) {
+    _separateOverlaps(measurements.ids, positions, endpointSizes, fixedIds);
+  }
+  return positions;
+}
+
 Map<String, Offset> _optimizePositions(
   List<String> ids,
   Map<String, Size> sizes,
@@ -1206,6 +1321,7 @@ void _separateOverlaps(
       if (overlapX <= 0 || overlapY <= 0) continue;
       final firstPinned = pinned.contains(first);
       final secondPinned = pinned.contains(second);
+      if (firstPinned && secondPinned) continue;
       if (overlapX < overlapY) {
         final direction =
             (a.dx + firstSize.width / 2) <= (b.dx + secondSize.width / 2)

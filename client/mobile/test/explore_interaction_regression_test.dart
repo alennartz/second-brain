@@ -131,6 +131,176 @@ void main() {
         cardBounds(['A1', 'A2']).overlaps(cardBounds(['B1', 'B2'])), isFalse);
   });
 
+  testWidgets('selection changes keep existing memories in place',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final layoutController = GraphCanvasController();
+    addTearDown(layoutController.dispose);
+    const node0 = GraphNode(id: 'entity:0', table: 'entity', name: 'N0');
+    const node1 = GraphNode(id: 'entity:1', table: 'entity', name: 'N1');
+    const edge = LinkedEdge(
+        id: 'references:1',
+        table: 'references',
+        from: 'entity:0',
+        to: 'entity:1');
+
+    Widget canvas(ExploreWorkspaceState state) => MaterialApp(
+          home: Scaffold(
+            body: GraphCanvas(
+              height: 560,
+              state: state,
+              layoutController: layoutController,
+              onSelectNode: (_) {},
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(canvas(ExploreWorkspaceState(
+      status: WorkspaceItemStatus.loaded,
+      nodes: const [WorkspaceNode(node: node0), WorkspaceNode(node: node1)],
+      edges: const [WorkspaceEdge(edge: edge)],
+    )));
+    await tester.pumpAndSettle();
+    final before0 = tester.getCenter(find.text('N0'));
+    final before1 = tester.getCenter(find.text('N1'));
+
+    await tester.pumpWidget(canvas(ExploreWorkspaceState(
+      status: WorkspaceItemStatus.loaded,
+      nodes: const [WorkspaceNode(node: node0), WorkspaceNode(node: node1)],
+      edges: const [WorkspaceEdge(edge: edge)],
+      selectedNodeId: node1.id,
+    )));
+    await tester.pumpAndSettle();
+
+    expect(
+        (tester.getCenter(find.text('N0')) - before0).distance, lessThan(0.5));
+    expect(
+        (tester.getCenter(find.text('N1')) - before1).distance, lessThan(0.5));
+  });
+
+  testWidgets('opening new connections keeps existing memories in place',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final layoutController = GraphCanvasController();
+    addTearDown(layoutController.dispose);
+    const node0 = GraphNode(id: 'entity:0', table: 'entity', name: 'N0');
+    const node1 = GraphNode(id: 'entity:1', table: 'entity', name: 'N1');
+    const node2 = GraphNode(id: 'entity:2', table: 'entity', name: 'N2');
+    const edge01 = LinkedEdge(
+        id: 'references:01',
+        table: 'references',
+        from: 'entity:0',
+        to: 'entity:1');
+    const edge12 = LinkedEdge(
+        id: 'references:12',
+        table: 'references',
+        from: 'entity:1',
+        to: 'entity:2');
+
+    Widget canvas(ExploreWorkspaceState state) => MaterialApp(
+          home: Scaffold(
+            body: GraphCanvas(
+              height: 560,
+              state: state,
+              layoutController: layoutController,
+              onSelectNode: (_) {},
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(canvas(ExploreWorkspaceState(
+      status: WorkspaceItemStatus.loaded,
+      nodes: const [WorkspaceNode(node: node0), WorkspaceNode(node: node1)],
+      edges: const [WorkspaceEdge(edge: edge01)],
+    )));
+    await tester.pumpAndSettle();
+    final before0 = tester.getCenter(find.text('N0'));
+    final before1 = tester.getCenter(find.text('N1'));
+
+    await tester.pumpWidget(canvas(ExploreWorkspaceState(
+      status: WorkspaceItemStatus.loaded,
+      nodes: const [
+        WorkspaceNode(node: node0),
+        WorkspaceNode(node: node1),
+        WorkspaceNode(node: node2),
+      ],
+      edges: const [WorkspaceEdge(edge: edge01), WorkspaceEdge(edge: edge12)],
+    )));
+    await tester.pumpAndSettle();
+
+    expect(
+        (tester.getCenter(find.text('N0')) - before0).distance, lessThan(0.5));
+    expect(
+        (tester.getCenter(find.text('N1')) - before1).distance, lessThan(0.5));
+    expect(find.text('N2'), findsOneWidget);
+  });
+
+  testWidgets('Move mode taps do not open memories', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final opened = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GraphCanvas(
+          height: 560,
+          state: ExploreWorkspaceState(
+            status: WorkspaceItemStatus.loaded,
+            nodes: const [
+              WorkspaceNode(
+                  node: GraphNode(
+                      id: 'entity:0', table: 'entity', name: 'N0')),
+            ],
+            edges: const [],
+          ),
+          onSelectNode: opened.add,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Move nodes'));
+    await tester.pump();
+    await tester.tap(find.text('N0'));
+    await tester.pump();
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('dragging a memory moves it without panning the canvas',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const nodes = [
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:0', table: 'entity', name: 'N0')),
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:1', table: 'entity', name: 'N1')),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GraphCanvas(
+          height: 560,
+          state: ExploreWorkspaceState(
+            status: WorkspaceItemStatus.loaded,
+            nodes: nodes,
+            edges: const [],
+          ),
+          onSelectNode: (_) {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final before0 = tester.getCenter(find.text('N0'));
+    final before1 = tester.getCenter(find.text('N1'));
+    await tester.drag(find.text('N0'), const Offset(80, 0));
+    await tester.pump();
+    final after0 = tester.getCenter(find.text('N0'));
+    final after1 = tester.getCenter(find.text('N1'));
+    expect(after0.dx, greaterThan(before0.dx + 40));
+    expect(after0.dx, lessThan(before0.dx + 120));
+    expect((after1 - before1).distance, lessThan(0.5));
+  });
+
   testWidgets('Move mode lets users drag a node', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));

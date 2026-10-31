@@ -286,44 +286,34 @@ void main() {
     }
   });
 
-  for (final startOnHandle in [false, true]) {
-    testWidgets(
-        'pinching over ${startOnHandle ? 'the handle' : 'a memory'} zooms without moving it',
-        (tester) async {
-      final layout = GraphCanvasController();
-      addTearDown(layout.dispose);
-      await _showGraph(tester, layout);
-      await tester.tap(find.byTooltip('Zoom out'));
-      await tester.pump();
-      final before = (tester.getCenter(find.text('First')) -
-              tester.getCenter(find.text('Second')))
-          .distance;
-      final positions = layout.positions;
-      final center = startOnHandle
-          ? tester.getCenter(find.descendant(
-              of: find.ancestor(
-                  of: find.text('First'), matching: find.byType(Card)),
-              matching: find.byIcon(Icons.drag_indicator),
-            ))
-          : tester.getCenter(find.text('First'));
-      final first = await tester.startGesture(center);
-      final second = await tester
-          .startGesture(center + Offset(startOnHandle ? -8 : -40, 0));
-      await first.moveBy(const Offset(20, 0));
-      await second.moveBy(const Offset(-20, 0));
-      await tester.pump();
-      await first.up();
-      await second.up();
-      await tester.pumpAndSettle();
+  testWidgets('pinching over a memory zooms without moving nodes',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    await tester.tap(find.byTooltip('Zoom out'));
+    await tester.pump();
+    final before = (tester.getCenter(find.text('First')) -
+            tester.getCenter(find.text('Second')))
+        .distance;
+    final positions = layout.positions;
+    final center = tester.getCenter(find.text('First'));
+    final first = await tester.startGesture(center);
+    final second = await tester.startGesture(center + const Offset(-40, 0));
+    await first.moveBy(const Offset(20, 0));
+    await second.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
 
-      final after = (tester.getCenter(find.text('First')) -
-              tester.getCenter(find.text('Second')))
-          .distance;
-      expect(after, greaterThan(before));
-      expect(layout.positions, positions);
-      expect(layout.pinnedNodeIds, isEmpty);
-    });
-  }
+    final after = (tester.getCenter(find.text('First')) -
+            tester.getCenter(find.text('Second')))
+        .distance;
+    expect(after, greaterThan(before));
+    expect(layout.positions, positions);
+    expect(layout.pinnedNodeIds, isEmpty);
+  });
 }
 
 Future<void> _showGraph(

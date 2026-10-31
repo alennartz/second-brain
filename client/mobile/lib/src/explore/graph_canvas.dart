@@ -1,15 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart'
-    show
-        DragStartBehavior,
-        GestureDisposition,
-        PanGestureRecognizer,
-        PointerCancelEvent,
-        PointerDownEvent,
-        PointerEvent,
-        PointerUpEvent;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import 'explore_controller.dart';
@@ -385,44 +377,31 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                             if (moveEnabled)
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
+                                dragStartBehavior: DragStartBehavior.down,
                                 onTap: handler == null || directDrag
                                     ? null
                                     : () => handler(id),
-                                child: RawGestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  gestures: directDrag
-                                      ? const {}
-                                      : {
-                                          _SinglePointerPanGestureRecognizer:
-                                              GestureRecognizerFactoryWithHandlers<
-                                                  _SinglePointerPanGestureRecognizer>(
-                                            _SinglePointerPanGestureRecognizer
-                                                .new,
-                                            (recognizer) {
-                                              recognizer.dragStartBehavior =
-                                                  DragStartBehavior.down;
-                                              recognizer.onStart =
-                                                  (_) => _startNodeDrag(id);
-                                              recognizer.onUpdate = (details) =>
-                                                  _moveNodeBy(
-                                                      id, details.delta);
-                                              recognizer.onEnd =
-                                                  (_) => _endNodeDrag(id);
-                                              recognizer.onCancel =
-                                                  () => _endNodeDrag(id);
-                                            },
-                                          ),
-                                        },
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Align(
-                                      alignment: Alignment.topRight,
-                                      child: Icon(
-                                        Icons.drag_indicator,
-                                        size: 18,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
+                                onPanStart: !directDrag
+                                    ? (_) => _startNodeDrag(id)
+                                    : null,
+                                onPanUpdate: !directDrag
+                                    ? (details) =>
+                                        _moveNodeBy(id, details.delta)
+                                    : null,
+                                onPanEnd: !directDrag
+                                    ? (_) => _endNodeDrag(id)
+                                    : null,
+                                onPanCancel:
+                                    !directDrag ? () => _endNodeDrag(id) : null,
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Align(
+                                    alignment: Alignment.topRight,
+                                    child: Icon(
+                                      Icons.drag_indicator,
+                                      size: 18,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
@@ -575,32 +554,6 @@ final class _GraphCanvasState extends State<GraphCanvas> {
         ),
       ),
     );
-  }
-}
-
-final class _SinglePointerPanGestureRecognizer extends PanGestureRecognizer {
-  final _pointers = <int>{};
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    final hasPointer = _pointers.isNotEmpty;
-    _pointers.add(event.pointer);
-    super.addAllowedPointer(event);
-    if (hasPointer) resolve(GestureDisposition.rejected);
-  }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _pointers.remove(event.pointer);
-    }
-    super.handleEvent(event);
-  }
-
-  @override
-  void rejectGesture(int pointer) {
-    _pointers.remove(pointer);
-    super.rejectGesture(pointer);
   }
 }
 

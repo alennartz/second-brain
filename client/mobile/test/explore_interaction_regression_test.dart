@@ -249,8 +249,7 @@ void main() {
             status: WorkspaceItemStatus.loaded,
             nodes: const [
               WorkspaceNode(
-                  node: GraphNode(
-                      id: 'entity:0', table: 'entity', name: 'N0')),
+                  node: GraphNode(id: 'entity:0', table: 'entity', name: 'N0')),
             ],
             edges: const [],
           ),
@@ -264,41 +263,6 @@ void main() {
     await tester.tap(find.text('N0'));
     await tester.pump();
     expect(opened, isEmpty);
-  });
-
-  testWidgets('dragging a memory moves it without panning the canvas',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    const nodes = [
-      WorkspaceNode(
-          node: GraphNode(id: 'entity:0', table: 'entity', name: 'N0')),
-      WorkspaceNode(
-          node: GraphNode(id: 'entity:1', table: 'entity', name: 'N1')),
-    ];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: GraphCanvas(
-          height: 560,
-          state: ExploreWorkspaceState(
-            status: WorkspaceItemStatus.loaded,
-            nodes: nodes,
-            edges: const [],
-          ),
-          onSelectNode: (_) {},
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final before0 = tester.getCenter(find.text('N0'));
-    final before1 = tester.getCenter(find.text('N1'));
-    await tester.drag(find.text('N0'), const Offset(80, 0));
-    await tester.pump();
-    final after0 = tester.getCenter(find.text('N0'));
-    final after1 = tester.getCenter(find.text('N1'));
-    expect(after0.dx, greaterThan(before0.dx + 40));
-    expect(after0.dx, lessThan(before0.dx + 120));
-    expect((after1 - before1).distance, lessThan(0.5));
   });
 
   testWidgets('Move mode lets users drag a node', (tester) async {

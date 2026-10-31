@@ -1,0 +1,228 @@
+import 'dart:ui' show SemanticsAction;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:second_brain_mobile/src/explore/explore_controller.dart';
+import 'package:second_brain_mobile/src/explore/graph_canvas.dart';
+import 'package:second_brain_mobile/src/gateway/models.dart';
+import 'package:second_brain_mobile/src/persistence/models.dart';
+
+void main() {
+  testWidgets('dragging a memory body pans the graph in normal mode',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final first = tester.getCenter(find.text('First'));
+    final second = tester.getCenter(find.text('Second'));
+    final positions = layout.positions;
+
+    await tester.drag(find.text('First'), const Offset(70, 30));
+    await tester.pumpAndSettle();
+
+    final firstDelta = tester.getCenter(find.text('First')) - first;
+    final secondDelta = tester.getCenter(find.text('Second')) - second;
+    expect(firstDelta.distance, greaterThan(30));
+    expect((firstDelta - secondDelta).distance, lessThan(1));
+    expect(layout.positions, positions);
+    expect(layout.pinnedNodeIds, isEmpty);
+  });
+
+  testWidgets('dragging the handle moves only that memory in normal mode',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final first = tester.getCenter(find.text('First'));
+    final second = tester.getCenter(find.text('Second'));
+    final positions = layout.positions;
+    final handle = find.descendant(
+      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+
+    await tester.drag(handle, const Offset(70, 30));
+    await tester.pumpAndSettle();
+
+    expect((tester.getCenter(find.text('First')) - first).distance,
+        greaterThan(30));
+    expect(
+        (tester.getCenter(find.text('Second')) - second).distance, lessThan(1));
+    expect(layout.positions['entity:first'], isNot(positions['entity:first']));
+    expect(layout.positions['entity:second'], positions['entity:second']);
+    expect(layout.pinnedNodeIds, contains('entity:first'));
+  });
+
+  testWidgets('move mode drags the memory body without panning',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    await tester.tap(find.byTooltip('Move nodes'));
+    await tester.pump();
+    final first = tester.getCenter(find.text('First'));
+    final second = tester.getCenter(find.text('Second'));
+    final positions = layout.positions;
+
+    await tester.drag(find.text('First'), const Offset(70, 30));
+    await tester.pumpAndSettle();
+
+    expect((tester.getCenter(find.text('First')) - first).distance,
+        greaterThan(30));
+    expect(
+        (tester.getCenter(find.text('Second')) - second).distance, lessThan(1));
+    expect(layout.positions['entity:first'], isNot(positions['entity:first']));
+    expect(layout.positions['entity:second'], positions['entity:second']);
+  });
+
+  testWidgets('move mode also drags from the handle', (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    await tester.tap(find.byTooltip('Move nodes'));
+    await tester.pump();
+    final positions = layout.positions;
+    final handle = find.descendant(
+      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+
+    await tester.drag(handle, const Offset(70, 30));
+    await tester.pumpAndSettle();
+
+    expect(layout.positions['entity:first'], isNot(positions['entity:first']));
+    expect(layout.positions['entity:second'], positions['entity:second']);
+  });
+
+  testWidgets('normal mode retains node taps and accessibility',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    final selected = <String>[];
+    await _showGraph(tester, layout, onSelectNode: selected.add);
+
+    final node = find.bySemanticsLabel(RegExp(r'^First\.'));
+    try {
+      expect(
+          tester
+              .getSemantics(node)
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue);
+    } finally {
+      semantics.dispose();
+    }
+    await tester.tap(find.text('First'));
+    await tester.pump();
+    expect(selected, ['entity:first']);
+    final handle = find.descendant(
+      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    await tester.tap(handle);
+    await tester.pump();
+    expect(selected, ['entity:first', 'entity:first']);
+    await tester.tap(find.byTooltip('Move nodes'));
+    await tester.pump();
+    await tester.tap(find.text('First'));
+    await tester.pump();
+    expect(selected, ['entity:first', 'entity:first']);
+  });
+
+  testWidgets('accessibility scroll moves a memory without panning',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    try {
+      await _showGraph(tester, layout);
+      final before = layout.positions;
+      final other = tester.getCenter(find.text('Second'));
+      final node =
+          tester.getSemantics(find.bySemanticsLabel(RegExp(r'^First\.')));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.scrollRight),
+          isTrue);
+      node.owner!.performAction(node.id, SemanticsAction.scrollRight);
+      await tester.pump();
+      expect(layout.positions['entity:first']!.dx,
+          greaterThan(before['entity:first']!.dx));
+      expect((tester.getCenter(find.text('Second')) - other).distance,
+          lessThan(1));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  for (final startOnHandle in [false, true]) {
+    testWidgets(
+        'pinching over ${startOnHandle ? 'the handle' : 'a memory'} zooms without moving it',
+        (tester) async {
+      final layout = GraphCanvasController();
+      addTearDown(layout.dispose);
+      await _showGraph(tester, layout);
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump();
+      final before = (tester.getCenter(find.text('First')) -
+              tester.getCenter(find.text('Second')))
+          .distance;
+      final positions = layout.positions;
+      final center = startOnHandle
+          ? tester.getCenter(find.descendant(
+              of: find.ancestor(
+                  of: find.text('First'), matching: find.byType(Card)),
+              matching: find.byIcon(Icons.drag_indicator),
+            ))
+          : tester.getCenter(find.text('First'));
+      final first = await tester.startGesture(center);
+      final second = await tester
+          .startGesture(center + Offset(startOnHandle ? -8 : -40, 0));
+      await first.moveBy(const Offset(20, 0));
+      await second.moveBy(const Offset(-20, 0));
+      await tester.pump();
+      await first.up();
+      await second.up();
+      await tester.pumpAndSettle();
+
+      final after = (tester.getCenter(find.text('First')) -
+              tester.getCenter(find.text('Second')))
+          .distance;
+      expect(after, greaterThan(before));
+      expect(layout.positions, positions);
+      expect(layout.pinnedNodeIds, isEmpty);
+    });
+  }
+}
+
+Future<void> _showGraph(
+  WidgetTester tester,
+  GraphCanvasController layout, {
+  ValueChanged<String>? onSelectNode,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(1000, 700));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: GraphCanvas(
+        height: 560,
+        layoutController: layout,
+        onSelectNode: onSelectNode,
+        state: ExploreWorkspaceState(
+          status: WorkspaceItemStatus.loaded,
+          nodes: const [
+            WorkspaceNode(
+              node:
+                  GraphNode(id: 'entity:first', table: 'entity', name: 'First'),
+            ),
+            WorkspaceNode(
+              node: GraphNode(
+                  id: 'entity:second', table: 'entity', name: 'Second'),
+            ),
+          ],
+          edges: const [],
+        ),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}

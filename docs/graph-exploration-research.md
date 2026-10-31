@@ -26,7 +26,9 @@ The mobile interaction research points to four constraints. Snyder et al. (EuroV
 
 The mobile canvas now uses a hybrid client-side layout. It starts with a focus-centered, graph-distance layout, applies bounded overlap and link relaxation, and preserves prior positions on incremental updates. A dragged node becomes pinned. This avoids a dependency while retaining the existing custom rendering for directed edges, parallel connections, unloaded endpoints, and stale records.
 
-The canvas has a full-screen route, fit and zoom controls, an explicit **Move nodes** mode, visible drag handles, and a long-press drag fallback. The main canvas and full-screen view share positions, so changing views does not reset the user's arrangement.
+The canvas has a full-screen route, fit and zoom controls, an explicit **Move nodes** mode, and visible drag handles. In pan mode, dragging a handle moves a node. In move mode, dragging anywhere on the node moves it. The main canvas and full-screen view share positions, so changing views does not reset the user's arrangement.
+
+Search reveals matching nodes and their connections. Connections to unloaded nodes appear as minimal dangling edges. Selecting an edge reveals its endpoint and the endpoint's connections, without revealing additional nodes.
 
 ### Sources
 

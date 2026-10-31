@@ -1,7 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show
+        DragStartBehavior,
+        GestureDisposition,
+        PanGestureRecognizer,
+        PointerCancelEvent,
+        PointerDownEvent,
+        PointerEvent,
+        PointerUpEvent;
 import 'package:flutter/material.dart';
 
 import 'explore_controller.dart';
@@ -233,7 +241,6 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                         edgeHandler,
                       ),
                     ),
-                ..._unloadedEndpoints(context, projection, layout),
                 ...projection.nodes.map(
                   (node) => _nodeAction(context, node, layout, nodeHandler),
                 ),
@@ -261,58 +268,6 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     );
   }
 
-  Iterable<Widget> _unloadedEndpoints(
-    BuildContext context,
-    ExploreWorkspaceState projection,
-    _GraphLayout layout,
-  ) {
-    final loaded = projection.nodes.map((node) => node.node.id).toSet();
-    final ids = <String>{};
-    for (final item in projection.edges) {
-      if (!loaded.contains(item.edge.from)) ids.add(item.edge.from);
-      if (!loaded.contains(item.edge.to)) ids.add(item.edge.to);
-    }
-    return ids.map((id) {
-      final offset = layout.unloadedNodePosition(id);
-      return Positioned(
-        left: offset.dx,
-        top: offset.dy,
-        width: 180,
-        child: Opacity(
-          opacity: .62,
-          child: Card(
-            margin: EdgeInsets.zero,
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outline,
-                style: BorderStyle.solid,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-              child: Row(
-                children: [
-                  const Icon(Icons.help_outline, size: 18),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      connectedMemoryTitle(null),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
   Widget _nodeAction(
     BuildContext context,
     WorkspaceNode item,
@@ -334,92 +289,136 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     final dragging = _draggingNodeId == id;
     final moveEnabled = widget.allowNodeDragging;
     final directDrag = moveEnabled && _moveMode;
-    const gestureHint = 'Drag to move this memory.';
+    final gestureHint = !moveEnabled
+        ? ''
+        : directDrag
+            ? ' Drag to move this memory.'
+            : ' Drag the handle to move this memory.';
 
     return Positioned(
       left: offset.dx,
       top: offset.dy,
       width: 180,
-      child: Semantics(
-        label: '$title. $gestureHint',
-        button: handler != null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: moveEnabled ? (_) => _startNodeDrag(id) : null,
-          onPanUpdate:
-              moveEnabled ? (details) => _moveNodeBy(id, details.delta) : null,
-          onPanEnd: moveEnabled ? (_) => _endNodeDrag(id) : null,
-          onPanCancel: moveEnabled ? () => _endNodeDrag(id) : null,
-          child: Opacity(
-            opacity: missing ? .42 : 1,
-            child: Card(
-              margin: EdgeInsets.zero,
-              color: dragging
-                  ? scheme.secondaryContainer
-                  : selected
-                      ? scheme.primaryContainer
-                      : scheme.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(
-                  color: dragging
-                      ? scheme.secondary
-                      : selected
-                          ? scheme.primary
-                          : isNew
-                              ? scheme.tertiary
-                              : scheme.outlineVariant,
-                  width: selected || dragging ? 2 : 1,
+      child: MergeSemantics(
+        child: Semantics(
+          label: '$title.$gestureHint',
+          button: handler != null && !directDrag,
+          onScrollLeft: moveEnabled
+              ? () => _moveNodeForAccessibility(id, const Offset(-24, 0))
+              : null,
+          onScrollRight: moveEnabled
+              ? () => _moveNodeForAccessibility(id, const Offset(24, 0))
+              : null,
+          onScrollUp: moveEnabled
+              ? () => _moveNodeForAccessibility(id, const Offset(0, -24))
+              : null,
+          onScrollDown: moveEnabled
+              ? () => _moveNodeForAccessibility(id, const Offset(0, 24))
+              : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onPanStart: directDrag ? (_) => _startNodeDrag(id) : null,
+            onPanUpdate:
+                directDrag ? (details) => _moveNodeBy(id, details.delta) : null,
+            onPanEnd: directDrag ? (_) => _endNodeDrag(id) : null,
+            onPanCancel: directDrag ? () => _endNodeDrag(id) : null,
+            child: Opacity(
+              opacity: missing ? .42 : 1,
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: dragging
+                    ? scheme.secondaryContainer
+                    : selected
+                        ? scheme.primaryContainer
+                        : scheme.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: dragging
+                        ? scheme.secondary
+                        : selected
+                            ? scheme.primary
+                            : isNew
+                                ? scheme.tertiary
+                                : scheme.outlineVariant,
+                    width: selected || dragging ? 2 : 1,
+                  ),
                 ),
-              ),
-              child: InkWell(
-                onTap: handler == null || directDrag ? null : () => handler(id),
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          if (moveEnabled)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: Icon(
-                                Icons.drag_indicator,
-                                size: 18,
-                                color: scheme.onSurfaceVariant,
+                child: InkWell(
+                  onTap:
+                      handler == null || directDrag ? null : () => handler(id),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall,
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.expanded
-                            ? memoryKind(item.node)
-                            : 'Tap to explore',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      if (status != null) ...[
-                        const SizedBox(height: 5),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: _StatusChip(label: status),
+                            if (moveEnabled)
+                              RawGestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                gestures: directDrag
+                                    ? const {}
+                                    : {
+                                        _SinglePointerPanGestureRecognizer:
+                                            GestureRecognizerFactoryWithHandlers<
+                                                _SinglePointerPanGestureRecognizer>(
+                                          _SinglePointerPanGestureRecognizer
+                                              .new,
+                                          (recognizer) {
+                                            recognizer.dragStartBehavior =
+                                                DragStartBehavior.down;
+                                            recognizer.onStart =
+                                                (_) => _startNodeDrag(id);
+                                            recognizer.onUpdate = (details) =>
+                                                _moveNodeBy(id, details.delta);
+                                            recognizer.onEnd =
+                                                (_) => _endNodeDrag(id);
+                                            recognizer.onCancel =
+                                                () => _endNodeDrag(id);
+                                          },
+                                        ),
+                                      },
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: Icon(
+                                    Icons.drag_indicator,
+                                    size: 18,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.expanded
+                              ? memoryKind(item.node)
+                              : 'Tap to explore',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (status != null) ...[
+                          const SizedBox(height: 5),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _StatusChip(label: status),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -455,6 +454,12 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     setState(() => _draggingNodeId = null);
   }
 
+  void _moveNodeForAccessibility(String id, Offset delta) {
+    _startNodeDrag(id);
+    _moveNodeBy(id, delta);
+    _endNodeDrag(id);
+  }
+
   Widget _edgeAction(
     BuildContext context,
     WorkspaceEdge item,
@@ -476,9 +481,11 @@ final class _GraphCanvasState extends State<GraphCanvas> {
     final label = item.edge.context?.trim().isNotEmpty == true
         ? item.edge.context!.trim()
         : relationshipTitle(item.edge);
-    final target = layout.isLoaded(item.edge.to)
-        ? memoryTitle(layout.node(item.edge.to)!.node)
-        : connectedMemoryTitle(null);
+    final dangling =
+        !layout.isLoaded(item.edge.from) || !layout.isLoaded(item.edge.to);
+    final target = dangling
+        ? connectedMemoryTitle(null)
+        : memoryTitle(layout.node(item.edge.to)!.node);
     final edgeLabel =
         '$label → $target${isNew ? ' · New' : ''}${missing ? ' · Missing' : ''}';
     return Positioned(
@@ -503,25 +510,57 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                   ? null
                   : () => handler(item.edge.id),
               style: TextButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                backgroundColor: dangling
+                    ? Colors.transparent
+                    : Theme.of(context).colorScheme.surface,
+                foregroundColor: dangling
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                 minimumSize: const Size(20, 30),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: const StadiumBorder(),
               ),
-              child: Text(
-                relationshipTitle(item.edge),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+              child: dangling
+                  ? const Icon(Icons.add_circle_outline, size: 20)
+                  : Text(
+                      relationshipTitle(item.edge),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+final class _SinglePointerPanGestureRecognizer extends PanGestureRecognizer {
+  final _pointers = <int>{};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    final hasPointer = _pointers.isNotEmpty;
+    _pointers.add(event.pointer);
+    super.addAllowedPointer(event);
+    if (hasPointer) resolve(GestureDisposition.rejected);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
+    }
+    super.handleEvent(event);
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _pointers.remove(pointer);
+    super.rejectGesture(pointer);
   }
 }
 
@@ -942,14 +981,7 @@ _GraphMeasurements _measureGraph(
     sizes[item.node.id] = Size(180, 20 + title + 3 + kind + statusHeight);
     loadedIds.add(item.node.id);
   }
-  final unloadedSize = Size(
-    180,
-    20 +
-        math.max(
-          18.0,
-          textHeight(connectedMemoryTitle(null), textTheme.bodySmall, 2, 133),
-        ),
-  );
+  const unloadedSize = Size(12, 12);
   final unloadedSet = <String>{};
   for (final item in state.edges) {
     if (!sizes.containsKey(item.edge.from)) unloadedSet.add(item.edge.from);
@@ -1531,10 +1563,20 @@ final class _GraphEdgesPainter extends CustomPainter {
       final rawEnd = layout.endpointPosition(item.edge.to);
       final curveOffset =
           _curveOffset(rawStart, rawEnd, layout.edgeOffset(item.edge.id));
-      final start =
-          _nodeBorder(rawStart, rawEnd, layout.endpointSize(item.edge.from));
-      final end =
-          _nodeBorder(rawEnd, rawStart, layout.endpointSize(item.edge.to));
+      final start = _nodeBorder(
+        rawStart,
+        rawEnd,
+        layout.isLoaded(item.edge.from)
+            ? layout.endpointSize(item.edge.from)
+            : Size.zero,
+      );
+      final end = _nodeBorder(
+        rawEnd,
+        rawStart,
+        layout.isLoaded(item.edge.to)
+            ? layout.endpointSize(item.edge.to)
+            : Size.zero,
+      );
       final control = (start + end) / 2 + curveOffset * 2;
       final path = Path()
         ..moveTo(start.dx, start.dy)
@@ -1556,6 +1598,8 @@ final class _GraphEdgesPainter extends CustomPainter {
         canvas.drawPath(path, paint);
       }
       _drawArrow(canvas, control, end, paint);
+      if (!layout.isLoaded(item.edge.from)) canvas.drawCircle(start, 3, paint);
+      if (!layout.isLoaded(item.edge.to)) canvas.drawCircle(end, 3, paint);
     }
   }
 

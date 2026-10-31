@@ -86,7 +86,11 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(GraphCanvas), matching: find.text('Soil')),
-        findsOneWidget);
+        findsNothing);
+    expect(
+        find.byTooltip('References → Connected memory · New'), findsOneWidget);
+    expect(find.text('Connected memory'), findsNothing);
+    expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
     expect(visibleText(tester), isNot(contains('private-')));
   });
 
@@ -182,6 +186,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('tapping a memory selects it without expanding connections',
+      (tester) async {
+    final controller = await launch(
+      tester,
+      _Gateway(),
+      initialWorkspace: const Workspace(
+        nodes: [WorkspaceNode(node: soil)],
+        edges: [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Soil'));
+    await tester.pumpAndSettle();
+    expect(controller.state.selectedNodeId, soil.id);
+    expect(controller.state.edges, isEmpty);
+    expect(controller.state.nodes.map((node) => node.node.id), [soil.id]);
+  });
+
   testWidgets('graph opens as a full-screen route with move controls',
       (tester) async {
     await launch(
@@ -209,7 +231,8 @@ void main() {
       await launch(tester, _Gateway());
       await search(tester);
       await tester.pumpAndSettle();
-      final connection = find.bySemanticsLabel(RegExp(r'^References → Soil'));
+      final connection =
+          find.bySemanticsLabel(RegExp(r'^References → Connected memory'));
       expect(
           tester
               .getSemantics(connection)
@@ -228,13 +251,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byWidgetPredicate((widget) =>
         widget is Tooltip &&
-        (widget.message?.startsWith('References → Soil') ?? false)));
+        (widget.message?.startsWith('References → Connected memory') ??
+            false)));
     await tester.pumpAndSettle();
     expect(find.byType(GraphNodeDetailScreen), findsNothing);
     expect(
         find.descendant(
-            of: find.byType(GraphCanvas), matching: find.text('Compost')),
+            of: find.byType(GraphCanvas), matching: find.text('Soil')),
         findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(GraphCanvas), matching: find.text('Compost')),
+        findsNothing);
+    expect(find.byTooltip('Relates to → Connected memory'), findsOneWidget);
     expect(visibleText(tester), isNot(contains('private-')));
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();

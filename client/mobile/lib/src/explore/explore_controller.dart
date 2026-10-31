@@ -166,7 +166,11 @@ final class ExploreWorkspaceControllerImpl
     }
 
     final edge = workspaceEdge.edge;
-    final target = selected == edge.to ? edge.from : edge.to;
+    final fromLoaded = _findNode(_state.nodes, edge.from) != null;
+    final toLoaded = _findNode(_state.nodes, edge.to) != null;
+    final target = fromLoaded != toLoaded
+        ? (fromLoaded ? edge.to : edge.from)
+        : (selected == edge.to ? edge.from : edge.to);
     await openNode(target);
   }
 
@@ -316,12 +320,17 @@ ExploreWorkspaceState mergeOpenedNode(
   final returnedEdgeIds = <String>{};
   for (final connection in detail.connections) {
     returnedEdgeIds.add(connection.edge.id);
-    _upsertNode(
-      nodes,
-      connection.node,
-      status: _statusForReturnedNode(nodes, connection.node.id),
-      expanded: _expandedFor(nodes, connection.node.id),
-    );
+    final existingNode = _findNode(nodes, connection.node.id);
+    if (existingNode != null) {
+      _upsertNode(
+        nodes,
+        connection.node,
+        status: existingNode.status == WorkspaceItemStatus.missing
+            ? WorkspaceItemStatus.loaded
+            : existingNode.status,
+        expanded: existingNode.expanded,
+      );
+    }
     _upsertEdge(
       edges,
       connection.edge,
@@ -548,23 +557,6 @@ void _upsertNode(
   );
 }
 
-WorkspaceItemStatus _statusForReturnedNode(
-  List<WorkspaceNode> nodes,
-  String id,
-) {
-  final existing = _findNode(nodes, id);
-  if (existing == null || existing.status == WorkspaceItemStatus.missing) {
-    return existing == null
-        ? WorkspaceItemStatus.newItem
-        : WorkspaceItemStatus.loaded;
-  }
-  return existing.status;
-}
-
-bool _expandedFor(List<WorkspaceNode> nodes, String id) {
-  return _findNode(nodes, id)?.expanded ?? false;
-}
-
 void _upsertEdge(
   List<WorkspaceEdge> edges,
   LinkedEdge edge, {
@@ -619,17 +611,16 @@ void _mergeFoundRefresh(
   for (final connection in result.connections) {
     returnedEdgeIds.add(connection.edge.id);
     final existingNode = _findNode(nodes, connection.node.id);
-    final nodeStatus = existingNode == null
-        ? WorkspaceItemStatus.newItem
-        : existingNode.status == WorkspaceItemStatus.missing
+    if (existingNode != null) {
+      _upsertNode(
+        nodes,
+        connection.node,
+        status: existingNode.status == WorkspaceItemStatus.missing
             ? WorkspaceItemStatus.loaded
-            : existingNode.status;
-    _upsertNode(
-      nodes,
-      connection.node,
-      status: nodeStatus,
-      expanded: existingNode?.expanded ?? false,
-    );
+            : existingNode.status,
+        expanded: existingNode.expanded,
+      );
+    }
     _upsertEdge(
       edges,
       connection.edge,

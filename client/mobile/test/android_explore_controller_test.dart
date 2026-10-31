@@ -61,13 +61,47 @@ void main() {
     expect(c.state.edges.map((e) => e.edge.id),
         containsAll([edge.id, newEdge.id]));
     expect(c.state.nodes.where((n) => n.node.id == layout.id), hasLength(1));
-    expect(
-        c.state.nodes
-            .where((n) => n.node.id == newNode.id)
-            .every((n) => !n.expanded),
-        isTrue);
+    expect(c.state.nodes.where((n) => n.node.id == newNode.id), isEmpty);
     expect(c.state.edges.singleWhere((e) => e.edge.id == newEdge.id).status,
         WorkspaceItemStatus.newItem);
+  });
+  test('following an incoming dangling edge reveals only its other endpoint',
+      () async {
+    const source =
+        GraphNode(id: 'entity:source', table: 'entity', name: 'Source');
+    const another =
+        GraphNode(id: 'entity:other', table: 'entity', name: 'Other');
+    const incoming = LinkedEdge(
+        id: 'references:incoming',
+        table: 'references',
+        from: 'entity:source',
+        to: 'entity:garden');
+    const next = LinkedEdge(
+        id: 'references:next',
+        table: 'references',
+        from: 'entity:source',
+        to: 'entity:other');
+    await store.workspaces.save(
+        home,
+        const Workspace(
+            nodes: [WorkspaceNode(node: garden, expanded: true)],
+            edges: [WorkspaceEdge(edge: incoming)]));
+    gateway.nodeDetail = const GraphNodeDetail(node: source, connections: [
+      GraphConnection(edge: incoming, node: garden),
+      GraphConnection(edge: next, node: another),
+    ]);
+    final c = await controller();
+    await c.followEdge(incoming.id);
+    expect(c.state.selectedNodeId, source.id);
+    expect(c.state.nodes.map((n) => n.node.id),
+        containsAll([garden.id, source.id]));
+    expect(c.state.nodes.map((n) => n.node.id), isNot(contains(another.id)));
+    expect(c.state.edges.map((e) => e.edge.id),
+        containsAll([incoming.id, next.id]));
+    final reopened = await controller();
+    expect(reopened.state.nodes.map((n) => n.node.id),
+        isNot(contains(another.id)));
+    expect(reopened.state.edges.map((e) => e.edge.id), contains(next.id));
   });
   test('failed refresh retains cached node and edge content and status',
       () async {

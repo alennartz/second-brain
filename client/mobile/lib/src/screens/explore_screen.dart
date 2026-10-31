@@ -259,8 +259,7 @@ final class _ExploreScreenState extends State<ExploreScreen> {
                       state: state,
                       focusRevision: _searchGeneration,
                       layoutController: _graphLayoutController,
-                      onSelectNode: (id) =>
-                          unawaited(_expandNode(controller, id)),
+                      onSelectNode: (id) => _selectNode(controller, id),
                       onSelectEdge: (id) =>
                           unawaited(_followEdge(controller, id)),
                     ),
@@ -447,22 +446,9 @@ final class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  Future<void> _expandNode(
-    ExploreWorkspaceController controller,
-    String id,
-  ) async {
+  void _selectNode(ExploreWorkspaceController controller, String id) {
     controller.selectNode(id);
     setState(() {});
-    try {
-      await controller.openNode(id);
-      if (mounted && identical(controller, _controller)) setState(() {});
-    } on Object catch (error) {
-      if (mounted && identical(controller, _controller)) {
-        setState(() => _notice = _messageFor(error,
-            fallback:
-                'Could not load this memory. Cached data is still available.'));
-      }
-    }
   }
 
   Future<void> _openFullscreen(ExploreWorkspaceController controller) async {
@@ -710,7 +696,7 @@ final class _GraphFullscreenScreenState extends State<GraphFullscreenScreen> {
                   height: constraints.maxHeight,
                   state: state,
                   layoutController: widget.layoutController,
-                  onSelectNode: (id) => unawaited(_openNode(id)),
+                  onSelectNode: _selectNode,
                   onSelectEdge: (id) => unawaited(_followEdge(id)),
                 ),
               ),
@@ -743,21 +729,9 @@ final class _GraphFullscreenScreenState extends State<GraphFullscreenScreen> {
     );
   }
 
-  Future<void> _openNode(String id) async {
+  void _selectNode(String id) {
     widget.controller.selectNode(id);
-    if (mounted) setState(() => _failure = null);
-    try {
-      if (mounted) setState(() => _loading = true);
-      await widget.controller.openNode(id);
-      if (mounted) setState(() => _loading = false);
-    } on Object catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _failure = Object();
-        });
-      }
-    }
+    setState(() => _failure = null);
   }
 
   Future<void> _followEdge(String id) async {

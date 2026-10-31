@@ -267,6 +267,25 @@ void main() {
     expect(iconRect.top - cardRect.top, greaterThan(1));
   });
 
+  testWidgets('six-dot grip is centered in its drag target', (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final icon = find.descendant(
+      of: find.byTooltip('Move First'),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    final handle = find
+        .ancestor(
+          of: find.byTooltip('Move First'),
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    expect((tester.getCenter(icon) - tester.getCenter(handle)).distance,
+        lessThan(0.5));
+    expect(find.byIcon(Icons.drag_indicator), findsNWidgets(2));
+  });
+
   testWidgets('accessibility scroll moves a memory without panning',
       (tester) async {
     final semantics = tester.ensureSemantics();

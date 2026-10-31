@@ -88,7 +88,7 @@ void main() {
       of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
       matching: find.byIcon(Icons.drag_indicator),
     );
-    final start = tester.getCenter(handle) + const Offset(-20, -8);
+    final start = tester.getCenter(handle);
     await tester.timedDragFrom(
         start, const Offset(80, 30), const Duration(milliseconds: 500));
     await tester.pumpAndSettle();

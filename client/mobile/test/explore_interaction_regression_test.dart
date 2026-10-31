@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,72 @@ void main() {
       expect(selected, ['references:a', 'references:b']);
     });
   }
+
+  testWidgets('Independent graph components do not overlap', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const nodes = [
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:a1', table: 'entity', name: 'A1')),
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:a2', table: 'entity', name: 'A2')),
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:b1', table: 'entity', name: 'B1')),
+      WorkspaceNode(
+          node: GraphNode(id: 'entity:b2', table: 'entity', name: 'B2')),
+    ];
+    const edges = [
+      WorkspaceEdge(
+        edge: LinkedEdge(
+          id: 'references:a',
+          table: 'references',
+          from: 'entity:a1',
+          to: 'entity:a2',
+        ),
+      ),
+      WorkspaceEdge(
+        edge: LinkedEdge(
+          id: 'references:b',
+          table: 'references',
+          from: 'entity:b1',
+          to: 'entity:b2',
+        ),
+      ),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GraphCanvas(
+          height: 560,
+          state: ExploreWorkspaceState(
+            status: WorkspaceItemStatus.loaded,
+            nodes: nodes,
+            edges: edges,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    Rect cardBounds(Iterable<String> labels) {
+      final cards = labels
+          .map((label) => tester.getRect(find
+              .ancestor(
+                of: find.text(label),
+                matching: find.byType(Card),
+              )
+              .first))
+          .toList();
+      return Rect.fromLTRB(
+        cards.map((rect) => rect.left).reduce(math.min),
+        cards.map((rect) => rect.top).reduce(math.min),
+        cards.map((rect) => rect.right).reduce(math.max),
+        cards.map((rect) => rect.bottom).reduce(math.max),
+      );
+    }
+
+    expect(
+        cardBounds(['A1', 'A2']).overlaps(cardBounds(['B1', 'B2'])), isFalse);
+  });
 
   testWidgets('Move mode lets users drag a node', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 700));

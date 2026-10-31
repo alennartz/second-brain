@@ -757,25 +757,42 @@ final class _GraphLayout {
   }) {
     final measurements = _measureGraph(state, context);
     final ids = measurements.ids;
-    final adjacency = _adjacency(state, ids);
-    final initial = _initialPositions(
-      state,
-      ids,
+    final seeds = seedPositions ?? const <String, Offset>{};
+    final pinned = pinnedNodeIds ?? const <String>{};
+    final positions = <String, Offset>{};
+    final components = _graphComponents(state, ids);
+    for (final component in components) {
+      final componentSeeds = <String, Offset>{
+        for (final id in component.ids)
+          if (seeds.containsKey(id)) id: seeds[id]!,
+      };
+      final adjacency = _adjacencyForEdges(component.edges, component.ids);
+      final initial = _initialPositions(
+        state,
+        component.ids,
+        measurements.sizes,
+        measurements.unloadedSize,
+        adjacency,
+        componentSeeds,
+      );
+      positions.addAll(_optimizePositions(
+        component.ids,
+        measurements.sizes,
+        measurements.unloadedSize,
+        component.edges,
+        initial,
+        componentSeeds,
+        pinned,
+      ));
+    }
+    final separated = _separateComponents(
+      positions,
+      components,
       measurements.sizes,
       measurements.unloadedSize,
-      adjacency,
-      seedPositions ?? const {},
+      state.selectedNodeId,
     );
-    final optimized = _optimizePositions(
-      ids,
-      measurements.sizes,
-      measurements.unloadedSize,
-      state.edges,
-      initial,
-      seedPositions ?? const {},
-      pinnedNodeIds ?? const {},
-    );
-    final normalized = _normalizePositions(optimized, ids);
+    final normalized = _normalizePositions(separated, ids);
     return _GraphLayout._fromPositions(state, context, normalized);
   }
 
@@ -941,12 +958,59 @@ _GraphMeasurements _measureGraph(
   );
 }
 
-Map<String, Set<String>> _adjacency(
+final class _GraphComponent {
+  _GraphComponent({required this.ids, required this.edges});
+
+  final List<String> ids;
+  final List<WorkspaceEdge> edges;
+}
+
+List<_GraphComponent> _graphComponents(
     ExploreWorkspaceState state, List<String> ids) {
+  final adjacency = _adjacencyForEdges(state.edges, ids);
+  final visited = <String>{};
+  final components = <_GraphComponent>[];
+  for (final start in ids) {
+    if (!visited.add(start)) continue;
+    final queue = <String>[start];
+    final componentIds = <String>[];
+    for (var index = 0; index < queue.length; index++) {
+      final id = queue[index];
+      componentIds.add(id);
+      for (final next in adjacency[id] ?? const <String>{}) {
+        if (visited.add(next)) queue.add(next);
+      }
+    }
+    final componentIdSet = componentIds.toSet();
+    components.add(_GraphComponent(
+      ids: componentIds,
+      edges: state.edges
+          .where((item) =>
+              componentIdSet.contains(item.edge.from) &&
+              componentIdSet.contains(item.edge.to))
+          .toList(growable: false),
+    ));
+  }
+  final selected = state.selectedNodeId;
+  if (selected != null) {
+    components.sort((first, second) {
+      final firstHasFocus = first.ids.contains(selected);
+      final secondHasFocus = second.ids.contains(selected);
+      if (firstHasFocus == secondHasFocus) {
+        return first.ids.first.compareTo(second.ids.first);
+      }
+      return firstHasFocus ? -1 : 1;
+    });
+  }
+  return components;
+}
+
+Map<String, Set<String>> _adjacencyForEdges(
+    Iterable<WorkspaceEdge> edges, List<String> ids) {
   final adjacency = <String, Set<String>>{
     for (final id in ids) id: <String>{},
   };
-  for (final item in state.edges) {
+  for (final item in edges) {
     adjacency[item.edge.from]?.add(item.edge.to);
     adjacency[item.edge.to]?.add(item.edge.from);
   }
@@ -1173,6 +1237,79 @@ void _separateOverlaps(
       }
     }
   }
+}
+
+Map<String, Offset> _separateComponents(
+  Map<String, Offset> positions,
+  List<_GraphComponent> components,
+  Map<String, Size> sizes,
+  Size unloadedSize,
+  String? selectedNodeId,
+) {
+  if (components.length < 2) return {...positions};
+  final boxes = [
+    for (final component in components)
+      _componentBounds(component.ids, positions, sizes, unloadedSize),
+  ];
+  final focusIndex = selectedNodeId == null
+      ? -1
+      : components
+          .indexWhere((component) => component.ids.contains(selectedNodeId));
+  final maxPasses = components.length * components.length * 8;
+  for (var pass = 0; pass < maxPasses; pass++) {
+    var moved = false;
+    for (var first = 0; first < boxes.length; first++) {
+      for (var second = first + 1; second < boxes.length; second++) {
+        final overlapX = math.min(boxes[first].right, boxes[second].right) -
+            math.max(boxes[first].left, boxes[second].left);
+        final overlapY = math.min(boxes[first].bottom, boxes[second].bottom) -
+            math.max(boxes[first].top, boxes[second].top);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+
+        final moving = focusIndex == first
+            ? second
+            : focusIndex == second
+                ? first
+                : second;
+        final stationary = moving == first ? second : first;
+        final horizontal = overlapX < overlapY;
+        final movingBox = boxes[moving];
+        final stationaryBox = boxes[stationary];
+        final sign = horizontal
+            ? (movingBox.center.dx >= stationaryBox.center.dx ? 1.0 : -1.0)
+            : (movingBox.center.dy >= stationaryBox.center.dy ? 1.0 : -1.0);
+        final distance = (horizontal ? overlapX : overlapY) + 32;
+        final delta = horizontal
+            ? Offset(sign * distance, 0)
+            : Offset(0, sign * distance);
+        for (final id in components[moving].ids) {
+          positions[id] = positions[id]! + delta;
+        }
+        boxes[moving] = _componentBounds(
+          components[moving].ids,
+          positions,
+          sizes,
+          unloadedSize,
+        );
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return positions;
+}
+
+Rect _componentBounds(
+  List<String> ids,
+  Map<String, Offset> positions,
+  Map<String, Size> sizes,
+  Size unloadedSize,
+) {
+  return _graphBounds(
+    {for (final id in ids) id: positions[id]!},
+    sizes,
+    unloadedSize,
+  );
 }
 
 Map<String, Offset> _normalizePositions(

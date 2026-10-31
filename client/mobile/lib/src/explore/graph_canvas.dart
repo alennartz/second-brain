@@ -323,74 +323,80 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                 directDrag ? (details) => _moveNodeBy(id, details.delta) : null,
             onPanEnd: directDrag ? (_) => _endNodeDrag(id) : null,
             onPanCancel: directDrag ? () => _endNodeDrag(id) : null,
-            child: Opacity(
-              opacity: missing ? .42 : 1,
-              child: Card(
-                margin: EdgeInsets.zero,
-                color: dragging
-                    ? scheme.secondaryContainer
-                    : selected
-                        ? scheme.primaryContainer
-                        : scheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: dragging
-                        ? scheme.secondary
-                        : selected
-                            ? scheme.primary
-                            : isNew
-                                ? scheme.tertiary
-                                : scheme.outlineVariant,
-                    width: selected || dragging ? 2 : 1,
+            child: RawGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              gestures: moveEnabled && !directDrag
+                  ? {
+                      _SinglePointerPanGestureRecognizer:
+                          GestureRecognizerFactoryWithHandlers<
+                              _SinglePointerPanGestureRecognizer>(
+                        _SinglePointerPanGestureRecognizer.new,
+                        (recognizer) {
+                          recognizer.canStart = (event) {
+                            final scenePerPixel =
+                                event.transform?.getMaxScaleOnAxis() ?? 1.0;
+                            final hitWidth =
+                                (44 * scenePerPixel).clamp(28.0, 90.0);
+                            final hitHeight =
+                                math.max(28.0, 44 * scenePerPixel);
+                            return event.localPosition.dx >= 180 - hitWidth &&
+                                event.localPosition.dy <= hitHeight;
+                          };
+                          recognizer.dragStartBehavior = DragStartBehavior.down;
+                          recognizer.onStart = (_) => _startNodeDrag(id);
+                          recognizer.onUpdate =
+                              (details) => _moveNodeBy(id, details.delta);
+                          recognizer.onEnd = (_) => _endNodeDrag(id);
+                          recognizer.onCancel = () => _endNodeDrag(id);
+                        },
+                      ),
+                    }
+                  : const {},
+              child: Opacity(
+                opacity: missing ? .42 : 1,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  color: dragging
+                      ? scheme.secondaryContainer
+                      : selected
+                          ? scheme.primaryContainer
+                          : scheme.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: dragging
+                          ? scheme.secondary
+                          : selected
+                              ? scheme.primary
+                              : isNew
+                                  ? scheme.tertiary
+                                  : scheme.outlineVariant,
+                      width: selected || dragging ? 2 : 1,
+                    ),
                   ),
-                ),
-                child: InkWell(
-                  onTap:
-                      handler == null || directDrag ? null : () => handler(id),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
+                  child: InkWell(
+                    onTap: handler == null || directDrag
+                        ? null
+                        : () => handler(id),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
                               ),
-                            ),
-                            if (moveEnabled)
-                              RawGestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                gestures: directDrag
-                                    ? const {}
-                                    : {
-                                        _SinglePointerPanGestureRecognizer:
-                                            GestureRecognizerFactoryWithHandlers<
-                                                _SinglePointerPanGestureRecognizer>(
-                                          _SinglePointerPanGestureRecognizer
-                                              .new,
-                                          (recognizer) {
-                                            recognizer.dragStartBehavior =
-                                                DragStartBehavior.down;
-                                            recognizer.onStart =
-                                                (_) => _startNodeDrag(id);
-                                            recognizer.onUpdate = (details) =>
-                                                _moveNodeBy(id, details.delta);
-                                            recognizer.onEnd =
-                                                (_) => _endNodeDrag(id);
-                                            recognizer.onCancel =
-                                                () => _endNodeDrag(id);
-                                          },
-                                        ),
-                                      },
-                                child: Padding(
+                              if (moveEnabled)
+                                Padding(
                                   padding: const EdgeInsets.only(left: 4),
                                   child: Icon(
                                     Icons.drag_indicator,
@@ -398,26 +404,26 @@ final class _GraphCanvasState extends State<GraphCanvas> {
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.expanded
-                              ? memoryKind(item.node)
-                              : 'Tap to explore',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (status != null) ...[
-                          const SizedBox(height: 5),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: _StatusChip(label: status),
+                            ],
                           ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.expanded
+                                ? memoryKind(item.node)
+                                : 'Tap to explore',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          if (status != null) ...[
+                            const SizedBox(height: 5),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _StatusChip(label: status),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -540,6 +546,11 @@ final class _GraphCanvasState extends State<GraphCanvas> {
 
 final class _SinglePointerPanGestureRecognizer extends PanGestureRecognizer {
   final _pointers = <int>{};
+  bool Function(PointerEvent event)? canStart;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      (canStart?.call(event) ?? true) && super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

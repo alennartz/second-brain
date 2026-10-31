@@ -53,6 +53,79 @@ void main() {
     expect(layout.pinnedNodeIds, contains('entity:first'));
   });
 
+  testWidgets('a continuous handle drag follows the finger in pan mode',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout);
+    final start = tester.getCenter(find.text('First'));
+    final other = tester.getCenter(find.text('Second'));
+    final handle = find.descendant(
+      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    await tester.timedDrag(
+        handle, const Offset(100, 40), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    final delta = tester.getCenter(find.text('First')) - start;
+    expect((delta - const Offset(100, 40)).distance, lessThan(10));
+    expect(
+        (tester.getCenter(find.text('Second')) - other).distance, lessThan(1));
+  });
+
+  testWidgets('the handle remains usable when zoomed out on a phone',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout, size: const Size(390, 750));
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump();
+    }
+    final first = tester.getCenter(find.text('First'));
+    final second = tester.getCenter(find.text('Second'));
+    final handle = find.descendant(
+      of: find.ancestor(of: find.text('First'), matching: find.byType(Card)),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    final start = tester.getCenter(handle) + const Offset(-8, 0);
+    await tester.timedDragFrom(
+        start, const Offset(80, 30), const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect((tester.getCenter(find.text('First')) - first).distance,
+        greaterThan(30));
+    expect(
+        (tester.getCenter(find.text('Second')) - second).distance, lessThan(1));
+    expect(layout.pinnedNodeIds, contains('entity:first'));
+  });
+
+  testWidgets('the rest of a zoomed-out memory still pans the graph',
+      (tester) async {
+    final layout = GraphCanvasController();
+    addTearDown(layout.dispose);
+    await _showGraph(tester, layout, size: const Size(390, 750));
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump();
+    }
+    final first = tester.getCenter(find.text('First'));
+    final second = tester.getCenter(find.text('Second'));
+    final card =
+        find.ancestor(of: find.text('First'), matching: find.byType(Card));
+    final bounds = tester.getRect(card.first);
+    await tester.timedDragFrom(
+      Offset(bounds.left + 2, bounds.center.dy),
+      const Offset(80, 30),
+      const Duration(milliseconds: 500),
+    );
+    await tester.pumpAndSettle();
+    final firstDelta = tester.getCenter(find.text('First')) - first;
+    final secondDelta = tester.getCenter(find.text('Second')) - second;
+    expect(firstDelta.distance, greaterThan(30));
+    expect((firstDelta - secondDelta).distance, lessThan(1));
+    expect(layout.pinnedNodeIds, isEmpty);
+  });
+
   testWidgets('move mode drags the memory body without panning',
       (tester) async {
     final layout = GraphCanvasController();
@@ -198,8 +271,9 @@ Future<void> _showGraph(
   WidgetTester tester,
   GraphCanvasController layout, {
   ValueChanged<String>? onSelectNode,
+  Size size = const Size(1000, 700),
 }) async {
-  await tester.binding.setSurfaceSize(const Size(1000, 700));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(

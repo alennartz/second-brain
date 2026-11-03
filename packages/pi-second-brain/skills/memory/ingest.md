@@ -2,8 +2,10 @@
 
 ## Search and reconcile
 
-Search before writing. Read relevant notes and entities with `memory_get_node`
-and inspect their relationships with `memory_explore`.
+Search before writing. The chunk is new to you: start with `memory_search`
+to discover what the graph already holds about its topics, names, and events.
+Then read the records that matter with `memory_get_node` and inspect their
+relationships with `memory_explore`.
 
 - If evidence repeats or extends an existing fact, consolidate it into the
   existing note with `memory_update_node`. Retain useful details and source
@@ -15,6 +17,22 @@ and inspect their relationships with `memory_explore`.
   a person, project, or concept not already represented.
 - For long documents, organize independent facts into notes rather than storing
   one undifferentiated document.
+
+## Lossless coverage
+
+Treat each chunk as complete source text. Nothing from a chunk may be dropped.
+
+- Cover every fact in the chunk. Create or update notes until the chunk's
+  content is fully represented, paraphrased where that fits existing note
+  content.
+- End with at least one note created or updated for the chunk.
+- Extract the entities the chunk identifies. Named missions, programs,
+  artworks, organizations, events, and works deserve their own entity when
+  facts attach to them, not only a mention inside another description.
+- Match each new entity against existing ones with `memory_search` before
+  creating, and reuse canonical IDs.
+- When a fact belongs to an existing note, update that note instead of
+  creating a near-duplicate.
 
 ## Corrections and precedence
 

@@ -430,9 +430,17 @@ function resolveCheapModel(): string {
     } catch { return {}; }
   };
   const agentDir = process.env.PI_CODING_AGENT_DIR ?? `${process.env.HOME}/.pi/agent`;
-  const tiers = { ...read(join(agentDir, "model-tiers.json")), ...read(join(REPO_DIR, ".pi/model-tiers.json")) };
-  const ref = (tiers.cheap ?? "").trim();
-  if (!ref) throw new Error("Pi model tier 'cheap' is not configured");
+  // The judge runs with --no-extensions, so providers registered by extension
+  // modules (devpass, genetec) cannot resolve. Prefer statically registered
+  // providers: PI_JUDGE_MODEL override, then zai tiers, then the default tiers.
+  const zai = read(join(agentDir, "model-tiers-zai.json"));
+  const candidates = [
+    process.env.PI_JUDGE_MODEL,
+    zai.cheap ?? zai.medium,
+    read(join(agentDir, "model-tiers.json")).cheap,
+  ].map((ref) => (ref ?? "").trim()).filter(Boolean);
+  const ref = candidates[0];
+  if (!ref) throw new Error("No judge model configured (PI_JUDGE_MODEL or model tier files)");
   return ref;
 }
 

@@ -1096,3 +1096,57 @@ Future experiments use the v2 dataset (16 dense snippets, ~600 chars each, 25 ex
 **Savonarola** (1 connections)
 - ← [denounced] Lorenzo de' Medici
 
+---
+
+## 16-muse-glimmer-low (rerun, sequential mutation execution)
+
+**Date:** 2026-11-03 12:05 UTC
+
+**Notes:** Rerun after registering the seven mutation tools with executionMode=sequential in pi (root cause of run 16's dropped edges: parallel tool calls opened concurrent transactions on the single embedded SurrealDB connection; the engine served 'Transaction not found'). Same stack as run 16. The pi CLI judge failed again (cheap-tier model unresolvable); the session agent judged the graph evidence in-context against the same graph.json the judge would have consumed.
+
+**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes
+
+**Scoring:** LLM-judged (session agent)
+
+**Judge model:** session agent (pi CLI judge unavailable)
+
+### Scores
+
+| Metric | Value |
+|--------|-------|
+| Space relationships | **9/22** † |
+| Renaissance relationships | **11/19** † |
+| Cross-domain isolation | **1/1** |
+| Total graph connections | **41** |
+| Recall with context | **9/9** |
+| Recall errors | **0/9** |
+| Recall total nodes cited | **23** |
+| Total wall time | **4829.5s** |
+
+† 3 probes unresolved (Apollo 11, Apollo 1, Sistine Chapel); assertions about them fail for lack of evidence.
+
+### Latency
+
+| Phase | n | min | median | mean | p95 | max | total |
+|-------|---|-----|--------|------|-----|-----|-------|
+| ingest_staging | 30 | 0.12s | 0.12s | 0.15s | 0.34s | 0.61s | 4.42s |
+| pipeline_drain | 1 | 3090.17s | 3090.17s | 3090.17s | 3090.17s | 3090.17s | 3090.17s |
+| recall | 9 | 37.59s | 52.22s | 63.33s | 138.35s | 138.35s | 570.01s |
+| graph | 20 | 13.77s | 27.9s | 57.55s | 340.69s | 340.69s | 1150.99s |
+
+### Ingest mutation failures
+
+Zero. Attempt 1 recorded six 'Transaction not found' failures; sequential execution eliminated them.
+
+### Unresolved probes
+
+- Apollo 11, Apollo 1, Sistine Chapel: recall could not cite a matching entity node within 3 attempts.
+
+### Outcomes
+
+- Recall 9/9 with context, 0 errors — repeated from attempt 1.
+
+- Graph connections 41 (attempt 1: 26; gemma run 14: 81). Ingest produced 0 dropped-edge failures, but extracted graph remains sparser than gemma's.
+
+- First relationship scores of the series: space 9/22, renaissance 11/19, cross-domain 1/1. Strong on workshop/patronage chains and attribute descriptions; weak where entities were never extracted (NASA, Vostok/Gagarin, Donatello, Alberti, Antonello).
+

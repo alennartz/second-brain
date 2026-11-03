@@ -15,6 +15,7 @@ export default function (pi: ExtensionAPI) {
     exposure: "deferred" as const,
     parameters: renameEdgeTypeInput,
     outputSchema: renameEdgeTypeOutput,
+    executionMode: "sequential",
     prepareArguments: prepareToolArguments,
     async execute(_toolCallId, params, signal) {
       const knowledge = await scopedKnowledge(signal);

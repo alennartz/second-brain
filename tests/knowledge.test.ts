@@ -206,6 +206,22 @@ describe("KnowledgeGraph", () => {
       expect(existsSync(file)).toBe(true);
     }
   });
+  test("mutation tools declare sequential execution; read tools stay parallel", async () => {
+    const readTools = ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_suggest_edges"];
+    const mutationTools = ["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type"];
+    for (const name of [...mutationTools, ...readTools]) {
+      const kebab = name.replace(/_/g, "-");
+      const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
+      const captured: Array<{ name: string; executionMode?: string }> = [];
+      const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}) };
+      const extension = await import(file);
+      await extension.default(pi);
+      const definition = captured[0];
+      expect(definition?.name).toBe(name);
+      if (mutationTools.includes(name)) expect(definition.executionMode).toBe("sequential");
+      else expect(definition.executionMode).not.toBe("sequential");
+    }
+  });
   test("rejects names and non-node IDs in graph reads", () => run(async g => {
     await expect(g.getNode({ id: "Ada" })).rejects.toThrow();
     await expect(g.exploreGraph({ id: "edge:one" })).rejects.toThrow();

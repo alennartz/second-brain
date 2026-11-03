@@ -14,6 +14,7 @@ export default function (pi: ExtensionAPI) {
     exposure: "deferred" as const,
     parameters: mergeEdgesInput,
     outputSchema: mergeEdgesOutput,
+    executionMode: "sequential",
     prepareArguments: prepareToolArguments,
     async execute(_toolCallId, params, signal) {
       const knowledge = await scopedKnowledge(signal);

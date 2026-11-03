@@ -15,6 +15,7 @@ export default function (pi: ExtensionAPI) {
     parameters: storeNodeInput,
     outputSchema: storeNodeOutput,
     annotations: { destructiveHint: false },
+    executionMode: "sequential",
     prepareArguments: prepareToolArguments,
     async execute(_toolCallId, params, signal) {
       const knowledge = await scopedKnowledge(signal);

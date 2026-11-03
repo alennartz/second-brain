@@ -982,3 +982,117 @@ Future experiments use the v2 dataset (16 dense snippets, ~600 chars each, 25 ex
 **Savonarola** — LOOKUP FAILED: Could not resolve 'Savonarola' after 3 recall attempts: POST /recall returned HTTP 502
 
 ---
+---
+
+## 16-muse-glimmer-low
+
+**Date:** 2026-11-03 01:22 UTC
+
+**Notes:** Baseline on new local stack: reasoning=local-sglang/muse-glimmer:low (Muse Glimmer 30B INT4 + DFlash @ jetson:8085, DR-002), embedding=harrier-oss-v1-0.6b @ jetson:8084. Bun server in Docker (exp16-server, BRAIN_PORT 8010), dream scheduler disabled. Driver: experiments/run16.ts
+
+**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes
+
+**Scoring:** LLM-judged (not pattern-matched)
+
+**Judge model:** Pi tier cheap: `devpass-openai-completions/deepseek-v4.1-flash-1017:high`
+
+### Scores
+
+| Metric | Value |
+|--------|-------|
+| Space relationships | **NOT SCORED** — Not scored: space graph coverage is incomplete (3 lookup errors, 3 probes without node data). |
+| Renaissance relationships | **NOT SCORED** — Not scored: renaissance graph coverage is incomplete (1 lookup error, 1 probe without node data). |
+| Cross-domain isolation | **NOT SCORED** — Not scored: cross-domain graph coverage is incomplete. |
+| Total graph connections | **26** |
+| Recall with context | **9/9** |
+| Recall errors | **0/9** |
+| Recall total nodes cited | **30** |
+| Total wall time | **4710.5s** |
+
+### Latency
+
+| Phase | n | min | median | mean | p95 | max | total |
+|-------|---|-----|--------|------|-----|-----|-------|
+| ingest_staging | 30 | 0.11s | 0.12s | 0.15s | 0.28s | 0.52s | 4.62s |
+| pipeline_drain | 1 | 2764.71s | 2764.71s | 2764.71s | 2764.71s | 2764.71s | 2764.71s |
+| recall | 9 | 25.14s | 54.06s | 52.33s | 87.85s | 87.85s | 470.98s |
+| graph | 20 | 16.9s | 38.51s | 72.79s | 296.44s | 296.44s | 1455.81s |
+
+### Relationships
+
+- NOT SCORED: space graph coverage is incomplete (3 lookup errors, 3 probes without node data).
+- NOT SCORED: renaissance graph coverage is incomplete (1 lookup error, 1 probe without node data).
+- NOT SCORED: cross-domain graph coverage is incomplete.
+
+### Outcomes
+
+- Recall 9/9 with context, 0 errors, 30 nodes cited — best recall in the series (run 14: 6/9).
+- Graph regression vs run 14: 26 connections (was 81). Six ingest mutations failed, all memory_store_edge; retried chunks persisted partial graphs.
+- Four entities absent from the graph: Saturn V, Apollo 1, Explorer 1, Botticelli (/search returns notes only).
+- Four resolved probes have zero connections: Leonardo, Raphael, Sistine Chapel, Bramante.
+- Judge skipped all sections on the coverage gate.
+
+### Graph Probes
+
+**Wernher von Braun** (5 connections)
+- ← [influenced] Robert Goddard
+- ← [mentions] The path to the Moon required systematic capability building
+- ← [mentored] Hermann Oberth
+- ← [member_of] Verein für Raumschiffahrt
+- ← [worked_at] Army Research Center Peenemünde
+
+**Korolev** (4 connections)
+- ← [about] The man who would become the most consequential figure in ea
+- ← [influenced] Konstantin Tsiolkovsky
+- ← [inspired] Konstantin Tsiolkovsky
+- ← [designed] R-7 Semyorka
+
+**Apollo 11** (2 connections)
+- ← [contributed_to] Margaret Hamilton
+- ← [contributed_to] Katherine Johnson
+
+**Saturn V** — LOOKUP FAILED: Error: Could not resolve "Saturn V" after 3 recall attempts: POST /recall returned no cited entity matching "Saturn V"
+**V-2** (2 connections)
+- ← [developed] Army Research Center Peenemünde
+- ← [produced] Mittelwerk factory
+
+**Sputnik** (2 connections)
+- ← [launched] R-7 Semyorka
+- ← [launched_from] Baikonur Cosmodrome
+
+**MIT Instrumentation Lab** (3 connections)
+- ← [led] Charles Stark Draper
+- ← [worked_at] Margaret Hamilton
+- ← [developed] Apollo Guidance Computer
+
+**Operation Paperclip** (1 connections)
+- ← [mentions] As the war ended, both the United States and Soviet Union ra
+
+**Apollo 1** — LOOKUP FAILED: Error: Could not resolve "Apollo 1" after 3 recall attempts: POST /recall returned no cited entity matching "Apollo 1"
+**Explorer 1** — LOOKUP FAILED: Error: Could not resolve "Explorer 1" after 3 recall attempts: POST /recall returned no cited entity matching "Explorer 1"
+**Michelangelo** (1 connections)
+- ← [patron_of] Lorenzo de' Medici
+
+**Lorenzo de' Medici** (3 connections)
+- ← [about] Lorenzo de' Medici, known as 'Il Magnifico,' inherited the l
+- ← [denounced] Girolamo Savonarola
+- ← [patron_of] Michelangelo di Lodovico Buonarroti Simoni
+
+**Verrocchio** (1 connections)
+- ← [apprenticed_to] Leonardo di ser Piero da Vinci
+
+**Brunelleschi** (1 connections)
+- ← [described_in] Filippo Brunelleschi's dome for the Cathedral of Santa Maria
+
+**Leonardo** (0 connections)
+
+**Raphael** (0 connections)
+
+**Sistine Chapel** (0 connections)
+
+**Bramante** (0 connections)
+
+**Botticelli** — LOOKUP FAILED: Error: Could not resolve "Botticelli" after 3 recall attempts: POST /recall returned no cited entity matching "Botticelli"
+**Savonarola** (1 connections)
+- ← [denounced] Lorenzo de' Medici
+

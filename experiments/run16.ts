@@ -241,7 +241,21 @@ async function ingestPhase(): Promise<void> {
         text: snippet.text,
         captured_at: new Date().toISOString(),
       }, { "Idempotency-Key": `${NAME}:${index}` });
-      if (!resp.ok) throw new Error(`POST /ingest returned HTTP ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+      if (!resp.ok) {
+        if (resp.status === 409) {
+          // Same key with a different fingerprint: this snippet slot was already
+          // ingested by an earlier attempt (captured_at differs). Treat as staged.
+          row.status = "replayed";
+          row.stage_elapsed_s = Number(((Date.now() - t0) / 1000).toFixed(2));
+          console.log(`  [${index + 1}/${SNIPPETS.length}] already ingested (idempotent replay)`);
+          const old0 = state.ingest.find((r) => r.index === index);
+          if (old0) Object.assign(old0, row); else state.ingest.push(row);
+          save();
+          checkInterrupt();
+          continue;
+        }
+        throw new Error(`POST /ingest returned HTTP ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+      }
       const payload = (await resp.json()) as { chunks_stored: number };
       if (!Number.isInteger(payload.chunks_stored) || payload.chunks_stored < 0) {
         throw new Error("ingest response omitted a valid chunks_stored count");
@@ -258,7 +272,7 @@ async function ingestPhase(): Promise<void> {
     save();
     checkInterrupt();
   }
-  const unstaged = state.ingest.filter((r) => r.chunks_stored === null);
+  const unstaged = state.ingest.filter((r) => r.chunks_stored === null && r.status !== "replayed");
   if (state.ingest.length < SNIPPETS.length || unstaged.length) {
     throw new Error(`ingest incomplete: ${state.ingest.length}/${SNIPPETS.length} recorded, ${unstaged.length} unstaged; rerun to resume`);
   }

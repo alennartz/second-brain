@@ -1150,3 +1150,36 @@ Zero. Attempt 1 recorded six 'Transaction not found' failures; sequential execut
 
 - First relationship scores of the series: space 9/22, renaissance 11/19, cross-domain 1/1. Strong on workshop/patronage chains and attribute descriptions; weak where entities were never extracted (NASA, Vostok/Gagarin, Donatello, Alberti, Antonello).
 
+---
+
+## 16-muse-glimmer-low (dream-cycle experiment)
+
+**Date:** 2026-11-03 15:35 UTC (dream) / 16:40 UTC (measurement)
+
+**Notes:** Two dreams on the run-16 graph. Dream 1 was a silent no-op: pi projects the dream workflow prompts into a developer-role message, and muse-glimmer's SGLang chat template drops developer messages (proved against jetson:8085; system role is honored). Fix: supportsDeveloperRole=false on the muse-glimmer compat in ~/.pi/agent/models.json. Dream 2 with the fix: deduplicate 35 tool calls, connect 34 tool calls including 7 memory_store_edge writes (Operation Paperclip recruited von Braun; Katherine Johnson calculated trajectory for a Mercury flight; Antonello oil-painting chain; Dornberger collaboration; White Sands V-2 launches).
+
+**Data:** same 30 snippets, 9 questions, 20 probes; measured after dream 2
+
+**Scoring:** session agent, identical criteria to attempt 2
+
+### Scores
+
+| Metric | Pre-dream | Post-dream |
+|--------|-----------|------------|
+| Space relationships | 9/22 | **10/22** |
+| Renaissance relationships | 11/19 | **11/19** |
+| Cross-domain isolation | 1/1 | **1/1** |
+| Graph connections | 41 | **45** |
+| Recall with context | 9/9 | 8/9 |
+| Recall errors | 0/9 | 0/9 |
+
+### Dream deltas
+
+- connect added 7 edges; two land in probed neighborhoods: von Braun 4→7 connections, Operation Paperclip 1→2.
+- S4 (von Braun recruited via Operation Paperclip) flips to pass on the new direct edge.
+- Lookup failures unchanged (Apollo 11, Apollo 1, Sistine Chapel): dream connects existing nodes, it does not create missing hub entities.
+
+### Ingest root cause recap
+
+- muse-glimmer:low granularizes: it created the Apollo 1 crew, Saturn V, popes, and painters, but not the mission/artifact hubs (Apollo 11, Apollo 1, Sistine Chapel, Gemini 8, Marshall, Lunar Module, School of Athens, Donatello); facts live in descriptions and notes. Extraction varies run to run at temperature 1.0.
+

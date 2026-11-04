@@ -115,11 +115,14 @@ that exceeds its configured timeout.
 
 ## Search and Embeddings
 
-Storage combines BM25 lexical search with vector similarity through reciprocal
-rank fusion. It searches graph nodes and unprocessed chunks, then returns
-bounded candidates. Embeddings use the official OpenAI TypeScript client and
-remain independent of Pi chat model selection. The configured model and vector
-dimensions must match the fresh database indexes.
+Storage combines chunk-level BM25 lexical search with chunk-level vector
+similarity through reciprocal rank fusion inside the database query. For notes,
+the fusion runs over child chunks and surfaces one candidate per note, scored
+by its best chunk. Search results carry note summaries only; consumers fetch
+full note content per node. It searches graph nodes and unprocessed chunks,
+then returns bounded candidates. Embeddings use the official OpenAI TypeScript
+client and remain independent of Pi chat model selection. The configured model
+and vector dimensions must match the fresh database indexes.
 
 ## Provider Configuration
 

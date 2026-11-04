@@ -138,7 +138,33 @@ describe("Storage graph boundary", () => {
       expect(embedder.calls[0]?.text).toBe("source: cli\nCompact thought");
       const found = await storage.searchCandidates("Compact", 5);
       expect(found.nodes.map((node) => node.id)).toContain(created.id);
+      // Search surfaces summaries only; full content arrives through getNode.
+      const hit = found.nodes.find((node) => node.id === created.id)!;
+      expect(hit.content).toBeUndefined();
+      expect((await storage.getNode(created.id))?.content).toBe("Compact thought");
     });
+  });
+
+  test("ranks notes matching both lexical and vector signals above single-signal notes", async () => {
+    await withStorage(
+      async ({ storage }) => {
+        const both = await storage.createNode(note("alpha north evidence"));
+        const lexicalOnly = await storage.createNode(note("alpha glossary unrelated", "south"));
+        const vectorOnly = await storage.createNode(note("plain filler words", "north"));
+        const found = await storage.searchCandidates("alpha", 5);
+        const ids = found.nodes.map((node) => node.id);
+        expect(ids.indexOf(both.id)).toBe(0);
+        expect(ids).toContain(lexicalOnly.id);
+        expect(ids).toContain(vectorOnly.id);
+      },
+      (text) => {
+        if (text.includes("alpha") || text.includes("north")) return [1, 0, 0];
+        if (text.includes("beta")) return [0, 1, 0];
+        return [0, 0, 1];
+      },
+      undefined,
+      { noteChunkChars: 200 },
+    );
   });
 
   test("surfaces a note whose later chunk carries the only matching topic", async () => {

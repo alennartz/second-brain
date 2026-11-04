@@ -84,7 +84,7 @@ Shared configuration and domain types for the TypeScript server.
 
 Owns embedded SurrealKV persistence behind plain domain and transaction interfaces.
 
-**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, intake queue and dream operations
+**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, intake queue and dream operations
 
 **Dependencies:** Core for domain types, Embeddings for vector generation
 

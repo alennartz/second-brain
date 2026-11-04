@@ -9,6 +9,9 @@
 
 ## Evidence and precedence
 
+Search returns note summaries, not full content. Fetch the full note with
+`memory_get_node` before quoting details or reasoning over the complete text.
+
 Search returns graph nodes and unprocessed intake evidence separately. Treat
 unprocessed intake as source evidence, not organized knowledge. It can support
 an answer before ingestion finishes, but do not invent graph relationships for it.

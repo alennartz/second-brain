@@ -28,6 +28,7 @@ function noteHeader(input: { summary?: string; source?: string }): string {
  return parts.join("; ");
 }
 function noteEmbedText(header: string, content: string): string { return header ? `${header}\n${content}` : content; }
+function withoutContent(record: NodeRecord): NodeRecord { const { content, ...rest } = record; return rest as NodeRecord; }
 function planNoteChunks(input: { content: string; summary?: string; source?: string }, maxChars: number): { content: string; header: string; embedText: string }[] {
  const header = noteHeader(input);
  const chunks = splitIntoChunks(input.content, maxChars, NOTE_CHUNK_OVERLAP_RATIO);
@@ -114,8 +115,23 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    }));
    return rankCandidates(candidates.flat(), limit);
   };
-  // Notes embed small: one vector per child chunk. Retrieval stays big: best chunk per note surfaces the note row.
-  const searchNote = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
+  // Notes embed small: one vector per child chunk. The database fuses chunk BM25 and chunk cosine
+  // with reciprocal rank fusion in one query, then surfaces one row per note scored by its best chunk.
+  const searchNoteHybrid = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
+   const candidates = Math.max(limit * 3, 12);
+   const results = plain(await driver.query(
+    `LET $vs = SELECT id, note_id FROM note_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
+     LET $ft = SELECT id, note_id, search::score(1) AS score FROM note_chunk WHERE content @1@ $text ORDER BY score DESC LIMIT ${candidates};
+     LET $fused = search::rrf([$vs, $ft], ${candidates}, 60);
+     SELECT note_id, math::max(rrf_score) AS score FROM $fused GROUP BY note_id ORDER BY score DESC LIMIT ${limit};`,
+    { vector: [...vector], text },
+   )) as Row[];
+   const grouped = (results[3] ?? []) as Row[];
+   const notes: Row[] = [];
+   for (const row of grouped) { const parent = await get(String(row.note_id)); if (parent) notes.push({ ...parent, score: row.score }); }
+   return notes;
+  };
+  const searchNoteLegacy = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM note WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
@@ -123,6 +139,10 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const semantic: Row[] = [];
    for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) semantic.push({ ...parent, score }); }
    return [...lexical, ...semantic];
+  };
+  const searchNote = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
+   try { return await searchNoteHybrid(text, vector, limit); }
+   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) throw error; return searchNoteLegacy(text, vector, limit); }
   };
   const searchEntity = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM entity WHERE name @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
@@ -165,7 +185,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     if (limit === 0) return { nodes: [], unprocessed: [] };
     const vector = await options.embedder.embed(text);
     const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence) as any;
-    return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
+    return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node).map(withoutContent), unprocessed };
    },
    async searchIntakeChunks(text: string, limit: number) { return (await search(["intake_chunk"],text,await options.embedder.embed(text),limit)).map(chunk); },
    async findSimilarCandidates(id: string, limit: number) {
@@ -202,7 +222,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     return rankCandidates(
       [...lexical, semantic].map(list => list.filter(row => row.id !== id)),
       limit,
-    ).map(node);
+    ).map(node).map(withoutContent);
    },
    async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) for (const b of refs) if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) pair.sharedNoteIds.push(a.in); pairs.set(key,pair); } return [...pairs.values()].slice(0,limit); },
    async getIntakeChunks(ids: readonly string[]) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r!)); },

@@ -7,28 +7,28 @@ const edgeType = Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Rela
 const limit = Type.Optional(Type.Integer({ minimum: 1, maximum: 100, description: "Maximum results to return." }));
 
 export const nodeFieldsSchema = Type.Object({
-  name: Type.Optional(text),
-  type: Type.Optional(text),
-  description: Type.Optional(Type.String()),
-  content: Type.Optional(text),
-  source: Type.Optional(Type.String()),
-  summary: Type.Optional(Type.String()),
+  name: Type.Optional(Type.String({ description: "Survivor entity name." })),
+  type: Type.Optional(Type.String({ description: "Survivor entity category." })),
+  description: Type.Optional(Type.String({ description: "Survivor entity description." })),
+  content: Type.Optional(Type.String({ description: "Survivor note text." })),
+  source: Type.Optional(Type.String({ description: "Survivor note origin." })),
+  summary: Type.Optional(Type.String({ description: "Survivor note digest." })),
 }, { additionalProperties: false, description: "Optional field updates applied to the surviving node." });
 
 export const nodeSchema = Type.Object({
   id: nodeId,
-  table: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")])),
-  kind: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")])),
-  name: Type.Optional(Type.String()),
-  type: Type.Optional(Type.String()),
-  description: Type.Optional(Type.String()),
-  content: Type.Optional(Type.String()),
-  source: Type.Optional(Type.String()),
-  summary: Type.Optional(Type.String()),
-  dreamAge: Type.Optional(Type.Number()),
-  createdAt: Type.Optional(Type.String()),
-  updatedAt: Type.Optional(Type.String()),
-  freshnessAt: Type.Optional(Type.String()),
+  table: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")], { description: "Persisted storage table the node lives in." })),
+  kind: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")], { description: "Domain kind discriminant: note or entity." })),
+  name: Type.Optional(Type.String({ description: "Entity name (entity nodes only)." })),
+  type: Type.Optional(Type.String({ description: "Entity category (entity nodes only)." })),
+  description: Type.Optional(Type.String({ description: "Entity description (entity nodes only)." })),
+  content: Type.Optional(Type.String({ description: "Note text (note nodes only)." })),
+  source: Type.Optional(Type.String({ description: "Note origin (note nodes only)." })),
+  summary: Type.Optional(Type.String({ description: "Short note digest (note nodes only)." })),
+  dreamAge: Type.Optional(Type.Number({ description: "Dream cycles since the node last changed; the scheduler picks low dreamAge batches first." })),
+  createdAt: Type.Optional(Type.String({ description: "Lifecycle creation time (RFC 3339)." })),
+  updatedAt: Type.Optional(Type.String({ description: "Time of the last mutation (RFC 3339)." })),
+  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
 export const edgeSchema = Type.Object({
@@ -36,24 +36,24 @@ export const edgeSchema = Type.Object({
   from: nodeId,
   to: nodeId,
   edgeType,
-  table: Type.Optional(Type.String()),
-  context: Type.Optional(Type.String()),
-  createdAt: Type.Optional(Type.String()),
-  updatedAt: Type.Optional(Type.String()),
-  freshnessAt: Type.Optional(Type.String()),
+  table: Type.Optional(Type.String({ description: "Storage table derived from the edge ID prefix; normally equals the edge type." })),
+  context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })),
+  createdAt: Type.Optional(Type.String({ description: "Lifecycle creation time (RFC 3339)." })),
+  updatedAt: Type.Optional(Type.String({ description: "Time of the last mutation (RFC 3339)." })),
+  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
 const graph = Type.Object({ nodes: Type.Array(nodeSchema), edges: Type.Array(edgeSchema) });
 const raw = Type.Object({
-  id: Type.String(),
-  intake_id: Type.String(),
-  chunk_index: Type.Integer(),
-  total_chunks: Type.Integer(),
-  content: Type.String(),
-  source: Type.String(),
-  hints: Type.Array(Type.String()),
-  created_at: Type.Optional(Type.String()),
-  captured_at: Type.Optional(Type.String()),
+  id: Type.String({ description: "Document chunk ID with an intake_chunk: prefix." }),
+  intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
+  chunk_index: Type.Integer({ description: "Zero-based position of the chunk within its intake document." }),
+  total_chunks: Type.Integer({ description: "Number of chunks in the intake document." }),
+  content: Type.String({ description: "Chunk source text." }),
+  source: Type.String({ description: "Chunk origin label from capture." }),
+  hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
+  created_at: Type.Optional(Type.String({ description: "Chunk staging time (RFC 3339)." })),
+  captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
 });
 
 export const storeNodeInput = Type.Union([
@@ -65,8 +65,8 @@ export const storeNodeOutput = nodeSchema;
 
 export const storeEdgeInput = Type.Object({ fromId: nodeId, toId: nodeId, edgeType, context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })) }, { additionalProperties: false });
 export const storeEdgeOutput = Type.Union([
-  Type.Object({ status: Type.Literal("created"), edge: edgeSchema }),
-  Type.Object({ status: Type.Literal("skipped"), reason: Type.Union([Type.Literal("self-edge"), Type.Literal("duplicate")]), edge: Type.Optional(edgeSchema) }),
+  Type.Object({ status: Type.Literal("created", { description: "The edge was stored." }), edge: edgeSchema }),
+  Type.Object({ status: Type.Literal("skipped", { description: "No edge was stored; see reason." }), reason: Type.Union([Type.Literal("self-edge"), Type.Literal("duplicate")], { description: "Why the edge was skipped." }), edge: Type.Optional(edgeSchema) }),
 ]);
 
 export const updateNodeInput = Type.Object({
@@ -104,17 +104,17 @@ export const mergeNodesInput = Type.Object({
   loserIds: Type.Array(Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
   survivorFields: Type.Optional(nodeFieldsSchema),
 }, { additionalProperties: false });
-export const mergeNodesOutput = Type.Object({ survivor: nodeSchema, removedIds: Type.Array(nodeId) });
+export const mergeNodesOutput = Type.Object({ survivor: nodeSchema, removedIds: Type.Array(nodeId, { description: "IDs removed by the merge." }) });
 
 export const mergeEdgesInput = Type.Object({
   survivorId: Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge kept after the merge." }),
   loserIds: Type.Array(Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
   context: Type.Optional(Type.String({ description: "Optional context recorded on the surviving edge." })),
 }, { additionalProperties: false });
-export const mergeEdgesOutput = Type.Object({ survivor: edgeSchema, removedIds: Type.Array(edgeId) });
+export const mergeEdgesOutput = Type.Object({ survivor: edgeSchema, removedIds: Type.Array(edgeId, { description: "Edge IDs removed by the merge." }) });
 
 export const removeEdgeInput = Type.Object({ id: edgeId }, { additionalProperties: false });
-export const removeEdgeOutput = Type.Object({ id: edgeId, removed: Type.Boolean() });
+export const removeEdgeOutput = Type.Object({ id: edgeId, removed: Type.Boolean({ description: "Whether an edge was deleted." }) });
 
 export const renameEdgeTypeInput = Type.Object({ fromType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Existing relationship type." }), toType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "New relationship type." }) }, { additionalProperties: false });
-export const renameEdgeTypeOutput = Type.Object({ renamed: Type.Integer(), merged: Type.Integer() });
+export const renameEdgeTypeOutput = Type.Object({ renamed: Type.Integer({ description: "Edges renamed to the new type." }), merged: Type.Integer({ description: "Edges that collapsed onto existing edges after the rename." }) });

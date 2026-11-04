@@ -1183,3 +1183,52 @@ Zero. Attempt 1 recorded six 'Transaction not found' failures; sequential execut
 
 - muse-glimmer:low granularizes: it created the Apollo 1 crew, Saturn V, popes, and painters, but not the mission/artifact hubs (Apollo 11, Apollo 1, Sistine Chapel, Gemini 8, Marshall, Lunar Module, School of Athens, Donatello); facts live in descriptions and notes. Extraction varies run to run at temperature 1.0.
 
+
+---
+
+## 16-muse-glimmer-low (attempt 4, entity/note schema)
+
+**Date:** 2026-11-04 12:37 UTC
+
+**Notes:** Fresh run on a rebuilt `second-brain:local` image (commits b2ebc94..a5398de: entity/note record split, edge schema prune, separate entity/note lists from search, explore, and find-similar, lossless chunk coverage in ingest guidance). Experiment database and sessions from attempt 3 archived in `attempt4-postdream/`. Same stack as prior attempts: muse-glimmer:low @ jetson.ordernet:8085, harrier-oss-v1-0.6b @ 8084, dream scheduler disabled, driver `experiments/run16.ts`.
+
+**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes
+
+**Scoring:** NOT SCORED
+
+**Judge model:** zai/glm-5.3-flash:low (resolved; skipped by coverage gate)
+
+### Scores
+
+| Metric | Value |
+|--------|-------|
+| Space relationships | **NOT SCORED** — 1 lookup error, 1 probe without node data |
+| Renaissance relationships | **NOT SCORED** — 2 lookup errors, 2 probes without node data |
+| Cross-domain isolation | **NOT SCORED** |
+| Total graph connections | **56** |
+| Recall with context | **8/9** |
+| Recall errors | **0/9** |
+| Recall total nodes cited | **16** |
+| Total wall time | **6840.3s** |
+
+### Latency
+
+| Phase | n | min | median | mean | p95 | max | total |
+|-------|---|-----|--------|------|-----|-----|-------|
+| ingest_staging | 30 | 0.11s | 0.13s | 0.15s | 0.33s | 0.39s | 4.46s |
+| pipeline_drain | 1 | 4697.80s | 4697.80s | 4697.80s | 4697.80s | 4697.80s | 4697.80s |
+| recall | 9 | 32.32s | 73.62s | 84.27s | 171.59s | 171.59s | 758.40s |
+| graph | 20 | 15.95s | 45.74s | 68.29s | 221.41s | 221.41s | 1365.88s |
+
+### Unresolved probes
+
+- Apollo 1, Raphael, Sistine Chapel: recall could not cite a matching entity node within 3 attempts. Apollo 11 resolved this time (5 connections, full crew and Saturn V links), confirming run-to-run extraction variance at temperature 1.0.
+
+### Outcomes
+
+- Ingest mutation failures: zero (sequential mutation execution held).
+- The coverage gate blocked all relationship scoring: the driver refuses to score a domain when any probe lacks node data. Attempt 2 scored 9/22 and 11/19 through the session agent despite the same class of unresolved probes; the current driver is stricter.
+- Graph connections 56 (attempt 2: 41; post-dream: 45) — the densest muse-glimmer graph of the series without dream assistance.
+- Cross-domain isolation held: the only cross-domain recall question correctly reported no evidence; no cross-domain edges appear in probed neighborhoods.
+- Recall median 73.62s with 16 nodes cited (attempt 2: 52.22s median, 23 nodes) — fewer citations per answer.
+- Drain took 4697.8s versus 3090.2s in attempt 2 on the same corpus and model.

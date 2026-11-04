@@ -1194,17 +1194,17 @@ Zero. Attempt 1 recorded six 'Transaction not found' failures; sequential execut
 
 **Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes
 
-**Scoring:** NOT SCORED
+**Scoring:** LLM-judged; extraction failures count as failed assertions
 
-**Judge model:** zai/glm-5.3-flash:low (resolved; skipped by coverage gate)
+**Judge model:** zai/glm-5.3-flash:low
 
 ### Scores
 
 | Metric | Value |
 |--------|-------|
-| Space relationships | **NOT SCORED** — 1 lookup error, 1 probe without node data |
-| Renaissance relationships | **NOT SCORED** — 2 lookup errors, 2 probes without node data |
-| Cross-domain isolation | **NOT SCORED** |
+| Space relationships | **8/22** |
+| Renaissance relationships | **11/19** |
+| Cross-domain isolation | **1/1** |
 | Total graph connections | **56** |
 | Recall with context | **8/9** |
 | Recall errors | **0/9** |
@@ -1227,8 +1227,9 @@ Zero. Attempt 1 recorded six 'Transaction not found' failures; sequential execut
 ### Outcomes
 
 - Ingest mutation failures: zero (sequential mutation execution held).
-- The coverage gate blocked all relationship scoring: the driver refuses to score a domain when any probe lacks node data. Attempt 2 scored 9/22 and 11/19 through the session agent despite the same class of unresolved probes; the current driver is stricter.
-- Graph connections 56 (attempt 2: 41; post-dream: 45) — the densest muse-glimmer graph of the series without dream assistance.
+- The driver no longer gates scoring on probe coverage: every assertion is judged against the graph data, and an assertion whose evidence was never extracted fails. Of the 22 failed assertions, 13 cite entities absent from the graph (Apollo 1, Marshall, NASA, Grumman, North American Aviation, Katherine Johnson, Margaret Hamilton, Glushko, Gemini 8, Cimabue/Giotto, Raphael, Sistine Chapel) and 9 cite missing edges between extracted entities (Tsiolkovsky→Oberth, Korolev→R-7/Sputnik/Vostok, Saturn V↔Marshall, Alberti's De Pictura, Michelangelo's St Peter's dome).
+- Graph connections 56 (attempt 2: 41; post-dream: 45) — the densest muse-glimmer graph of the series without dream assistance, but denseness did not convert to assertion coverage: the graph centers on von Braun and the Florentine workshop chains and misses contractors, computers, and rival-engineer entities entirely.
 - Cross-domain isolation held: the only cross-domain recall question correctly reported no evidence; no cross-domain edges appear in probed neighborhoods.
 - Recall median 73.62s with 16 nodes cited (attempt 2: 52.22s median, 23 nodes) — fewer citations per answer.
 - Drain took 4697.8s versus 3090.2s in attempt 2 on the same corpus and model.
+- Extraction again created a mismatched canonical name: the graph holds Raffaello Sanzio with no School of Athens link, so the Raphael probe fails even though a painter entity exists.

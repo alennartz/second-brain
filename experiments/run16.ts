@@ -514,17 +514,6 @@ function formatGraphNeighborhood(graph: GraphRow[]): string {
   return lines.join("\n");
 }
 
-function domainProbeError(graph: GraphRow[], domain: string): string | null {
-  const probes = graph.filter((g) => g.domain === domain);
-  if (!probes.length) return `Not scored: no ${domain.toLowerCase()} graph probes were recorded.`;
-  const failed = probes.filter((g) => Boolean(g.error)).length;
-  const missing = probes.filter((g) => !g.node).length;
-  if (failed || missing) {
-    return `Not scored: ${domain.toLowerCase()} graph coverage is incomplete (${failed} lookup ${failed === 1 ? "error" : "errors"}, ${missing} ${missing === 1 ? "probe without node data" : "probes without node data"}).`;
-  }
-  return null;
-}
-
 async function judgePhase(): Promise<void> {
   state.phase = "judge";
   const graphText = formatGraphNeighborhood(state.graph);
@@ -547,20 +536,6 @@ async function judgePhase(): Promise<void> {
     state.judge_model = { tier: "cheap", error: configError };
   }
   for (const [key, label, assertions] of sections) {
-    const coverageError = key === "space"
-      ? domainProbeError(state.graph, "SPACE")
-      : key === "renaissance"
-        ? domainProbeError(state.graph, "RENAISSANCE")
-        : (domainProbeError(state.graph, "SPACE") || domainProbeError(state.graph, "RENAISSANCE"))
-          ? "Not scored: cross-domain graph coverage is incomplete."
-          : null;
-    if (coverageError) {
-      delete state.judge[key];
-      state.judge_errors[key] = coverageError;
-      console.log(`  Skipping ${label}: ${coverageError}`);
-      save();
-      continue;
-    }
     if (state.judge[key] !== undefined && !state.judge_errors[key]) continue;
     console.log(`  Judging ${label}...`);
     delete state.judge_errors[key];

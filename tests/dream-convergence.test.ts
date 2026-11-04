@@ -10,6 +10,7 @@ test("limits idle cycles to ceil(sqrt(nodes / batchSize)) and resets on activity
   const converged = new Promise<void>(resolve => { converge = resolve; });
   const scheduler = createDreamScheduler({
     workflow: {
+      distill: async () => ({ aborted: false, errors: [] }),
       deduplicate: async () => ({ aborted: false, errors: [] }),
       connect: async () => ({ aborted: false, errors: [] }),
     },

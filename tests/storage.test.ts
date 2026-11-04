@@ -448,14 +448,47 @@ describe("Storage intake boundary", () => {
 
       const retry = await storage.claimIntakeBatch("worker-1", 10_000, 300);
       expect(retry?.chunks.map((chunk) => chunk.chunk_index)).toEqual([0, 1]);
-      expect(await storage.deleteIntakeBatch(retry!.lease_token)).toBe(2);
-      expect(await storage.getIntakeChunks([batch!.chunks[0]!.id])).toEqual([]);
-      expect((await storage.intakeQueueSnapshot()).ready).toBe(0);
-      expect((await storage.intakeQueueSnapshot()).leased).toBe(0);
-      expect((await storage.intakeQueueSnapshot()).retry_wait).toBe(0);
+      expect(await storage.completeIntakeBatch(retry!.lease_token)).toBe(2);
+      const retained = await storage.getIntakeChunks([batch!.chunks[0]!.id, batch!.chunks[1]!.id]);
+      expect(retained).toHaveLength(2);
+      expect(retained.every((chunk) => chunk.state === "processed")).toBe(true);
+      const snapshot = await storage.intakeQueueSnapshot();
+      expect(snapshot.ready).toBe(0);
+      expect(snapshot.leased).toBe(0);
+      expect(snapshot.retry_wait).toBe(0);
+      expect(snapshot.processed).toBe(2);
       expect(await storage.createIntakeChunks("capture-replay", chunks, "retry-1")).toBe(2);
       expect((await storage.intakeQueueSnapshot()).ready).toBe(0);
       expect(await storage.searchIntakeChunks("program", 10)).toEqual([]);
+      expect((await storage.searchCandidates("program", 10)).unprocessed).toEqual([]);
+    });
+  });
+
+  test("records batch chunk IDs as evidence on the notes a clean batch touched", async () => {
+    await withStorage(async ({ storage }) => {
+      await storage.createIntakeChunks("capture-evidence", chunks, "evidence-key");
+      const batch = await storage.claimIntakeBatch("worker-1", 10_000, 300);
+      expect(batch).toBeDefined();
+      const note = await storage.createNode({ kind: "note", content: "Ada wrote the program notes.", summary: "Program history" });
+      expect(await storage.completeIntakeBatch(batch!.lease_token, [note.id])).toBe(2);
+      const updated = await storage.getNode(note.id);
+      expect([...updated?.evidence ?? []].sort()).toEqual([...batch!.chunks.map(chunk => chunk.id)].sort());
+      const evidence = await storage.getIntakeChunks(updated!.evidence!);
+      expect([...evidence.map(chunk => chunk.content)].sort()).toEqual(["Ada wrote the first program.", "Grace reviewed the second program."]);
+      expect(evidence.every(chunk => chunk.state === "processed")).toBe(true);
+    });
+  });
+
+  test("processed chunks never block later chunks of the same document", async () => {
+    await withStorage(async ({ storage }) => {
+      await storage.createIntakeChunks("capture-split", chunks);
+      const first = await storage.claimIntakeBatch("worker-1", 11, 300);
+      expect(first?.chunks.map(chunk => chunk.chunk_index)).toEqual([0]);
+      expect(await storage.completeIntakeBatch(first!.lease_token)).toBe(1);
+      const second = await storage.claimIntakeBatch("worker-2", 11, 300);
+      expect(second?.chunks.map(chunk => chunk.chunk_index)).toEqual([1]);
+      expect(await storage.completeIntakeBatch(second!.lease_token)).toBe(1);
+      expect((await storage.intakeQueueSnapshot()).processed).toBe(2);
     });
   });
 
@@ -474,7 +507,7 @@ describe("Storage intake boundary", () => {
         expect(reclaimed?.chunks[0]?.lease_token).toBe(reclaimed?.lease_token);
 
         expect(await storage.renewIntakeBatch(first!.lease_token, 60)).toBe(0);
-        expect(await storage.deleteIntakeBatch(first!.lease_token)).toBe(0);
+        expect(await storage.completeIntakeBatch(first!.lease_token)).toBe(0);
         await storage.releaseIntakeBatch(
           first!.lease_token,
           "stale worker failure",
@@ -484,7 +517,7 @@ describe("Storage intake boundary", () => {
         expect((await storage.intakeQueueSnapshot()).retry_wait).toBe(0);
         expect((await storage.intakeQueueSnapshot()).recent_errors).toEqual([]);
 
-        expect(await storage.deleteIntakeBatch(reclaimed!.lease_token)).toBe(1);
+        expect(await storage.completeIntakeBatch(reclaimed!.lease_token)).toBe(1);
         expect((await storage.intakeQueueSnapshot()).leased).toBe(0);
       },
       (text) => vectorsFor(text),

@@ -28,10 +28,14 @@ that share notes. Read those notes before judging a candidate relationship.
 
 Read [dream.md](dream.md) before doing graph maintenance.
 
+Server dream cycles run distillation, deduplication, and connection over the
+graph on their own schedule. Interactive maintenance uses the same procedures
+on a scope you choose.
+
 ## Tool map
 
 Reads: `memory_search`, `memory_get_node`, `memory_explore`,
-`memory_find_similar`, `memory_suggest_edges`.
+`memory_find_similar`, `memory_suggest_edges`, `memory_get_evidence`.
 
 Writes: `memory_store_node`, `memory_store_edge`, `memory_update_node`.
 

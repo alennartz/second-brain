@@ -11,6 +11,7 @@ const recallGuidance = readFileSync(new URL("../packages/pi-second-brain/skills/
 const createIngestWorkflow = (dependencies: WorkflowDependencies) => createIngestWithGuidance(dependencies, ingestGuidance);
 const createRecallWorkflow = (dependencies: WorkflowDependencies) => createRecallWithGuidance(dependencies, recallGuidance);
 const dreamGuidance = {
+  distill: readFileSync(new URL("../packages/pi-second-brain/skills/memory/distill.md", import.meta.url), "utf8"),
   deduplicate: readFileSync(new URL("../packages/pi-second-brain/skills/memory/deduplicate.md", import.meta.url), "utf8"),
   connect: readFileSync(new URL("../packages/pi-second-brain/skills/memory/connect.md", import.meta.url), "utf8"),
 };
@@ -39,6 +40,7 @@ describe("ingest workflow", () => {
     expect(requests[0]!.workflow).toBe("ingest");
     expect(requests[0]!.systemPrompt).toContain(ingestGuidance);
     expect(requests[0]!.systemPrompt).not.toContain(recallGuidance);
+    expect(requests[0]!.systemPrompt).not.toContain(dreamGuidance.distill);
     expect(requests[0]!.systemPrompt).not.toContain(dreamGuidance.deduplicate);
     expect(requests[0]!.systemPrompt).not.toContain(dreamGuidance.connect);
     expect(requests[0]!.prompt).toContain("topic");
@@ -51,6 +53,17 @@ describe("ingest workflow", () => {
     const outcome = await workflow.run(batch);
     expect(outcome.clean).toBe(false);
     expect(outcome.errors.length).toBeGreaterThan(0);
+  });
+  test("collects touched note IDs from successful mutations for evidence recording", async () => {
+    const workflow = createIngestWorkflow(dependencies(async request => {
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", toolCallId: "call-1", isError: false, result: { structuredContent: { id: "note:new" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_update_node", toolCallId: "call-2", isError: false, result: { structuredContent: { id: "note:old" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_edge", toolCallId: "call-3", isError: false, result: { structuredContent: { status: "created", edge: { id: "references:e1" } } } });
+      return settled;
+    }));
+    const outcome = await workflow.run(batch);
+    expect(outcome.clean).toBe(true);
+    expect([...outcome.touchedNoteIds ?? []].sort()).toEqual(["note:new", "note:old"]);
   });
   test("marks deterministic node validation errors as non-retryable", async () => {
     const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_update_node", isError: true, structuredContent: { error: "Field does not belong to node kind" } }] })));
@@ -109,6 +122,7 @@ describe("recall workflow", () => {
       expect(request.prompt).toContain("project-alpha");
       expect(request.systemPrompt).toContain(recallGuidance);
       expect(request.systemPrompt).not.toContain(ingestGuidance);
+      expect(request.systemPrompt).not.toContain(dreamGuidance.distill);
       expect(request.systemPrompt).not.toContain(dreamGuidance.deduplicate);
       expect(request.systemPrompt).not.toContain(dreamGuidance.connect);
       const answerTool = request.customTools!.find(tool => tool.name === "answerRecall")!;
@@ -192,20 +206,25 @@ describe("recall workflow", () => {
 });
 
 describe("dream workflow", () => {
-  test("runs deduplication and connection in separate runtime calls with closed tool sets", async () => {
+  test("runs distillation, deduplication, and connection in separate runtime calls with closed tool sets", async () => {
     const requests: Parameters<WorkflowRuntime["run"]>[0][] = [];
     const workflow = createDreamWorkflow(dependencies(async request => { requests.push(request); return settled; }), dreamGuidance);
-    await workflow.deduplicate(["entity:a"]);
-    await workflow.connect(["entity:a", "note:b"]);
-    expect(requests).toHaveLength(2);
-    expect(sorted(requests[0]!.toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_merge_edges", "memory_merge_nodes", "memory_remove_edge", "memory_rename_edge_type", "memory_update_node"]);
-    expect(sorted(requests[1]!.toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_store_edge", "memory_suggest_edges", "memory_update_node"]);
-    expect(requests[0]!.prompt).toContain("entity:a");
-    expect(requests[1]!.prompt).toContain("note:b");
-    expect(requests[0]!.systemPrompt).toContain("server-side deduplication curator");
+    await workflow.distill([{ id: "note:a", content: "Ada wrote notes." }]);
+    await workflow.deduplicate([{ id: "entity:a" }]);
+    await workflow.connect([{ id: "entity:a" }, { id: "note:b" }]);
+    expect(requests).toHaveLength(3);
+    expect(sorted(requests[0]!.toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_evidence", "memory_get_node", "memory_search", "memory_store_edge", "memory_store_node"]);
+    expect(sorted(requests[1]!.toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_merge_edges", "memory_merge_nodes", "memory_remove_edge", "memory_rename_edge_type", "memory_update_node"]);
+    expect(sorted(requests[2]!.toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_store_edge", "memory_suggest_edges", "memory_update_node"]);
+    expect(requests[0]!.prompt).toContain("Ada wrote notes.");
+    expect(requests[1]!.prompt).toContain("entity:a");
+    expect(requests[2]!.prompt).toContain("note:b");
+    expect(requests[0]!.systemPrompt).toContain("server-side distillation curator");
     expect(requests[0]!.systemPrompt).toContain("scheduler has already selected");
-    expect(requests[1]!.systemPrompt).toContain("server-side connection curator");
+    expect(requests[1]!.systemPrompt).toContain("server-side deduplication curator");
     expect(requests[1]!.systemPrompt).toContain("scheduler has already selected");
+    expect(requests[2]!.systemPrompt).toContain("server-side connection curator");
+    expect(requests[2]!.systemPrompt).toContain("scheduler has already selected");
   });
 
   test("injects only the corresponding bundled phase guidance", async () => {
@@ -215,21 +234,27 @@ describe("dream workflow", () => {
       dreamGuidance,
     );
 
-    await workflow.deduplicate(["entity:a"]);
-    await workflow.connect(["entity:a", "note:b"]);
+    await workflow.distill([{ id: "note:a" }]);
+    await workflow.deduplicate([{ id: "entity:a" }]);
+    await workflow.connect([{ id: "entity:a" }, { id: "note:b" }]);
 
-    expect(requests[0]!.workflow).toBe("deduplicate");
-    expect(requests[1]!.workflow).toBe("connect");
-    expect(requests[0]!.systemPrompt).toContain(dreamGuidance.deduplicate);
+    expect(requests[0]!.workflow).toBe("distill");
+    expect(requests[1]!.workflow).toBe("deduplicate");
+    expect(requests[2]!.workflow).toBe("connect");
+    expect(requests[0]!.systemPrompt).toContain(dreamGuidance.distill);
     expect(requests[0]!.systemPrompt).not.toContain(dreamGuidance.connect);
-    expect(requests[1]!.systemPrompt).toContain(dreamGuidance.connect);
-    expect(requests[1]!.systemPrompt).not.toContain(dreamGuidance.deduplicate);
-    expect(JSON.parse(requests[0]!.prompt)).toEqual(["entity:a"]);
-    expect(JSON.parse(requests[1]!.prompt)).toEqual(["entity:a", "note:b"]);
+    expect(requests[1]!.systemPrompt).toContain(dreamGuidance.deduplicate);
+    expect(requests[1]!.systemPrompt).not.toContain(dreamGuidance.distill);
+    expect(requests[1]!.systemPrompt).not.toContain(dreamGuidance.connect);
+    expect(requests[2]!.systemPrompt).toContain(dreamGuidance.connect);
+    expect(requests[2]!.systemPrompt).not.toContain(dreamGuidance.deduplicate);
+    expect(JSON.parse(requests[0]!.prompt)).toEqual([{ id: "note:a" }]);
+    expect(JSON.parse(requests[1]!.prompt)).toEqual([{ id: "entity:a" }]);
+    expect(JSON.parse(requests[2]!.prompt)).toEqual([{ id: "entity:a" }, { id: "note:b" }]);
   });
   test("reports phase mutation failures", async () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_merge_nodes", isError: true, structuredContent: { error: "merge failed" } }] })), dreamGuidance);
-    expect((await workflow.deduplicate(["entity:a"])).errors.length).toBeGreaterThan(0);
+    expect((await workflow.deduplicate([{ id: "entity:a" }])).errors.length).toBeGreaterThan(0);
   });
   test("passes cancellation to each phase", async () => {
     const controller = new AbortController();
@@ -237,6 +262,6 @@ describe("dream workflow", () => {
       expect(request.signal).toBe(controller.signal);
       return { ...settled, aborted: true };
     }), dreamGuidance);
-    expect((await workflow.connect(["note:a"], controller.signal)).aborted).toBe(true);
+    expect((await workflow.connect([{ id: "note:a" }], controller.signal)).aborted).toBe(true);
   });
 });

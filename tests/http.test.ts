@@ -3,7 +3,7 @@ import { createHttpServer } from "../src/http/server";
 import { HttpApplicationError, type HttpApplication, type PipelineSnapshot } from "../src/http/contracts";
 
 const snapshot: PipelineSnapshot = {
-  ready: 2, leased: 1, retry_wait: 0, paused: 0,
+  ready: 2, leased: 1, retry_wait: 0, paused: 0, processed: 3,
   oldest_ready_at: null, oldest_retry_at: null, worker_count: 1, active_leases: 1,
   stuck_intakes: [], recent_errors: [],
 };

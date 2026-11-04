@@ -24,7 +24,7 @@ export interface IntakeQueue {
   stageIntake(request: IntakeRequest, chunks: readonly IntakeDraft[]): Promise<EnqueueResult>;
   claimIntakeBatch(): Promise<IngestBatch | undefined>;
   renewIntakeBatch(leaseToken: string): Promise<number>;
-  deleteIntakeBatch(leaseToken: string): Promise<number>;
+  completeIntakeBatch(leaseToken: string, noteIds?: readonly string[]): Promise<number>;
   releaseIntakeBatch(leaseToken: string, error?: string, retryDelayMs?: number): Promise<void>;
   intakeQueueSnapshot(): Promise<PipelineSnapshot>;
   pauseIntake(intakeId: string): Promise<number>;
@@ -83,7 +83,7 @@ export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipel
       catch (error) { outcome = { clean: false, aborted: controller.signal.aborted, errors: [String(error)] }; }
       heartbeat.abort(); await renew;
       if (outcome.clean && !outcome.aborted && !controller.signal.aborted && ownership.valid) {
-        await d.queue.deleteIntakeBatch(batch.leaseToken);
+        await d.queue.completeIntakeBatch(batch.leaseToken, outcome.touchedNoteIds);
       } else {
         const errors = [...outcome.errors];
         let paused = false;

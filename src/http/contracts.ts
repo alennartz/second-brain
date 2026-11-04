@@ -31,6 +31,7 @@ export type PipelineSnapshot = {
   leased: number;
   retry_wait: number;
   paused: number;
+  processed: number;
   oldest_ready_at: string | null;
   oldest_retry_at: string | null;
   worker_count: number;

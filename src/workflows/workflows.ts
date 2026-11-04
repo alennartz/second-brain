@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { ingestPrompt, recallPrompt, dedupPrompt, connectPrompt } from "./prompts";
+import { ingestPrompt, recallPrompt, distillPrompt, dedupPrompt, connectPrompt } from "./prompts";
 import type { AgentEvent, AgentRuntime, AgentTool } from "../agent-runtime";
 import type { WorkflowModelRef } from "../core/config";
 import { InvalidInputError, type EdgeId, type NodeId } from "../core/types";
@@ -36,7 +36,7 @@ export type IngestBatch = {
   attemptCount?: number;
   chunks: readonly { id: string; chunkIndex: number; content: string; hints: readonly string[]; capturedAt: string }[];
 };
-export type IngestOutcome = { clean: boolean; aborted: boolean; errors: readonly string[]; retryable?: boolean };
+export type IngestOutcome = { clean: boolean; aborted: boolean; errors: readonly string[]; retryable?: boolean; touchedNoteIds?: readonly string[] };
 export interface IngestWorkflow {
   run(batch: IngestBatch, signal?: AbortSignal): Promise<IngestOutcome>;
 }
@@ -103,6 +103,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
   return { async run(batch, signal) {
     const diagnostics: IngestMutationDiagnostic[] = [];
     const pendingArguments = new Map<string, unknown>();
+    const touchedNotes = new Set<string>();
     const report = d.onIngestDiagnostic ?? (diagnostic => console.error("Ingest mutation failed", diagnostic));
     const onEvent = (event: AgentEvent) => {
       if (!ingestMutationTools.has(String(event.toolName))) return;
@@ -111,7 +112,13 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
         if (callId) pendingArguments.set(callId, event.args);
         return;
       }
-      if (event.type !== "tool_execution_end" || !event.isError) return;
+      if (event.type !== "tool_execution_end") return;
+      if (!event.isError) {
+        const id = record(record(event.result)?.structuredContent)?.id;
+        if (typeof id === "string" && id.startsWith("note:")) touchedNotes.add(id);
+        if (callId) pendingArguments.delete(callId);
+        return;
+      }
       const args = argumentsRecord(event.args ?? (callId ? pendingArguments.get(callId) : undefined));
       const diagnostic = mutationDiagnostic(batch, event, args);
       diagnostics.push(diagnostic);
@@ -124,7 +131,8 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
       const result = await withKnowledgeContext(freshnessAt ? { freshnessAt } : {}, () => d.runtime.run({ workflow: "ingest", model: d.model, systemPrompt, prompt: JSON.stringify({ ...batch, chunks: [...batch.chunks].sort((a,b) => a.chunkIndex-b.chunkIndex) }), toolNames: [...ingestNames], signal, onEvent }));
       const errors = [...resultErrors(result, true), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       const aborted = result.aborted || !!signal?.aborted;
-      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors) };
+      const touchedNoteIds = [...touchedNotes];
+      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors), ...(touchedNoteIds.length ? { touchedNoteIds } : {}) };
     } catch (error) {
       const errors = [errorText(error), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       return { clean: false, aborted: !!signal?.aborted, errors, ...nonRetryableOutcome(errors) };
@@ -210,19 +218,22 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
   } };
 }
 
+export type DreamNodeRecord = { id: string; kind?: string; name?: string; type?: string; description?: string; content?: string; summary?: string; source?: string; evidence?: readonly string[]; freshnessAt?: string };
 export type DreamPhaseResult = { aborted: boolean; errors: readonly string[]; touchedNodeIds?: readonly NodeId[] };
 export interface DreamWorkflow {
-  deduplicate(nodeIds: readonly string[], signal?: AbortSignal): Promise<DreamPhaseResult>;
-  connect(nodeIds: readonly string[], signal?: AbortSignal): Promise<DreamPhaseResult>;
+  distill(notes: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
+  deduplicate(entities: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
+  connect(nodes: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
 }
-export type DreamGuidance = { deduplicate: string; connect: string };
+export type DreamGuidance = { distill: string; deduplicate: string; connect: string };
 export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuidance): DreamWorkflow {
+  const distillationPrompt = `${distillPrompt}\n\n${guidance.distill}`;
   const deduplicationPrompt = `${dedupPrompt}\n\n${guidance.deduplicate}`;
   const connectionPrompt = `${connectPrompt}\n\n${guidance.connect}`;
-  async function run(workflow: "deduplicate" | "connect", ids: readonly string[], signal: AbortSignal | undefined, systemPrompt: string, names: readonly string[]): Promise<DreamPhaseResult> {
+  async function run(workflow: "distill" | "deduplicate" | "connect", payload: unknown, signal: AbortSignal | undefined, systemPrompt: string, names: readonly string[]): Promise<DreamPhaseResult> {
     try {
       if (signal?.aborted) return { aborted: true, errors: [] };
-      const result = await d.runtime.run({ workflow, model: d.model, systemPrompt, prompt: JSON.stringify(ids), toolNames: [...names], signal });
+      const result = await d.runtime.run({ workflow, model: d.model, systemPrompt, prompt: JSON.stringify(payload), toolNames: [...names], signal });
       const touched = new Set<string>();
       for (const tool of result.toolResults) {
         if (tool.isError) continue;
@@ -234,7 +245,8 @@ export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuid
     } catch (error) { return { aborted: !!signal?.aborted, errors: [errorText(error)] }; }
   }
   return {
-    deduplicate: (ids, signal) => run("deduplicate", ids, signal, deduplicationPrompt, ["memory_find_similar", "memory_get_node", "memory_explore", "memory_merge_nodes", "memory_merge_edges", "memory_update_node", "memory_remove_edge", "memory_rename_edge_type"]),
-    connect: (ids, signal) => run("connect", ids, signal, connectionPrompt, ["memory_find_similar", "memory_suggest_edges", "memory_get_node", "memory_explore", "memory_store_edge", "memory_update_node"]),
+    distill: (notes, signal) => run("distill", notes, signal, distillationPrompt, ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_get_evidence", "memory_store_node", "memory_store_edge"]),
+    deduplicate: (entities, signal) => run("deduplicate", entities, signal, deduplicationPrompt, ["memory_find_similar", "memory_get_node", "memory_explore", "memory_merge_nodes", "memory_merge_edges", "memory_update_node", "memory_remove_edge", "memory_rename_edge_type"]),
+    connect: (nodes, signal) => run("connect", nodes, signal, connectionPrompt, ["memory_find_similar", "memory_suggest_edges", "memory_get_node", "memory_explore", "memory_store_edge", "memory_update_node"]),
   };
 }

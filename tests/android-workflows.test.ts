@@ -53,6 +53,7 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
       leased: 0,
       retry_wait: 0,
       paused: 0,
+      processed: 0,
       oldest_ready_at: null,
       oldest_retry_at: null,
       worker_count: 0,
@@ -236,7 +237,7 @@ describe("Android workflow intake-key persistence", () => {
       expect(await storage.createIntakeChunks("capture-1", chunks, "mobile-key")).toBe(1);
       const batch = await storage.claimIntakeBatch("worker", 1000, 60);
       expect(batch).toBeDefined();
-      expect(await storage.deleteIntakeBatch(batch!.lease_token)).toBe(1);
+      expect(await storage.completeIntakeBatch(batch!.lease_token)).toBe(1);
       storage = await reopen();
 
       expect(await storage.createIntakeChunks("capture-replay", chunks, "mobile-key")).toBe(1);

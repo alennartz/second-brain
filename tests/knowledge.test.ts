@@ -139,6 +139,21 @@ describe("KnowledgeGraph", () => {
       expect(JSON.stringify(result.unprocessed)).not.toMatch(/lease_token|lease_expires|attempt_count|next_attempt/);
     } finally { await close(); }
   });
+  test("fetches evidence chunks by ID in input order and omits unknown IDs", () => run(async (g, storage) => {
+    await storage.createIntakeChunks("intake-one", [
+      { chunk_index: 0, total_chunks: 2, content: "Ada wrote programs", source: "api", hints: [] },
+      { chunk_index: 1, total_chunks: 2, content: "Grace reviewed them", source: "api", hints: [] },
+    ]);
+    const batch = await storage.claimIntakeBatch("worker", 10_000, 60);
+    await storage.completeIntakeBatch(batch!.lease_token);
+    const ids = batch!.chunks.map(chunk => chunk.id);
+    const result = await g.getEvidence({ ids: [ids[1]!, "intake_chunk:missing", ids[0]!] });
+    expect(result.chunks.map(chunk => chunk.id)).toEqual([ids[1], ids[0]]);
+    expect(result.chunks.map(chunk => chunk.state)).toEqual(["processed", "processed"]);
+    expect(result.chunks[0]).toEqual(expect.objectContaining({ content: "Grace reviewed them", source: "api" }));
+    expect(JSON.stringify(result)).not.toMatch(/lease_token|lease_expires|attempt_count|next_attempt/);
+    await expect(g.getEvidence({ ids: ["note:nope"] })).rejects.toThrow("Invalid getEvidence input");
+  }));
   test("explores graph neighbors and includes canonical edge IDs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const e = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });

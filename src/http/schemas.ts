@@ -49,7 +49,7 @@ export function createHttpSchemas(): HttpSchemas {
     discardResponse: Type.Object({ intake_id: Type.String(), chunks_discarded: count }),
     dreamParams: identity("job_id"),
     dreamResponse: Type.Object({ job_id: Type.String(), status: Type.Union([Type.Literal("pending"), Type.Literal("running"), Type.Literal("complete"), Type.Literal("failed")]), error: Type.Union([Type.String(), Type.Null()]) }),
-    pipelineResponse: Type.Object({ ready: count, leased: count, retry_wait: count, paused: count, oldest_ready_at: nullableTime, oldest_retry_at: nullableTime, worker_count: count, active_leases: count, stuck_intakes: dictionaries, recent_errors: dictionaries }),
+    pipelineResponse: Type.Object({ ready: count, leased: count, retry_wait: count, paused: count, processed: count, oldest_ready_at: nullableTime, oldest_retry_at: nullableTime, worker_count: count, active_leases: count, stuck_intakes: dictionaries, recent_errors: dictionaries }),
     healthResponse: Type.Object({ status: Type.Literal("ok") }),
   } as unknown as HttpSchemas;
 }

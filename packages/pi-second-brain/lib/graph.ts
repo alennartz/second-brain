@@ -2,7 +2,7 @@ import { Value } from "@sinclair/typebox/value";
 import { maxTimestamp } from "../../../src/core/timestamps.ts";
 import type { TSchema } from "@sinclair/typebox";
 import {
-  exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getNodeInput, mergeEdgesInput, mergeNodesInput,
+  exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput,
   removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput,
   type StoreNodeInput,
 } from "./schemas.ts";
@@ -28,6 +28,7 @@ export type KnowledgeFunctions = {
   storeEdge(input: StoreEdgeInput): Promise<EdgeWriteResult>;
   updateNode(input: { id: NodeId; field: EditableNodeField; oldText: string; newText: string }): Promise<NodeRecord>;
   searchMemory(input: { query: string; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[]; unprocessed: readonly unknown[] }>;
+  getEvidence(input: { ids: readonly string[] }): Promise<{ chunks: readonly Record<string, unknown>[] }>;
   getNode(input: { id: NodeId }): Promise<NodeRecord | undefined>;
   exploreGraph(input: { id: NodeId; depth?: number; limit?: number }): Promise<GraphResult>;
   findSimilar(input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[] }>;
@@ -47,10 +48,10 @@ function bounded(value: number | undefined, fallback: number, max = 100): number
   return value;
 }
 function projectNode(node: NodeRecord): NodeRecord {
-  // Source stays stored for the future provenance model; it is not surfaced.
+  // Source stays stored; evidence chunk IDs are surfaced for provenance and evidence retrieval.
   const { source, ...record } = node;
-  const { id, content, summary, name, type, description, freshnessAt } = record;
-  return Object.fromEntries(Object.entries({ id, content, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
+  const { id, content, summary, evidence, name, type, description, freshnessAt } = record;
+  return Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord): NodeRecord {
@@ -114,6 +115,16 @@ export async function getNode(storage: Storage, input: { id: NodeId }): Promise<
   assertValid(getNodeInput, "getNode", input);
   const node = await storage.getNode(input.id);
   return node ? projectNode(node) : undefined;
+}
+
+export async function getEvidence(storage: Storage, input: { ids: readonly string[] }): Promise<{ chunks: readonly Record<string, unknown>[] }> {
+  assertValid(getEvidenceInput, "getEvidence", input);
+  const records = await storage.getIntakeChunks(input.ids);
+  const order = new Map(input.ids.map((id, index) => [id, index]));
+  const chunks = records
+    .map(record => ({ id: record.id, intake_id: record.intake_id, chunk_index: record.chunk_index, total_chunks: record.total_chunks, content: record.content, source: record.source, hints: [...record.hints], state: record.state, ...(record.captured_at ? { captured_at: record.captured_at } : {}) }))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  return { chunks };
 }
 
 export async function searchMemory(storage: Storage, input: { query: string; limit?: number }) {
@@ -293,6 +304,7 @@ export function bindKnowledge(storage: Storage, context?: KnowledgeContext): Kno
     storeEdge: input => storeEdge(storage, input, context),
     updateNode: input => updateNode(storage, input, context),
     searchMemory: input => searchMemory(storage, input),
+    getEvidence: input => getEvidence(storage, input),
     getNode: input => getNode(storage, input),
     exploreGraph: input => exploreGraph(storage, input),
     findSimilar: input => findSimilar(storage, input),

@@ -27,6 +27,7 @@ export const noteRecordSchema = Type.Object({
   id: nodeId,
   content: Type.Optional(Type.String({ description: "Note text." })),
   summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),
+  evidence: Type.Optional(Type.Array(Type.String({ pattern: "^intake_chunk:", description: "Document chunk ID this note was organized from." }), { description: "Document chunks the pipeline recorded as this note's raw source." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
@@ -87,6 +88,20 @@ export const searchMemoryOutput = Type.Object({ entities: Type.Array(entityRecor
 
 export const getNodeInput = Type.Object({ id: nodeId }, { additionalProperties: false });
 export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
+
+export const chunkId = Type.String({ pattern: "^intake_chunk:[a-zA-Z0-9_⟨⟩-]+$", description: "Document chunk ID with an intake_chunk: prefix." });
+export const getEvidenceInput = Type.Object({ ids: Type.Array(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) }, { additionalProperties: false });
+export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
+  id: chunkId,
+  intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
+  chunk_index: Type.Integer({ description: "Zero-based position of the chunk within its intake document." }),
+  total_chunks: Type.Integer({ description: "Number of chunks in the intake document." }),
+  content: Type.String({ description: "Chunk source text." }),
+  source: Type.String({ description: "Chunk origin label from capture." }),
+  hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
+  state: Type.String({ description: "Chunk lifecycle state; processed chunks passed through the ingestion pipeline." }),
+  captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
+}, { additionalProperties: false }), { description: "Found chunks in input order; unknown IDs are omitted." }) });
 
 export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit }, { additionalProperties: false });
 export const exploreGraphOutput = graph;

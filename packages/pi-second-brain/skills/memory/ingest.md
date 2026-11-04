@@ -13,8 +13,9 @@ relationships with `memory_explore`.
 - Preserve attribution to both older and newer sources when extending a note.
   Keep distinct claims distinguishable when sources disagree.
 - Create a new note only for an independent fact not covered by an existing note.
-- Reuse canonical entities. Create an entity only when the evidence identifies
-  a person, project, or concept not already represented.
+- Reuse canonical entities. Create an entity when no existing one represents the
+  person, project, or concept; match each candidate with `memory_search` before
+  creating.
 - For long documents, organize independent facts into notes rather than storing
   one undifferentiated document.
 
@@ -26,9 +27,10 @@ Treat each chunk as complete source text. Nothing from a chunk may be dropped.
   content is fully represented, paraphrased where that fits existing note
   content.
 - End with at least one note created or updated for the chunk.
-- Extract the entities the chunk identifies. Named missions, programs,
-  artworks, organizations, events, and works deserve their own entity when
-  facts attach to them, not only a mention inside another description.
+- Extract the entities the chunk identifies proactively. Named people,
+  projects, organizations, missions, programs, events, artworks, and works
+  deserve their own entity when facts attach to them, not only a mention
+  inside another description.
 - Match each new entity against existing ones with `memory_search` before
   creating, and reuse canonical IDs.
 - When a fact belongs to an existing note, update that note instead of

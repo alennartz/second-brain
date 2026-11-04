@@ -20,9 +20,9 @@ function fixture() {
       stageIntake: async (_r, chunks) => ({ chunksStored: chunks.length }),
       claimIntakeBatch: async () => claims++ === 0 ? batch : undefined,
       renewIntakeBatch: async () => 1,
-      deleteIntakeBatch: async () => 1,
+      completeIntakeBatch: async () => 1,
       releaseIntakeBatch: async () => {},
-      intakeQueueSnapshot: async () => ({ ready: 0, leased: 0, retry_wait: 0, paused: 0, oldest_ready_at: null, oldest_retry_at: null, worker_count: 0, active_leases: 0, stuck_intakes: [], recent_errors: [] }),
+      intakeQueueSnapshot: async () => ({ ready: 0, leased: 0, retry_wait: 0, paused: 0, processed: 0, oldest_ready_at: null, oldest_retry_at: null, worker_count: 0, active_leases: 0, stuck_intakes: [], recent_errors: [] }),
       pauseIntake: async () => 0, resumeIntake: async () => 0, discardIntake: async () => 0,
     },
     workflow: { run: async () => ({ clean: true, aborted: false, errors: [] }) },
@@ -47,7 +47,7 @@ describe("intake lease reliability", () => {
     const renewals: string[] = [];
     const deleted: string[] = [];
     f.deps.queue.renewIntakeBatch = async token => { renewals.push(token); return 0; };
-    f.deps.queue.deleteIntakeBatch = async token => { deleted.push(token); return 1; };
+    f.deps.queue.completeIntakeBatch = async token => { deleted.push(token); return 1; };
     f.deps.workflow.run = async (_batch, signal) => {
       entered.resolve();
       return new Promise(resolve => signal?.addEventListener("abort", () => {

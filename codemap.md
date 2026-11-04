@@ -58,6 +58,9 @@ sequenceDiagram
   participant S as Storage
   H->>A: POST /dream
   A->>W: start dream cycle
+  W->>AR: distillation session
+  AR->>K: entity and edge tools
+  K->>S: read notes and evidence, write entities and edges
   W->>AR: deduplication session
   AR->>K: merge and edit tools
   K->>S: reconcile graph atomically
@@ -84,7 +87,7 @@ Shared configuration and domain types for the TypeScript server.
 
 Owns embedded SurrealKV persistence behind plain domain and transaction interfaces.
 
-**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, intake queue and dream operations
+**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, processed-chunk retention with note evidence recording, intake queue and dream batch selection
 
 **Dependencies:** Core for domain types, Embeddings for vector generation
 
@@ -104,7 +107,7 @@ Provides validated embedding calls and an OpenAI provider adapter, independent o
 
 Ships the knowledge tools as a pi package: one idiomatic extension file per tool, a typed graph library, and a storage bridge.
 
-**Responsibilities:** TypeBox input and output schemas, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `deduplicate.md`, and `connect.md`
+**Responsibilities:** TypeBox input and output schemas, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `distill.md`, `deduplicate.md`, and `connect.md`
 
 **Dependencies:** Core for domain types, Storage for persistence, Embeddings for self-initialized storage
 
@@ -124,7 +127,7 @@ Adapts Pi AgentSession to isolated, request-scoped workflow runs.
 
 Runs ingest, recall, and dream workflows, plus intake and dream background processing.
 
-**Responsibilities:** closed workflow tool-name sets, citation collection from tool events, the answerRecall custom tool, evidence-validated recall, bounded intake staging, queue leases and retries, clean acknowledgement, dream phase ordering, idle backoff and convergence, cancellation, prompts
+**Responsibilities:** closed workflow tool-name sets, citation collection from tool events, the answerRecall custom tool, evidence-validated recall, bounded intake staging, queue leases and retries, processed-batch acknowledgement with note evidence recording, dream phase ordering with distillation before deduplication and connection, idle backoff and convergence, cancellation, prompts
 
 **Dependencies:** Agent runtime for model runs, Core for shared types
 
@@ -144,7 +147,7 @@ Defines typed HTTP contracts and adapts Elysia routes to the application boundar
 
 Composes production dependencies and owns application startup, shutdown, and HTTP-facing services.
 
-**Responsibilities:** shared runtime composition, storage injection into the Pi package bridge, loading bundled guidance for separate ingest, recall, and dream prompts, startup ordering, partial-start cleanup, worker shutdown, storage closure, intake and recall services, graph wire projections, hybrid search and ordered batch graph refresh, in-memory dream-job lifecycle, Bun entry point
+**Responsibilities:** shared runtime composition, storage injection into the Pi package bridge, loading bundled guidance for separate ingest, recall, distill, dedup, and connect prompts, startup ordering, partial-start cleanup, worker shutdown, storage closure, intake and recall services, graph wire projections, hybrid search and ordered batch graph refresh, in-memory dream-job lifecycle, Bun entry point
 
 **Dependencies:** Core, Embeddings, Storage, Pi package bridge, Agent runtime, Workflows, HTTP contracts
 

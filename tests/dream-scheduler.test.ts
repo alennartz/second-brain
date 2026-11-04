@@ -4,6 +4,7 @@ import { createDreamScheduler, type DreamSchedulerDependencies } from "../src/wo
 function dependencies(): DreamSchedulerDependencies {
   return {
     workflow: {
+      distill: async () => ({ aborted: false, errors: [] }),
       deduplicate: async () => ({ aborted: false, errors: [] }),
       connect: async () => ({ aborted: false, errors: [] }),
     },
@@ -18,7 +19,7 @@ function dependencies(): DreamSchedulerDependencies {
 }
 
 describe("dream scheduler cycle", () => {
-  test("deduplicates before connecting and advances processed nodes' dream age", async () => {
+  test("distills notes before deduplicating entities and connecting nodes, advancing dream age", async () => {
     const deps = dependencies();
     const phases: string[] = [];
     const aged: string[] = [];
@@ -27,26 +28,38 @@ describe("dream scheduler cycle", () => {
       selections.push([kind, limit]);
       return [{ id: kind === "entity" ? "entity:a" : "note:b", dreamAge: 0 }];
     };
-    deps.workflow.deduplicate = async ids => { phases.push(`dedup:${ids.join(",")}`); return { aborted: false, errors: [], touchedNodeIds: ids }; };
-    deps.workflow.connect = async ids => { phases.push(`connect:${ids.join(",")}`); return { aborted: false, errors: [] }; };
+    deps.workflow.distill = async notes => { phases.push(`distill:${notes.map(n => n.id).join(",")}`); return { aborted: false, errors: [], touchedNodeIds: ["entity:new"] }; };
+    deps.workflow.deduplicate = async entities => { phases.push(`dedup:${entities.map(n => n.id).join(",")}`); return { aborted: false, errors: [], touchedNodeIds: entities.map(n => n.id) }; };
+    deps.workflow.connect = async nodes => { phases.push(`connect:${nodes.map(n => n.id).join(",")}`); return { aborted: false, errors: [] }; };
     deps.queue.incrementDreamAge = async ids => { aged.push(...ids); };
     const result = await createDreamScheduler(deps).runCycle();
-    expect(phases).toEqual(["dedup:entity:a", "connect:note:b"]);
-    expect(selections).toEqual([["entity", 2], ["all", 2]]);
+    expect(phases).toEqual(["distill:note:b", "dedup:entity:a", "connect:note:b"]);
+    expect(selections).toEqual([["note", 2], ["entity", 2], ["all", 2]]);
     expect(aged).toContain("entity:a");
     expect(aged).toContain("note:b");
-    expect(result).toEqual({ aborted: false, deduplication: "completed", connection: "completed", errors: [] });
+    expect(aged).toContain("entity:new");
+    expect(result).toEqual({ aborted: false, distillation: "completed", deduplication: "completed", connection: "completed", errors: [] });
   });
-  test("skips both phases on an empty graph", async () => {
+  test("skips all phases on an empty graph", async () => {
     const deps = dependencies();
     let calls = 0;
     deps.queue.countNodes = async () => 0;
     deps.queue.selectDreamBatch = async () => [];
-    deps.workflow.deduplicate = deps.workflow.connect = async () => { calls++; return { aborted: false, errors: [] }; };
+    deps.workflow.distill = deps.workflow.deduplicate = deps.workflow.connect = async () => { calls++; return { aborted: false, errors: [] }; };
     const result = await createDreamScheduler(deps).runCycle();
+    expect(result.distillation).toBe("skipped");
     expect(result.deduplication).toBe("skipped");
     expect(result.connection).toBe("skipped");
     expect(calls).toBe(0);
+  });
+  test("reports a failed distillation phase and still runs deduplication", async () => {
+    const deps = dependencies();
+    deps.workflow.distill = async () => { throw new Error("model failed"); };
+    const result = await createDreamScheduler(deps).runCycle();
+    expect(result.distillation).toBe("failed");
+    expect(result.deduplication).toBe("completed");
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(result.aborted).toBe(false);
   });
   test("reports a failed deduplication phase without crashing the scheduler", async () => {
     const deps = dependencies();

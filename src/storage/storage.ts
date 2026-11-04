@@ -47,7 +47,7 @@ export interface StorageTransaction {
 
 export interface Storage {
   countNodes(): Promise<number>;
-  selectDreamBatch(kind: "entity" | "all", limit: number): Promise<readonly NodeRecord[]>;
+  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<readonly NodeRecord[]>;
   incrementDreamAge(nodeIds: readonly NodeId[]): Promise<void>;
   withTransaction<T>(operation: (transaction: StorageTransaction) => Promise<T>): Promise<T>;
   init(): Promise<void>;
@@ -82,7 +82,8 @@ export interface Storage {
     leaseSeconds: number,
   ): Promise<ClaimedBatch | undefined>;
   renewIntakeBatch(leaseToken: string, leaseSeconds: number): Promise<number>;
-  deleteIntakeBatch(leaseToken: string): Promise<number>;
+  /** Marks a clean batch processed instead of deleting it, and records batch chunk IDs as evidence on the touched notes. */
+  completeIntakeBatch(leaseToken: string, noteIds?: readonly NodeId[]): Promise<number>;
   releaseIntakeBatch(
     leaseToken: string,
     error: string,
@@ -97,7 +98,7 @@ export interface Storage {
 
 export class StorageStub implements Storage {
   async countNodes(): Promise<number> { throw new Error("not implemented"); }
-  async selectDreamBatch(_kind: "entity" | "all", _limit: number): Promise<readonly NodeRecord[]> { throw new Error("not implemented"); }
+  async selectDreamBatch(_kind: "entity" | "all" | "note", _limit: number): Promise<readonly NodeRecord[]> { throw new Error("not implemented"); }
   async incrementDreamAge(_nodeIds: readonly NodeId[]): Promise<void> { throw new Error("not implemented"); }
   async updateEdgeFields(_id: EdgeId, _fields: EdgeUpdateFields): Promise<EdgeRecord | undefined> { throw new Error("not implemented"); }
   async getEdgesByType(_edgeType: string): Promise<readonly EdgeRecord[]> {
@@ -201,7 +202,7 @@ export class StorageStub implements Storage {
     throw new Error("not implemented");
   }
 
-  async deleteIntakeBatch(_leaseToken: string): Promise<number> {
+  async completeIntakeBatch(_leaseToken: string, _noteIds?: readonly NodeId[]): Promise<number> {
     throw new Error("not implemented");
   }
 

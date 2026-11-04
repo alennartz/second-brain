@@ -19,6 +19,8 @@ export interface NodeFields {
   type?: string;
   description?: string;
   dreamAge?: number;
+  /** Document chunk IDs this note was organized from. Recorded by the pipeline, not agent-editable. */
+  evidence?: readonly string[];
 }
 
 export type NewNode =
@@ -103,7 +105,7 @@ export interface IntakeChunkDraft {
   captured_at?: Timestamp;
 }
 
-export type IntakeChunkState = "ready" | "leased" | "retry_wait" | "paused";
+export type IntakeChunkState = "ready" | "leased" | "retry_wait" | "paused" | "processed";
 
 export interface IntakeChunkRecord {
   id: NodeId;
@@ -136,6 +138,7 @@ export interface IntakeQueueSnapshot {
   leased: number;
   retry_wait: number;
   paused: number;
+  processed: number;
   oldest_ready_at: Timestamp | null;
   oldest_retry_at: Timestamp | null;
   worker_count: number;

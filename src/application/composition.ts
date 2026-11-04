@@ -34,7 +34,7 @@ function edgeWire(edge: EdgeRecord): Record<string, unknown> {
   const { edgeType, freshnessAt, ...fields } = edge;
   return { ...fields, ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), table: edge.id.split(":")[0] };
 }
-function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "deduplicate" | "connect"): string {
+function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "distill" | "deduplicate" | "connect"): string {
   const path = resolve(cwd, packagePath, `skills/memory/${workflow}.md`);
   const content = readFileSync(path, "utf8").trim();
   if (!content) throw new Error(`Empty workflow guidance: ${path}`);
@@ -45,6 +45,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
   const ingestGuidance = readWorkflowGuidance(cwd, settings.piToolsPackage, "ingest");
   const recallGuidance = readWorkflowGuidance(cwd, settings.piToolsPackage, "recall");
   const dreamGuidance = {
+    distill: readWorkflowGuidance(cwd, settings.piToolsPackage, "distill"),
     deduplicate: readWorkflowGuidance(cwd, settings.piToolsPackage, "deduplicate"),
     connect: readWorkflowGuidance(cwd, settings.piToolsPackage, "connect"),
   };
@@ -64,7 +65,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
             return batch ? { intakeId: batch.intake_id, leaseToken: batch.lease_token, attemptCount: Math.max(...batch.chunks.map(c => c.attempt_count)), chunks: batch.chunks.map(c => ({ id: c.id, chunkIndex: c.chunk_index, content: c.content, hints: c.hints, capturedAt: c.captured_at ?? c.created_at ?? new Date(systemClock.now()).toISOString() })) } : undefined;
           },
           renewIntakeBatch: token => storage.renewIntakeBatch(token, settings.intake.leaseSeconds),
-          deleteIntakeBatch: token => storage.deleteIntakeBatch(token),
+          completeIntakeBatch: (token, noteIds) => storage.completeIntakeBatch(token, noteIds),
           releaseIntakeBatch: (token, error, delay) => storage.releaseIntakeBatch(token, error ?? "Batch aborted", new Date(systemClock.now() + (delay ?? 0)).toISOString()),
           intakeQueueSnapshot: () => storage.intakeQueueSnapshot(),
           pauseIntake: id => storage.setIntakePaused(id, true), resumeIntake: id => storage.setIntakePaused(id, false), discardIntake: id => storage.deleteIntake(id),
@@ -72,7 +73,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       });
     },
     createScheduler({ storage }) {
-      const scheduler = createDreamScheduler({ workflow: createDreamWorkflow(workflowDependencies(settings.dreamModel), dreamGuidance), queue: { countNodes: () => storage.countNodes(), selectDreamBatch: async (kind, limit) => (await storage.selectDreamBatch(kind, limit)).map(node => ({ id: node.id, dreamAge: node.dreamAge ?? 0 })), incrementDreamAge: ids => storage.incrementDreamAge(ids) }, clock: systemClock, settings: { batchSize: settings.dream.batchSize, idleMs: settings.dream.idleTimeoutMinutes * 60000, backoffFactor: settings.dream.delayMultiplier, maxDelayMs: settings.dream.maxDelayMinutes * 60000, cycleTimeoutMs: settings.dream.cycleTimeoutMinutes * 60000 } });
+      const scheduler = createDreamScheduler({ workflow: createDreamWorkflow(workflowDependencies(settings.dreamModel), dreamGuidance), queue: { countNodes: () => storage.countNodes(), selectDreamBatch: async (kind, limit) => (await storage.selectDreamBatch(kind, limit)).map(node => ({ id: node.id, kind: node.kind, name: node.name, type: node.type, description: node.description, content: node.content, summary: node.summary, source: node.source, evidence: node.evidence, freshnessAt: node.freshnessAt, dreamAge: node.dreamAge ?? 0 })), incrementDreamAge: ids => storage.incrementDreamAge(ids) }, clock: systemClock, settings: { batchSize: settings.dream.batchSize, idleMs: settings.dream.idleTimeoutMinutes * 60000, backoffFactor: settings.dream.delayMultiplier, maxDelayMs: settings.dream.maxDelayMinutes * 60000, cycleTimeoutMs: settings.dream.cycleTimeoutMinutes * 60000 } });
       return settings.dream.enabled ? scheduler : { ...scheduler, start() {} };
     },
     createApplication({ storage, pipeline, scheduler, dreamJobs }) {

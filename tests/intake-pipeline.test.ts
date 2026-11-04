@@ -8,7 +8,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 const empty: PipelineSnapshot = {
-  ready: 0, leased: 0, retry_wait: 0, paused: 0,
+  ready: 0, leased: 0, retry_wait: 0, paused: 0, processed: 0,
   oldest_ready_at: null, oldest_retry_at: null, worker_count: 0, active_leases: 0,
   stuck_intakes: [], recent_errors: [],
 };
@@ -18,7 +18,7 @@ function dependencies(): IntakePipelineDependencies {
       stageIntake: async (_request, chunks) => ({ chunksStored: chunks.length }),
       claimIntakeBatch: async () => undefined,
       renewIntakeBatch: async () => 1,
-      deleteIntakeBatch: async () => 1,
+      completeIntakeBatch: async () => 1,
       releaseIntakeBatch: async () => {},
       intakeQueueSnapshot: async () => empty,
       pauseIntake: async () => 2, resumeIntake: async () => 2, discardIntake: async () => 2,
@@ -120,23 +120,39 @@ describe("intake pipeline acknowledgement", () => {
     const entered = deferred<void>();
     const completed = deferred<IngestOutcome>();
     const settled = deferred<void>();
-    const deleted: string[] = [];
+    const completedTokens: string[] = [];
     const released: string[] = [];
     let claims = 0;
     deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
-    deps.queue.deleteIntakeBatch = async token => { deleted.push(token); settled.resolve(); return 2; };
+    deps.queue.completeIntakeBatch = async (token, noteIds) => { completedTokens.push(token); expect(noteIds).toBeUndefined(); settled.resolve(); return 2; };
     deps.queue.releaseIntakeBatch = async token => { released.push(token); settled.resolve(); };
     deps.workflow.run = async received => { expect(received).toEqual(batch); entered.resolve(); return completed.promise; };
     const pipeline = createIntakePipeline(deps);
     await pipeline.start();
     await entered.promise;
-    expect(deleted).toEqual([]);
+    expect(completedTokens).toEqual([]);
     expect(released).toEqual([]);
     completed.resolve(outcome);
     await settled.promise;
     await pipeline.stop();
-    expect(deleted).toEqual(outcome.clean ? ["lease"] : []);
+    expect(completedTokens).toEqual(outcome.clean ? ["lease"] : []);
     expect(released).toEqual(outcome.clean ? [] : ["lease"]);
+  });
+  test("records touched note IDs when acknowledging a clean batch", async () => {
+    const deps = dependencies();
+    const entered = deferred<void>();
+    const settled = deferred<void>();
+    const acknowledged: { token: string; noteIds?: readonly string[] }[] = [];
+    let claims = 0;
+    deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
+    deps.queue.completeIntakeBatch = async (token, noteIds) => { acknowledged.push({ token, noteIds }); settled.resolve(); return 2; };
+    deps.workflow.run = async () => { entered.resolve(); return { clean: true, aborted: false, errors: [], touchedNoteIds: ["note:new", "note:old"] }; };
+    const pipeline = createIntakePipeline(deps);
+    await pipeline.start();
+    await entered.promise;
+    await settled.promise;
+    await pipeline.stop();
+    expect(acknowledged).toEqual([{ token: "lease", noteIds: ["note:new", "note:old"] }]);
   });
   test("stop cancels an active workflow and releases its unacknowledged lease", async () => {
     const deps = dependencies();

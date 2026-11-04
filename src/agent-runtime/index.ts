@@ -20,7 +20,7 @@ export type AgentTool = {
   outputSchema?: TSchema;
   execute(input: unknown, signal: AbortSignal): Promise<StructuredToolResult>;
 };
-export type WorkflowName = "ingest" | "recall" | "deduplicate" | "connect";
+export type WorkflowName = "ingest" | "recall" | "distill" | "deduplicate" | "connect";
 export type AgentRunRequest = {
   workflow: WorkflowName;
   model: WorkflowModelRef;

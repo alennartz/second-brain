@@ -38,10 +38,7 @@ export const edgeSchema = Type.Object({
   from: nodeId,
   to: nodeId,
   edgeType,
-  table: Type.Optional(Type.String({ description: "Storage table derived from the edge ID prefix; normally equals the edge type." })),
   context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })),
-  createdAt: Type.Optional(Type.String({ description: "Lifecycle creation time (RFC 3339)." })),
-  updatedAt: Type.Optional(Type.String({ description: "Time of the last mutation (RFC 3339)." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 

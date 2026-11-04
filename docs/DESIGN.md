@@ -64,7 +64,9 @@ not expose conversation or MCP routes.
 Organized knowledge uses two node kinds:
 
 - **Note** — source-derived knowledge with content, summary, source, timestamps,
-  and an embedding.
+  and child chunks. Each chunk carries its own embedding so long notes stay
+  searchable by their parts; chunks embed with a header naming the note summary
+  and source.
 - **Entity** — a named concept with a type, description, timestamps, and an
   embedding.
 

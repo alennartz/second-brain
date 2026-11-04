@@ -74,7 +74,7 @@ sequenceDiagram
 
 Shared configuration and domain types for the TypeScript server.
 
-**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, invalid-input errors
+**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, recursive structural text chunking, invalid-input errors
 
 **Dependencies:** none
 
@@ -84,7 +84,7 @@ Shared configuration and domain types for the TypeScript server.
 
 Owns embedded SurrealKV persistence behind plain domain and transaction interfaces.
 
-**Responsibilities:** latest schema and indexes, SDK normalization, graph records, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, intake queue and dream operations
+**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, intake queue and dream operations
 
 **Dependencies:** Core for domain types, Embeddings for vector generation
 

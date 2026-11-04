@@ -1,6 +1,7 @@
 import type { IngestBatch, IngestWorkflow } from "./workflows";
 import type { IntakeQueueSnapshot } from "../core/types";
 import { assertTimestamp } from "../core/timestamps";
+import { splitSource } from "../core/chunking";
 
 export type IntakeRequest = {
   text: string;
@@ -57,101 +58,6 @@ export interface IntakePipeline {
   pause(intakeId: string): Promise<number>;
   resume(intakeId: string): Promise<number>;
   discard(intakeId: string): Promise<number>;
-}
-function paragraphUnits(text: string): string[] {
-  // Keep blank-line separators attached to the paragraph before them.
-  const boundary = /(?:\r?\n[ \t]*){2,}/g;
-  const units: string[] = [];
-  let start = 0;
-  for (const match of text.matchAll(boundary)) {
-    const end = match.index! + match[0].length;
-    const unit = text.slice(start, end);
-    if (unit && unit.trim()) units.push(unit);
-    start = end;
-  }
-  const last = text.slice(start);
-  if (last && last.trim()) units.push(last);
-  return units;
-}
-
-function sentenceUnits(text: string): string[] {
-  // Split only when punctuation is followed by whitespace, and retain that whitespace.
-  const units: string[] = [];
-  let start = 0;
-  let index = 0;
-  while (index < text.length) {
-    if (".!?".includes(text[index]!) && index + 1 < text.length && /\s/.test(text[index + 1]!)) {
-      let next = index + 1;
-      while (next < text.length && /\s/.test(text[next]!)) next++;
-      const unit = text.slice(start, next);
-      if (unit && unit.trim()) units.push(unit);
-      start = next;
-      index = next;
-      continue;
-    }
-    index++;
-  }
-  const last = text.slice(start);
-  if (last && last.trim()) units.push(last);
-  return units;
-}
-
-function splitLongUnit(unit: string, max: number): string[] {
-  const pieces: string[] = [];
-  let start = 0;
-  while (start < unit.length) {
-    const remaining = unit.slice(start);
-    if (remaining.length <= max) {
-      pieces.push(remaining);
-      break;
-    }
-    const window = unit.slice(start, start + max);
-    let splitAt = -1;
-    for (let index = 0; index < window.length; index++) if (/\s/.test(window[index]!)) splitAt = index;
-    // Keep the separator attached to the preceding piece.
-    const cut = splitAt <= 0 ? max : splitAt + 1;
-    pieces.push(unit.slice(start, start + cut));
-    start += cut;
-  }
-  return pieces.filter(piece => piece && piece.trim());
-}
-
-function splitSource(text: string, max: number): string[] {
-  if (max <= 0) throw new Error("chunk maximum must be positive");
-  const stripped = text.trim();
-  if (!stripped) return [];
-  const units: string[] = [];
-  for (const paragraph of paragraphUnits(stripped)) {
-    if (paragraph.length <= max) {
-      units.push(paragraph);
-      continue;
-    }
-    const sentences = sentenceUnits(paragraph);
-    if (sentences.length === 1 && sentences[0] === paragraph) {
-      units.push(...splitLongUnit(paragraph, max));
-      continue;
-    }
-    for (const sentence of sentences) {
-      if (sentence.length <= max) units.push(sentence);
-      else units.push(...splitLongUnit(sentence, max));
-    }
-  }
-  const chunks: string[] = [];
-  let current = "";
-  for (const unit of units) {
-    if (!unit || !unit.trim()) continue;
-    const pieces = unit.length > max ? splitLongUnit(unit, max) : [unit];
-    for (const piece of pieces) {
-      if (!piece || !piece.trim()) continue;
-      if (current && current.length + piece.length > max) {
-        chunks.push(current);
-        current = "";
-      }
-      current += piece;
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks;
 }
 export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipeline {
   const state = { running: false, workers: [] as Promise<void>[], poll: new AbortController(), shutdown: new AbortController(), active: new Set<AbortController>() };

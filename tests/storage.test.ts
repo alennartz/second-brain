@@ -43,18 +43,20 @@ async function withStorage<T>(
   body: (fixture: StorageFixture) => Promise<T>,
   resolve: EmbedderResolver = (text) => vectorsFor(text),
   clock?: () => Date,
+  options?: Partial<EmbeddedStorageOptions>,
 ): Promise<T> {
   const root = await mkdtemp(join(tmpdir(), "second-brain-storage-"));
   const embedder = new EmbedderStub(resolve);
-  const options: EmbeddedStorageOptions = {
+  const resolved: EmbeddedStorageOptions = {
     dbPath: join(root, "brain.surreal"),
     embeddingDimensions: 3,
     embedder,
     ...(clock ? { clock } : {}),
+    ...options,
   };
   let storage: Storage | undefined;
   try {
-    storage = createEmbeddedStorage(options);
+    storage = createEmbeddedStorage(resolved);
     await storage.init();
     return await body({ storage, embedder, root });
   } finally {
@@ -109,7 +111,10 @@ describe("Storage graph boundary", () => {
         source: "cli",
         summary: "Short summary",
       });
-      expect(embedder.calls.length).toBe(callsBeforeSummary);
+      // Chunk headers embed the summary, so the context header changes and re-embedding runs.
+      expect(embedder.calls.length).toBe(callsBeforeSummary + 1);
+      expect(embedder.calls.at(-1)?.text).toContain("Short summary");
+      expect(embedder.calls.at(-1)?.text).toContain("Original text");
 
       const callsBeforeContent = embedder.calls.length;
       const updated = await storage.updateNodeFields(created.id, {
@@ -121,8 +126,86 @@ describe("Storage graph boundary", () => {
         summary: "Short summary",
       });
       expect(embedder.calls.length).toBe(callsBeforeContent + 1);
-      expect(embedder.calls.at(-1)?.text).toBe("Updated text");
+      expect(embedder.calls.at(-1)?.text).toContain("Updated text");
+      expect(embedder.calls.at(-1)?.text).toContain("Short summary");
     });
+  });
+
+  test("embeds a short note as a single chunk and finds it by search", async () => {
+    await withStorage(async ({ storage, embedder }) => {
+      const created = await storage.createNode(note("Compact thought", "cli"));
+      expect(embedder.calls).toHaveLength(1);
+      expect(embedder.calls[0]?.text).toBe("source: cli\nCompact thought");
+      const found = await storage.searchCandidates("Compact", 5);
+      expect(found.nodes.map((node) => node.id)).toContain(created.id);
+    });
+  });
+
+  test("surfaces a note whose later chunk carries the only matching topic", async () => {
+    const paragraph = (topic: string) =>
+      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
+    const content = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
+    await withStorage(
+      async ({ storage }) => {
+        const created = await storage.createNode(note(content));
+        const found = await storage.searchCandidates("churn", 5);
+        expect(found.nodes.map((node) => node.id)).toContain(created.id);
+      },
+      (text) => {
+        if (text.includes("revenue")) return [1, 0, 0];
+        if (text.includes("churn")) return [0, 1, 0];
+        return [0.5, 0.5, 0.5];
+      },
+      undefined,
+      { noteChunkChars: 200 },
+    );
+  });
+
+  test("finds similar notes through the candidate's most related chunk", async () => {
+    const paragraph = (topic: string) =>
+      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
+    const mixed = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
+    await withStorage(
+      async ({ storage }) => {
+        const source = await storage.createNode(note(mixed));
+        const churnNote = await storage.createNode(note(paragraph("churn")));
+        const uptimeNote = await storage.createNode(note(paragraph("uptime")));
+        const similar = await storage.findSimilarCandidates(source.id, 5);
+        const ids = similar.map((node) => node.id);
+        expect(ids).toContain(churnNote.id);
+        expect(ids).not.toContain(uptimeNote.id);
+      },
+      (text) => {
+        if (text.includes("revenue")) return [1, 0, 0];
+        if (text.includes("churn")) return [0, 1, 0];
+        if (text.includes("uptime")) return [0, 0, 1];
+        return [0.5, 0.5, 0.5];
+      },
+      undefined,
+      { noteChunkChars: 200 },
+    );
+  });
+
+  test("drops stale chunks when note content changes", async () => {
+    const paragraph = (topic: string) =>
+      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
+    await withStorage(
+      async ({ storage }) => {
+        const created = await storage.createNode(note(`${paragraph("revenue")}\n\n${paragraph("churn")}`));
+        await storage.updateNodeFields(created.id, { content: paragraph("revenue") });
+        const found = await storage.searchCandidates("churn", 5);
+        expect(found.nodes.map((node) => node.id)).not.toContain(created.id);
+        const stillFound = await storage.searchCandidates("revenue", 5);
+        expect(stillFound.nodes.map((node) => node.id)).toContain(created.id);
+      },
+      (text) => {
+        if (text.includes("revenue")) return [1, 0, 0];
+        if (text.includes("churn")) return [0, 1, 0];
+        return [0.5, 0.5, 0.5];
+      },
+      undefined,
+      { noteChunkChars: 200 },
+    );
   });
 
   test("re-embeds entity name or description changes", async () => {
@@ -155,7 +238,7 @@ describe("Storage graph boundary", () => {
         expect(await storage.getNode(created.id)).toEqual(created);
       },
       (text) => {
-        if (fail && text === "Rejected text") throw new Error("embedding unavailable");
+        if (fail && text.includes("Rejected text")) throw new Error("embedding unavailable");
         return vectorsFor(text);
       },
     );

@@ -120,6 +120,7 @@ All settings use environment variables. Workflow model references use
 | `BRAIN_DREAM_MODEL` | required | Model for graph refinement |
 | `BRAIN_EMBEDDING_MODEL` | `openai:text-embedding-3-small` | Embedding model |
 | `BRAIN_EMBEDDING_DIMENSIONS` | `1536` | Vector dimensions |
+| `BRAIN_NOTE_CHUNK_CHARS` | `2000` | Maximum note chunk size for child embeddings |
 | `BRAIN_DREAM_ENABLED` | `true` | Enable idle dream scheduling |
 | `BRAIN_INTAKE_MAX_REQUEST_CHARS` | `100000` | Maximum intake request size |
 | `BRAIN_INTAKE_CHUNK_CHARS` | `4000` | Maximum staged chunk size |

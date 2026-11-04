@@ -30,6 +30,10 @@ _Avoid_: queue item, ingest job, unprocessed document
 An ordered segment of an intake document, stored and indexed for hybrid search until processed.
 _Avoid_: staging chunk, unprocessed note
 
+**Note chunk**:
+An ordered segment of note content that carries its own embedding vector, so long notes stay searchable by their parts. Each chunk embeds with a context header naming the note summary and source.
+_Avoid_: note slice, note fragment, child note
+
 **Capture time**:
 The client-supplied RFC 3339 time, including its numeric UTC offset, when a user records an intake document. It describes recording time, not the event described by the document.
 _Avoid_: event time, created time, updated time

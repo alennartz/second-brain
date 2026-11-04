@@ -44,6 +44,20 @@ export const schema = `
         DEFINE INDEX IF NOT EXISTS entity_name_fts ON entity FIELDS name
             SEARCH ANALYZER simple_analyzer BM25;
 
+        -- Note chunk children: each carries its own vector so long notes stay searchable.
+        DEFINE TABLE IF NOT EXISTS note_chunk SCHEMALESS;
+        DEFINE FIELD IF NOT EXISTS note_id ON note_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS chunk_index ON note_chunk TYPE int;
+        DEFINE FIELD IF NOT EXISTS total_chunks ON note_chunk TYPE int;
+        DEFINE FIELD IF NOT EXISTS content ON note_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS header ON note_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS embedding ON note_chunk TYPE option<array<float>>;
+        DEFINE FIELD IF NOT EXISTS created_at ON note_chunk TYPE datetime DEFAULT time::now();
+        DEFINE FIELD IF NOT EXISTS updated_at ON note_chunk TYPE datetime DEFAULT time::now();
+        DEFINE INDEX IF NOT EXISTS note_chunk_note_id ON note_chunk FIELDS note_id;
+        DEFINE INDEX IF NOT EXISTS note_chunk_content_fts ON note_chunk FIELDS content
+            SEARCH ANALYZER simple_analyzer BM25;
+
         -- Synchronous intake queue
         DEFINE TABLE IF NOT EXISTS intake_chunk SCHEMALESS;
         DEFINE FIELD IF NOT EXISTS intake_id ON intake_chunk TYPE string;
@@ -76,5 +90,5 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS chunk_count ON intake_key TYPE option<int>;
     `;
 export function vectorSchema(dimensions: number): string {
- return ["note", "entity", "intake_chunk"].map(table => `DEFINE INDEX IF NOT EXISTS ${table}_embedding_hnsw ON ${table} FIELDS embedding HNSW DIMENSION ${dimensions} DIST COSINE;`).join("\n");
+ return ["entity", "intake_chunk", "note_chunk"].map(table => `DEFINE INDEX IF NOT EXISTS ${table}_embedding_hnsw ON ${table} FIELDS embedding HNSW DIMENSION ${dimensions} DIST COSINE;`).join("\n");
 }

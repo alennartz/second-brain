@@ -52,7 +52,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
   return {
     createModelRuntime: () => modelRuntime,
     createEmbedder: () => embedder,
-    createStorage: () => createEmbeddedStorage({ dbPath: settings.dbPath, embeddingDimensions: settings.embeddingDimensions, embedder }),
+    createStorage: () => createEmbeddedStorage({ dbPath: settings.dbPath, embeddingDimensions: settings.embeddingDimensions, noteChunkChars: settings.noteChunkChars, embedder }),
     createPipeline({ storage }) {
       return createIntakePipeline({
         workflow: createIngestWorkflow(workflowDependencies(settings.ingestModel), ingestGuidance), clock: systemClock,

@@ -43,6 +43,7 @@ export interface Settings {
   dreamModel: WorkflowModelRef;
   embeddingModel: string;
   embeddingDimensions: number;
+  noteChunkChars: number;
   dbPath: string;
   piToolsPackage: string;
   sessionDir: string;
@@ -83,7 +84,7 @@ export function parseSettings(environment: SettingsEnvironment): Settings {
   return {
     ingestModel: model("INGEST"), recallModel: model("RECALL"), dreamModel: model("DREAM"),
     embeddingModel: environment.BRAIN_EMBEDDING_MODEL ?? "openai:text-embedding-3-small",
-    embeddingDimensions: number("EMBEDDING_DIMENSIONS", 1536, true), dbPath: environment.BRAIN_DB_PATH ?? "data/brain.db",
+    embeddingDimensions: number("EMBEDDING_DIMENSIONS", 1536, true), noteChunkChars: number("NOTE_CHUNK_CHARS", 2000, true), dbPath: environment.BRAIN_DB_PATH ?? "data/brain.db",
     piToolsPackage: path("PI_TOOLS_PACKAGE", "packages/pi-second-brain"),
     sessionDir: sessionDir.startsWith("~/") ? join(homedir(), sessionDir.slice(2)) : sessionDir,
     providerTrace: ["true", "1"].includes(providerTrace.toLowerCase()),

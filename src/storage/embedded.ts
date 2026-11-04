@@ -28,7 +28,6 @@ function noteHeader(input: { summary?: string; source?: string }): string {
  return parts.join("; ");
 }
 function noteEmbedText(header: string, content: string): string { return header ? `${header}\n${content}` : content; }
-function withoutContent(record: NodeRecord): NodeRecord { const { content, ...rest } = record; return rest as NodeRecord; }
 function planNoteChunks(input: { content: string; summary?: string; source?: string }, maxChars: number): { content: string; header: string; embedText: string }[] {
  const header = noteHeader(input);
  const chunks = splitIntoChunks(input.content, maxChars, NOTE_CHUNK_OVERLAP_RATIO);
@@ -185,7 +184,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     if (limit === 0) return { nodes: [], unprocessed: [] };
     const vector = await options.embedder.embed(text);
     const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence) as any;
-    return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node).map(withoutContent), unprocessed };
+    return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
    },
    async searchIntakeChunks(text: string, limit: number) { return (await search(["intake_chunk"],text,await options.embedder.embed(text),limit)).map(chunk); },
    async findSimilarCandidates(id: string, limit: number) {
@@ -222,7 +221,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     return rankCandidates(
       [...lexical, semantic].map(list => list.filter(row => row.id !== id)),
       limit,
-    ).map(node).map(withoutContent);
+    ).map(node);
    },
    async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) for (const b of refs) if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) pair.sharedNoteIds.push(a.in); pairs.set(key,pair); } return [...pairs.values()].slice(0,limit); },
    async getIntakeChunks(ids: readonly string[]) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r!)); },

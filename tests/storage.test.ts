@@ -138,9 +138,9 @@ describe("Storage graph boundary", () => {
       expect(embedder.calls[0]?.text).toBe("source: cli\nCompact thought");
       const found = await storage.searchCandidates("Compact", 5);
       expect(found.nodes.map((node) => node.id)).toContain(created.id);
-      // Search surfaces summaries only; full content arrives through getNode.
+      // Storage returns full records; the tool surface strips note content.
       const hit = found.nodes.find((node) => node.id === created.id)!;
-      expect(hit.content).toBeUndefined();
+      expect(hit.content).toBe("Compact thought");
       expect((await storage.getNode(created.id))?.content).toBe("Compact thought");
     });
   });

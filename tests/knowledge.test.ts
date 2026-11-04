@@ -109,6 +109,23 @@ describe("KnowledgeGraph", () => {
     expect(JSON.stringify(result)).not.toMatch(/embedding|lease_token|lease_expires/);
     expect(result.unprocessed).toBeArray();
   }));
+  test("graph reads return note summaries without full content", () => run(async g => {
+    const n = await g.storeNode({ kind: "note", content: "Ada programs computers", summary: "Ada programs" });
+    await g.storeNode({ kind: "note", content: "Ada programs computers too", summary: "Ada programs" });
+    const searched = await g.searchMemory({ query: "Ada", limit: 5 });
+    const explored = await g.exploreGraph({ id: n.id, depth: 1 });
+    const similar = await g.findSimilar({ id: n.id, limit: 5 });
+    for (const [surface, note] of [["search", searched.notes.find(x => x.id === n.id)], ["explore", explored.notes.find(x => x.id === n.id)]] as const) {
+      expect(note, surface).toBeDefined();
+      expect(note!.content, surface).toBeUndefined();
+      expect(note!.summary, surface).toBe("Ada programs");
+    }
+    const similarNote = similar.notes[0];
+    expect(similarNote).toBeDefined();
+    expect(similarNote!.content).toBeUndefined();
+    expect(similarNote!.summary).toBe("Ada programs");
+    expect((await g.getNode({ id: n.id }))?.content).toBe("Ada programs computers");
+  }));
   test("searches queued evidence without exposing queue lease metadata", async () => {
     const { graph, storage, close } = await fixture();
     try {

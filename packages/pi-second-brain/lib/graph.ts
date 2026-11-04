@@ -50,6 +50,11 @@ function projectNode(node: NodeRecord): NodeRecord {
   const { id, content, source, summary, name, type, description, freshnessAt } = node;
   return Object.fromEntries(Object.entries({ id, content, source, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
 }
+/** Graph reads surface note summaries; full content arrives through getNode. */
+function projectNoteSummary(node: NodeRecord): NodeRecord {
+  const { content, ...rest } = node;
+  return rest;
+}
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
   const allowed = kind === "note" ? ["content", "source", "summary"] : ["name", "type", "description"];
@@ -117,7 +122,7 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
   const found = result.nodes.slice(0, limit);
   return {
     entities: found.filter(n => n.kind === "entity").map(projectNode),
-    notes: found.filter(n => n.kind === "note").map(projectNode),
+    notes: found.filter(n => n.kind === "note").map(projectNoteSummary),
     unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) })),
   };
 }
@@ -146,14 +151,14 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
     frontier = next;
   }
   const found = [...nodes.values()];
-  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNode), edges: [...edges.values()] };
+  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNoteSummary), edges: [...edges.values()] };
 }
 
 export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[] }> {
   assertValid(findSimilarInput, "findSimilar", input);
   const limit = bounded(input.limit, 10);
   const found = (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit);
-  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNode) };
+  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNoteSummary) };
 }
 
 export async function findUnlinkedCooccurrences(storage: Storage, input: { limit?: number }): Promise<readonly Cooccurrence[]> {

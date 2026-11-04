@@ -74,7 +74,7 @@ describe("KnowledgeGraph", () => {
     const n = await g.storeNode({ kind: "note", content: "Ada wrote notes" });
     const edited = await g.updateNode({ id: n.id, field: "content", oldText: "notes", newText: "programs" });
     expect(edited.content).toBe("Ada wrote programs");
-    expect((await g.searchMemory({ query: "programs" })).nodes.map(n => n.id)).toContain(n.id);
+    expect((await g.searchMemory({ query: "programs" })).notes.map(n => n.id)).toContain(n.id);
   }));
   for (const oldText of ["missing", "Ada"]) {
     test(`does not write when exact edit '${oldText}' has zero or multiple matches`, () => run(async g => {
@@ -104,8 +104,8 @@ describe("KnowledgeGraph", () => {
   test("searches memory with bounded public projections", () => run(async g => {
     const n = await g.storeNode({ kind: "note", content: "Ada programs" });
     const result = await g.searchMemory({ query: "Ada", limit: 1 });
-    expect(result.nodes.map(n => n.id)).toContain(n.id);
-    expect(result.nodes.length).toBeLessThanOrEqual(1);
+    expect(result.notes.map(n => n.id)).toContain(n.id);
+    expect(result.notes.length).toBeLessThanOrEqual(1);
     expect(JSON.stringify(result)).not.toMatch(/embedding|lease_token|lease_expires/);
     expect(result.unprocessed).toBeArray();
   }));
@@ -122,13 +122,13 @@ describe("KnowledgeGraph", () => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const e = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const result = await g.exploreGraph({ id: a.id, depth: 1 });
-    expect(result.nodes.map(n => n.id)).toContain(b.id);
+    expect(result.entities.map(n => n.id)).toContain(b.id);
     expect(result.edges.map(e => e.id)).toContain(e.edge!.id);
   }));
   test("finds similar nodes but excludes the source node", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const result = await g.findSimilar({ id: a.id, limit: 1 });
-    expect(result.map(n => n.id)).toEqual([b.id]);
+    expect(result.entities.map(n => n.id)).toEqual([b.id]);
     expect(JSON.stringify(result)).not.toContain("embedding");
   }));
   test("rejects unsupported suggestion scope instead of ignoring it", () => run(async g => {
@@ -235,6 +235,8 @@ describe("KnowledgeGraph", () => {
     const controller = new AbortController(); controller.abort();
     const cancelled = bindKnowledge(cancellableStorage(storage, controller.signal));
     await expect(cancelled.storeNode(entity("Ada"))).rejects.toThrow();
-    expect((await bindKnowledge(storage).searchMemory({ query: "Ada" })).nodes).toEqual([]);
+    const result = await bindKnowledge(storage).searchMemory({ query: "Ada" });
+    expect(result.entities).toEqual([]);
+    expect(result.notes).toEqual([]);
   }));
 });

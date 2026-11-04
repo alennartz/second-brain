@@ -18,7 +18,7 @@ export type MergeNodesResult = { survivor: NodeRecord; removedIds: readonly Node
 export type MergeEdgesResult = { survivor: EdgeRecord; removedIds: readonly EdgeId[] };
 export type RemovedEdgeResult = { id: EdgeId; removed: boolean };
 export type RenameEdgeTypeResult = { renamed: number; merged: number };
-export type GraphResult = { nodes: readonly NodeRecord[]; edges: readonly EdgeRecord[] };
+export type GraphResult = { entities: readonly NodeRecord[]; notes: readonly NodeRecord[]; edges: readonly EdgeRecord[] };
 export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedNoteIds: readonly NodeId[] };
 
 export type KnowledgeContext = MutationContext;
@@ -27,10 +27,10 @@ export type KnowledgeFunctions = {
   storeNode(input: StoreNodeInput): Promise<NodeRecord>;
   storeEdge(input: StoreEdgeInput): Promise<EdgeWriteResult>;
   updateNode(input: { id: NodeId; field: EditableNodeField; oldText: string; newText: string }): Promise<NodeRecord>;
-  searchMemory(input: { query: string; limit?: number }): Promise<{ nodes: readonly NodeRecord[]; unprocessed: readonly unknown[] }>;
+  searchMemory(input: { query: string; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[]; unprocessed: readonly unknown[] }>;
   getNode(input: { id: NodeId }): Promise<NodeRecord | undefined>;
   exploreGraph(input: { id: NodeId; depth?: number; limit?: number }): Promise<GraphResult>;
-  findSimilar(input: { id: NodeId; limit?: number }): Promise<readonly NodeRecord[]>;
+  findSimilar(input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[] }>;
   findUnlinkedCooccurrences(input: { limit?: number }): Promise<readonly Cooccurrence[]>;
   mergeNodes(input: { survivorId: NodeId; loserIds: readonly NodeId[]; survivorFields?: NodeFields }): Promise<MergeNodesResult>;
   mergeEdges(input: { survivorId: EdgeId; loserIds: readonly EdgeId[]; context?: string }): Promise<MergeEdgesResult>;
@@ -114,8 +114,10 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
   if (!input.query.trim()) throw new Error("Search query must not be blank");
   const limit = bounded(input.limit, 10);
   const result = await storage.searchCandidates(input.query.trim(), limit);
+  const projected = result.nodes.slice(0, limit).map(projectNode);
   return {
-    nodes: result.nodes.slice(0, limit).map(projectNode),
+    entities: projected.filter(n => n.kind === "entity"),
+    notes: projected.filter(n => n.kind === "note"),
     unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) })),
   };
 }
@@ -125,7 +127,7 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
   const limit = bounded(input.limit, 50);
   const depth = input.depth ?? 1;
   const root = await getNode(storage, { id: input.id });
-  if (!root) return { nodes: [], edges: [] };
+  if (!root) return { entities: [], notes: [], edges: [] };
   const nodes = new Map([[root.id, root]]);
   const edges = new Map<string, EdgeRecord>();
   let frontier = [root.id];
@@ -143,13 +145,15 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
     }
     frontier = next;
   }
-  return { nodes: [...nodes.values()], edges: [...edges.values()] };
+  const projected = [...nodes.values()].map(projectNode);
+  return { entities: projected.filter(n => n.kind === "entity"), notes: projected.filter(n => n.kind === "note"), edges: [...edges.values()] };
 }
 
-export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<readonly NodeRecord[]> {
+export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[] }> {
   assertValid(findSimilarInput, "findSimilar", input);
   const limit = bounded(input.limit, 10);
-  return (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit).map(projectNode);
+  const projected = (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit).map(projectNode);
+  return { entities: projected.filter(n => n.kind === "entity"), notes: projected.filter(n => n.kind === "note") };
 }
 
 export async function findUnlinkedCooccurrences(storage: Storage, input: { limit?: number }): Promise<readonly Cooccurrence[]> {

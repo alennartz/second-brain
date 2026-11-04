@@ -136,7 +136,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
           if (!request.query.trim()) throw new HttpApplicationError("invalid", "Search query must not be blank");
           const result = await searchMemory(storage, request);
           return {
-            nodes: result.nodes.map(node => ({ ...node } as Record<string, unknown>)),
+            nodes: [...result.entities, ...result.notes].map(node => ({ ...node } as Record<string, unknown>)),
             unprocessed: result.unprocessed.map(chunk => ({ ...chunk } as Record<string, unknown>)),
           };
         },

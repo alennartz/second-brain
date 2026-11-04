@@ -18,8 +18,8 @@ export const nodeFieldsSchema = Type.Object({
 export const entityRecordSchema = Type.Object({
   id: nodeId,
   kind: Type.Literal("entity", { description: "Domain kind discriminant: entity." }),
-  name: Type.Optional(text),
-  type: Type.Optional(text),
+  name: Type.Optional(Type.String({ description: "Entity name." })),
+  type: Type.Optional(Type.String({ description: "Entity category." })),
   description: Type.Optional(Type.String({ description: "Entity description." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
@@ -47,7 +47,7 @@ export const edgeSchema = Type.Object({
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
-const graph = Type.Object({ nodes: Type.Array(nodeSchema), edges: Type.Array(edgeSchema) });
+const graph = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), edges: Type.Array(edgeSchema) });
 const raw = Type.Object({
   id: Type.String({ description: "Document chunk ID with an intake_chunk: prefix." }),
   intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
@@ -89,7 +89,7 @@ export const updateNodeInput = Type.Object({
 export const updateNodeOutput = nodeSchema;
 
 export const searchMemoryInput = Type.Object({ query: Type.String({ minLength: 1, description: "Text to search for." }), limit }, { additionalProperties: false });
-export const searchMemoryOutput = Type.Object({ nodes: Type.Array(nodeSchema), unprocessed: Type.Array(raw) });
+export const searchMemoryOutput = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), unprocessed: Type.Array(raw) });
 
 export const getNodeInput = Type.Object({ id: nodeId }, { additionalProperties: false });
 export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
@@ -98,7 +98,7 @@ export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(
 export const exploreGraphOutput = graph;
 
 export const findSimilarInput = Type.Object({ id: nodeId, limit }, { additionalProperties: false });
-export const findSimilarOutput = Type.Array(nodeSchema);
+export const findSimilarOutput = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema) });
 
 export const findUnlinkedCooccurrencesInput = Type.Object({ limit }, { additionalProperties: false });
 export const findUnlinkedCooccurrencesOutput = Type.Array(Type.Object({ fromId: nodeId, toId: nodeId, sharedNoteIds: Type.Array(nodeId) }));

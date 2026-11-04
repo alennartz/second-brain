@@ -184,10 +184,11 @@ describe("Android workflow application graph operations", () => {
       await storage.createIntakeChunks("raw", chunks);
       const app = productionApplication(storage);
       const expected = await searchMemory(storage, { query: "garden", limit: 20 });
-      expect(expected.nodes.length).toBeGreaterThan(0);
+      const wire = { nodes: [...expected.entities, ...expected.notes], unprocessed: expected.unprocessed };
+      expect(wire.nodes.length).toBeGreaterThan(0);
       const response = await createHttpServer(app).handle(request("/search", { query: "garden", limit: 20 }));
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual(expected);
+      expect(await response.json()).toEqual(wire);
     });
   });
   test("production refresh returns the existing graph projection and confirmed missing records", async () => {

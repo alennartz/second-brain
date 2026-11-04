@@ -26,7 +26,6 @@ export const entityRecordSchema = Type.Object({
 export const noteRecordSchema = Type.Object({
   id: nodeId,
   content: Type.Optional(Type.String({ description: "Note text." })),
-  source: Type.Optional(Type.String({ description: "Intake document the note consolidates, as recorded by the ingest agent (for example 'intake <id>')." })),
   summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });

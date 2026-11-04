@@ -47,12 +47,14 @@ function bounded(value: number | undefined, fallback: number, max = 100): number
   return value;
 }
 function projectNode(node: NodeRecord): NodeRecord {
-  const { id, content, source, summary, name, type, description, freshnessAt } = node;
-  return Object.fromEntries(Object.entries({ id, content, source, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
+  // Source stays stored for the future provenance model; it is not surfaced.
+  const { source, ...record } = node;
+  const { id, content, summary, name, type, description, freshnessAt } = record;
+  return Object.fromEntries(Object.entries({ id, content, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord): NodeRecord {
-  const { content, ...rest } = node;
+  const { content, source, ...rest } = node;
   return rest;
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {

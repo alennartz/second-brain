@@ -118,13 +118,17 @@ describe("KnowledgeGraph", () => {
     for (const [surface, note] of [["search", searched.notes.find(x => x.id === n.id)], ["explore", explored.notes.find(x => x.id === n.id)]] as const) {
       expect(note, surface).toBeDefined();
       expect(note!.content, surface).toBeUndefined();
+      expect(note!.source, surface).toBeUndefined();
       expect(note!.summary, surface).toBe("Ada programs");
     }
     const similarNote = similar.notes[0];
     expect(similarNote).toBeDefined();
     expect(similarNote!.content).toBeUndefined();
+    expect(similarNote!.source).toBeUndefined();
     expect(similarNote!.summary).toBe("Ada programs");
-    expect((await g.getNode({ id: n.id }))?.content).toBe("Ada programs computers");
+    const full = await g.getNode({ id: n.id });
+    expect(full?.content).toBe("Ada programs computers");
+    expect(full?.source).toBeUndefined();
   }));
   test("searches queued evidence without exposing queue lease metadata", async () => {
     const { graph, storage, close } = await fixture();

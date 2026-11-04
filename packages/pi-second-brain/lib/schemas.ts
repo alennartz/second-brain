@@ -17,7 +17,6 @@ export const nodeFieldsSchema = Type.Object({
 
 export const entityRecordSchema = Type.Object({
   id: nodeId,
-  kind: Type.Literal("entity", { description: "Domain kind discriminant: entity." }),
   name: Type.Optional(Type.String({ description: "Entity name." })),
   type: Type.Optional(Type.String({ description: "Entity category." })),
   description: Type.Optional(Type.String({ description: "Entity description." })),
@@ -26,7 +25,6 @@ export const entityRecordSchema = Type.Object({
 
 export const noteRecordSchema = Type.Object({
   id: nodeId,
-  kind: Type.Literal("note", { description: "Domain kind discriminant: note." }),
   content: Type.Optional(Type.String({ description: "Note text." })),
   source: Type.Optional(Type.String({ description: "Intake document the note consolidates, as recorded by the ingest agent (for example 'intake <id>')." })),
   summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),

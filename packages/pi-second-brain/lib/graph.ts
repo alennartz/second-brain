@@ -47,8 +47,8 @@ function bounded(value: number | undefined, fallback: number, max = 100): number
   return value;
 }
 function projectNode(node: NodeRecord): NodeRecord {
-  const { id, kind, content, source, summary, name, type, description, freshnessAt } = node;
-  return Object.fromEntries(Object.entries({ id, kind, content, source, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
+  const { id, content, source, summary, name, type, description, freshnessAt } = node;
+  return Object.fromEntries(Object.entries({ id, content, source, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
@@ -114,10 +114,10 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
   if (!input.query.trim()) throw new Error("Search query must not be blank");
   const limit = bounded(input.limit, 10);
   const result = await storage.searchCandidates(input.query.trim(), limit);
-  const projected = result.nodes.slice(0, limit).map(projectNode);
+  const found = result.nodes.slice(0, limit);
   return {
-    entities: projected.filter(n => n.kind === "entity"),
-    notes: projected.filter(n => n.kind === "note"),
+    entities: found.filter(n => n.kind === "entity").map(projectNode),
+    notes: found.filter(n => n.kind === "note").map(projectNode),
     unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) })),
   };
 }
@@ -126,7 +126,7 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
   assertValid(exploreGraphInput, "exploreGraph", input);
   const limit = bounded(input.limit, 50);
   const depth = input.depth ?? 1;
-  const root = await getNode(storage, { id: input.id });
+  const root = await storage.getNode(input.id);
   if (!root) return { entities: [], notes: [], edges: [] };
   const nodes = new Map([[root.id, root]]);
   const edges = new Map<string, EdgeRecord>();
@@ -137,7 +137,7 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
       for (const edge of [...await storage.getIncomingEdges(id), ...await storage.getOutgoingEdges(id)]) {
         if (edges.size >= limit) break;
         const otherId = edge.from === id ? edge.to : edge.from;
-        const other = await getNode(storage, { id: otherId });
+        const other = await storage.getNode(otherId);
         if (!other || (!nodes.has(otherId) && nodes.size >= limit)) continue;
         edges.set(edge.id, edge);
         if (!nodes.has(otherId)) { nodes.set(otherId, other); next.push(otherId); }
@@ -145,15 +145,15 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
     }
     frontier = next;
   }
-  const projected = [...nodes.values()].map(projectNode);
-  return { entities: projected.filter(n => n.kind === "entity"), notes: projected.filter(n => n.kind === "note"), edges: [...edges.values()] };
+  const found = [...nodes.values()];
+  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNode), edges: [...edges.values()] };
 }
 
 export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeRecord[]; notes: readonly NodeRecord[] }> {
   assertValid(findSimilarInput, "findSimilar", input);
   const limit = bounded(input.limit, 10);
-  const projected = (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit).map(projectNode);
-  return { entities: projected.filter(n => n.kind === "entity"), notes: projected.filter(n => n.kind === "note") };
+  const found = (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit);
+  return { entities: found.filter(n => n.kind === "entity").map(projectNode), notes: found.filter(n => n.kind === "note").map(projectNode) };
 }
 
 export async function findUnlinkedCooccurrences(storage: Storage, input: { limit?: number }): Promise<readonly Cooccurrence[]> {

@@ -15,21 +15,25 @@ export const nodeFieldsSchema = Type.Object({
   summary: Type.Optional(Type.String({ description: "Survivor note digest." })),
 }, { additionalProperties: false, description: "Optional field updates applied to the surviving node." });
 
-export const nodeSchema = Type.Object({
+export const entityRecordSchema = Type.Object({
   id: nodeId,
-  table: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")], { description: "Persisted storage table the node lives in." })),
-  kind: Type.Optional(Type.Union([Type.Literal("note"), Type.Literal("entity")], { description: "Domain kind discriminant: note or entity." })),
-  name: Type.Optional(Type.String({ description: "Entity name (entity nodes only)." })),
-  type: Type.Optional(Type.String({ description: "Entity category (entity nodes only)." })),
-  description: Type.Optional(Type.String({ description: "Entity description (entity nodes only)." })),
-  content: Type.Optional(Type.String({ description: "Note text (note nodes only)." })),
-  source: Type.Optional(Type.String({ description: "Note origin (note nodes only)." })),
-  summary: Type.Optional(Type.String({ description: "Short note digest (note nodes only)." })),
-  dreamAge: Type.Optional(Type.Number({ description: "Dream cycles since the node last changed; the scheduler picks low dreamAge batches first." })),
-  createdAt: Type.Optional(Type.String({ description: "Lifecycle creation time (RFC 3339)." })),
-  updatedAt: Type.Optional(Type.String({ description: "Time of the last mutation (RFC 3339)." })),
+  kind: Type.Literal("entity", { description: "Domain kind discriminant: entity." }),
+  name: Type.Optional(text),
+  type: Type.Optional(text),
+  description: Type.Optional(Type.String({ description: "Entity description." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
+
+export const noteRecordSchema = Type.Object({
+  id: nodeId,
+  kind: Type.Literal("note", { description: "Domain kind discriminant: note." }),
+  content: Type.Optional(Type.String({ description: "Note text." })),
+  source: Type.Optional(Type.String({ description: "Intake document the note consolidates, as recorded by the ingest agent (for example 'intake <id>')." })),
+  summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),
+  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
+});
+
+export const nodeSchema = Type.Union([entityRecordSchema, noteRecordSchema]);
 
 export const edgeSchema = Type.Object({
   id: edgeId,

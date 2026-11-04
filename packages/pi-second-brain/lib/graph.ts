@@ -47,8 +47,8 @@ function bounded(value: number | undefined, fallback: number, max = 100): number
   return value;
 }
 function projectNode(node: NodeRecord): NodeRecord {
-  const { id, table, kind, content, source, summary, name, type, description, dreamAge, createdAt, updatedAt, freshnessAt } = node;
-  return Object.fromEntries(Object.entries({ id, table, kind, content, source, summary, name, type, description, dreamAge, createdAt, updatedAt, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
+  const { id, kind, content, source, summary, name, type, description, freshnessAt } = node;
+  return Object.fromEntries(Object.entries({ id, kind, content, source, summary, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)) as unknown as NodeRecord;
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];

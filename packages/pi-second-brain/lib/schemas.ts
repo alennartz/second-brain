@@ -1,7 +1,7 @@
 import { Type, type Static } from "@sinclair/typebox";
 
-const nodeId = Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Canonical node ID with a note: or entity: prefix." });
-const edgeId = Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Canonical edge ID with a type prefix." });
+const nodeId = Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical node ID with a note: or entity: prefix. Record keys with special characters wrap in balanced angle brackets." });
+const edgeId = Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical edge ID with a type prefix." });
 const text = Type.String({ minLength: 1 });
 const edgeType = Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Relationship type: lowercase letters and underscores." });
 const limit = Type.Optional(Type.Integer({ minimum: 1, maximum: 100, description: "Maximum results to return." }));
@@ -89,7 +89,7 @@ export const searchMemoryOutput = Type.Object({ entities: Type.Array(entityRecor
 export const getNodeInput = Type.Object({ id: nodeId }, { additionalProperties: false });
 export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
 
-export const chunkId = Type.String({ pattern: "^intake_chunk:[a-zA-Z0-9_⟨⟩-]+$", description: "Document chunk ID with an intake_chunk: prefix." });
+export const chunkId = Type.String({ pattern: "^intake_chunk:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Document chunk ID with an intake_chunk: prefix. Record keys with special characters wrap in balanced angle brackets." });
 export const getEvidenceInput = Type.Object({ ids: Type.Array(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) }, { additionalProperties: false });
 export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
   id: chunkId,
@@ -113,15 +113,15 @@ export const findUnlinkedCooccurrencesInput = Type.Object({ limit }, { additiona
 export const findUnlinkedCooccurrencesOutput = Type.Array(Type.Object({ fromId: nodeId, toId: nodeId, sharedNoteIds: Type.Array(nodeId) }));
 
 export const mergeNodesInput = Type.Object({
-  survivorId: Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Node kept after the merge." }),
-  loserIds: Type.Array(Type.String({ pattern: "^(note|entity):[a-zA-Z0-9_⟨⟩-]+$", description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
+  survivorId: Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Node kept after the merge." }),
+  loserIds: Type.Array(Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
   survivorFields: Type.Optional(nodeFieldsSchema),
 }, { additionalProperties: false });
 export const mergeNodesOutput = Type.Object({ survivor: nodeSchema, removedIds: Type.Array(nodeId, { description: "IDs removed by the merge." }) });
 
 export const mergeEdgesInput = Type.Object({
-  survivorId: Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge kept after the merge." }),
-  loserIds: Type.Array(Type.String({ pattern: "^[a-z_][a-z0-9_]*:[a-zA-Z0-9_⟨⟩-]+$", description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
+  survivorId: Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Edge kept after the merge." }),
+  loserIds: Type.Array(Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
   context: Type.Optional(Type.String({ description: "Optional context recorded on the surviving edge." })),
 }, { additionalProperties: false });
 export const mergeEdgesOutput = Type.Object({ survivor: edgeSchema, removedIds: Type.Array(edgeId, { description: "Edge IDs removed by the merge." }) });

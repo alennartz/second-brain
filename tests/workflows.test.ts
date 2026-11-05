@@ -256,6 +256,15 @@ describe("dream workflow", () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_merge_nodes", isError: true, structuredContent: { error: "merge failed" } }] })), dreamGuidance);
     expect((await workflow.deduplicate([{ id: "entity:a" }])).errors.length).toBeGreaterThan(0);
   });
+  test("read-tool failures do not fail a dream phase", async () => {
+    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [
+      { toolName: "memory_get_node", isError: true, structuredContent: { error: "Expected a valid RecordID value" } },
+      { toolName: "memory_find_similar", isError: true, structuredContent: { error: "Invalid record ID" } },
+    ] })), dreamGuidance);
+    const outcome = await workflow.distill([{ id: "note:a" }]);
+    expect(outcome.aborted).toBe(false);
+    expect(outcome.errors).toEqual([]);
+  });
   test("passes cancellation to each phase", async () => {
     const controller = new AbortController();
     const workflow = createDreamWorkflow(dependencies(async request => {

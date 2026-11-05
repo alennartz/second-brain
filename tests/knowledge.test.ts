@@ -263,6 +263,12 @@ describe("KnowledgeGraph", () => {
     await expect(g.exploreGraph({ id: "edge:one" })).rejects.toThrow();
     await expect(g.findSimilar({ id: "intake_chunk:one" })).rejects.toThrow();
   }));
+  test("rejects record IDs with unbalanced escape brackets", () => run(async g => {
+    await expect(g.getNode({ id: "entity:⟨8ge5kqx3rr03btneyw5b" })).rejects.toThrow("Invalid getNode input");
+    await expect(g.getEvidence({ ids: ["intake_chunk:⟨abc"] })).rejects.toThrow("Invalid getEvidence input");
+    const node = await g.storeNode(entity("Grace"));
+    expect((await g.getNode({ id: node.id }))?.id).toBe(node.id);
+  }));
   test("node reads omit private storage fields", () => run(async g => {
     const n = await g.storeNode(entity("Ada"));
     expect(JSON.stringify(await g.getNode({ id: n.id }))).not.toMatch(/embedding|lease_token|lease_expires/);

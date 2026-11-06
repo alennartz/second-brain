@@ -3,7 +3,7 @@
 //
 // Drives the Bun HTTP API through the same phases as the historical runner:
 // ingest 30 snippets, drain the intake queue, recall 9 questions, probe 20
-// graph entities, then score graph evidence with Pi's cheap-tier judge.
+// graph entities, then score assertion-targeted graph evidence with Pi's cheap-tier judge.
 // The experiment server runs in Docker from the second-brain:local image with
 // the repository mounted at /app; this driver runs on the host under node.
 // State persists after every operation; rerun to resume an interrupted run.
@@ -11,6 +11,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, appendFileSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import {
+  chooseEntityCandidate,
+  formatAssertionEvidence,
+  targetsForAssertion,
+  type AssertionEvidence,
+  type EntityCandidate,
+} from "./benchmark-evidence.ts";
 
 // ── Run configuration ──────────────────────────────────────────────────────
 
@@ -67,6 +74,7 @@ type State = {
   name: string; model: string; started_epoch: number; phase: string;
   ingest: IngestRow[]; pipeline: Record<string, unknown>;
   recall: RecallRow[]; graph: GraphRow[];
+  assertionEvidence: Record<string, AssertionEvidence>;
   judge: Record<string, unknown>; judge_errors: Record<string, string>;
   judge_model: Record<string, unknown>; current: Record<string, unknown> | null;
 };
@@ -76,7 +84,7 @@ const STATE_PATH = join(DATA_DIR, "state.json");
 function freshState(): State {
   return {
     name: NAME, model: MODEL_REF, started_epoch: Date.now() / 1000, phase: "ingest",
-    ingest: [], pipeline: {}, recall: [], graph: [], judge: {}, judge_errors: {},
+    ingest: [], pipeline: {}, recall: [], graph: [], assertionEvidence: {}, judge: {}, judge_errors: {},
     judge_model: {}, current: null,
   };
 }
@@ -92,6 +100,8 @@ if (existsSync(STATE_PATH)) {
   }
   rmSync(SERVER_LOG, { force: true });
 }
+
+state.assertionEvidence ??= {};
 
 function save() {
   writeFileSync(STATE_PATH, JSON.stringify(state, null, 1));
@@ -431,6 +441,101 @@ async function graphPhase(): Promise<void> {
   }
 }
 
+// ── Phase: assertion-targeted graph evidence ──────────────────────────────
+
+type SearchResponse = { nodes?: unknown[] };
+const entityCandidateCache = new Map<string, Promise<EntityCandidate | undefined>>();
+const graphRowCache = new Map<string, Promise<GraphRow>>();
+
+async function searchEntityCandidate(query: string): Promise<EntityCandidate | undefined> {
+  const cached = entityCandidateCache.get(query);
+  if (cached) return cached;
+  const pending = (async () => {
+    await server.ensure();
+    const response = await postJson("/search", { query, limit: 10 });
+    if (!response.ok) throw new Error(`POST /search returned HTTP ${response.status}`);
+    const body = await response.json() as SearchResponse;
+    const nodes = Array.isArray(body.nodes) ? body.nodes.filter((node): node is Record<string, unknown> => !!node && typeof node === "object" && !Array.isArray(node)) : [];
+    return chooseEntityCandidate(query, nodes);
+  })();
+  entityCandidateCache.set(query, pending);
+  return pending;
+}
+
+async function fetchAssertionGraphRow(id: string, label: string, domain: string): Promise<GraphRow> {
+  const cached = graphRowCache.get(id);
+  if (cached) return cached;
+  const pending = (async () => {
+    await server.ensure();
+    const response = await fetch(`${BASE}/graph/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(OP_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`GET /graph returned HTTP ${response.status}`);
+    const data = await response.json() as { node: Record<string, unknown>; connections: Array<Record<string, unknown>> };
+    return {
+      name: String(data.node?.name ?? label),
+      domain,
+      id,
+      node: data.node,
+      connections: data.connections,
+    };
+  })();
+  graphRowCache.set(id, pending);
+  return pending;
+}
+
+async function resolveAssertionTarget(target: { label: string; queries: readonly string[] }): Promise<{ candidate?: EntityCandidate; error?: string }> {
+  const errors: string[] = [];
+  for (const query of target.queries) {
+    try {
+      const candidate = await searchEntityCandidate(query);
+      if (candidate) return { candidate };
+    } catch (error) {
+      errors.push(`${query}: ${String(error)}`);
+    }
+  }
+  return errors.length ? { error: errors.join(" | ") } : {};
+}
+
+async function assertionEvidencePhase(): Promise<void> {
+  state.phase = "assertion_evidence";
+  const sections: Array<[string, string[]]> = [
+    ["space", corpus.SPACE_ASSERTIONS],
+    ["renaissance", corpus.RENAISSANCE_ASSERTIONS],
+    ["cross_domain", corpus.CROSS_DOMAIN_ASSERTIONS],
+  ];
+  for (const [domain, assertions] of sections) {
+    for (const [index, assertion] of assertions.entries()) {
+      const key = `${domain}:${index + 1}`;
+      const previous = state.assertionEvidence[key];
+      if (previous?.assertion === assertion) continue;
+      state.current = { phase: "assertion_evidence", domain, index, label: assertion };
+      save();
+      const targets = targetsForAssertion(assertion);
+      const rows: GraphRow[] = [];
+      const missing: string[] = [];
+      const errors: string[] = [];
+      for (const target of targets) {
+        const resolved = await resolveAssertionTarget(target);
+        if (!resolved.candidate) {
+          missing.push(target.label);
+          if (resolved.error) errors.push(resolved.error);
+          continue;
+        }
+        try {
+          const row = await fetchAssertionGraphRow(resolved.candidate.id, target.label, domain);
+          if (!rows.some(existing => existing.id === row.id)) rows.push(row);
+        } catch (error) {
+          errors.push(`${target.label}: ${String(error)}`);
+        }
+      }
+      state.assertionEvidence[key] = { assertion, domain, targets: targets.map(target => target.label), rows, missing, errors };
+      state.current = null;
+      save();
+      console.log(`  evidence ${domain} ${index + 1}/${assertions.length}: ${rows.length}/${targets.length} targets (${missing.length} unresolved)`);
+      checkInterrupt();
+    }
+  }
+}
+
 // ── Phase: LLM judge ───────────────────────────────────────────────────────
 
 const JUDGE_SYSTEM_PROMPT = "You are a strict benchmark judge. Use only the graph data in the user prompt as evidence. Do not use outside knowledge or infer an unstated connection. A relationship passes only when the supplied graph shows a direct edge or a path of at most two edges. Return only the requested JSON array. Mark an assertion false when the graph data does not prove it.";
@@ -516,7 +621,6 @@ function formatGraphNeighborhood(graph: GraphRow[]): string {
 
 async function judgePhase(): Promise<void> {
   state.phase = "judge";
-  const graphText = formatGraphNeighborhood(state.graph);
   const sections: Array<[string, string, string[]]> = [
     ["space", "Space Race Relationships", corpus.SPACE_ASSERTIONS],
     ["renaissance", "Renaissance Relationships", corpus.RENAISSANCE_ASSERTIONS],
@@ -541,8 +645,12 @@ async function judgePhase(): Promise<void> {
     delete state.judge_errors[key];
     try {
       if (configError || !modelRef || !piCli) throw new Error(configError ?? "Pi cheap model or CLI was not resolved");
-      const numbered = assertions.map((a, i) => `${i + 1}. ${a}`).join("\n");
-      const prompt = `## Graph Data\n\n${graphText}\n\n## ${label} — Assertions to evaluate\n\n${numbered}\n\nFor each numbered assertion, determine whether the supplied graph data supports it. A relationship passes only when the graph shows a direct edge in either direction, or a path of one or two edges. Use only the graph data above. Do not infer missing facts.\n\nReturn a JSON array with exactly one object per assertion. Each object must contain integer "n", boolean "pass", and a brief string "reason" citing the supporting edge/path or stating what is missing.`;
+      const evidenceText = assertions.map((assertion, index) => {
+        const evidence = state.assertionEvidence[`${key}:${index + 1}`];
+        if (!evidence) throw new Error(`Missing targeted evidence for ${key} assertion ${index + 1}`);
+        return formatAssertionEvidence(evidence);
+      }).join("\n\n");
+      const prompt = `Each assertion below has its own targeted graph evidence. Judge an assertion only from the evidence in that assertion's block. Do not use outside knowledge or infer an unstated connection. A relationship passes only when the supplied evidence shows a direct edge in either direction, or a path of one or two edges.\n\n## ${label} — Assertions and targeted evidence\n\n${evidenceText}\n\nReturn a JSON array with exactly one object per assertion, in assertion-number order. Each object must contain integer "n", boolean "pass", and a brief string "reason" citing the supporting edge/path or stating what is missing.`;
       state.judge[key] = parseJudgeOutput(runPiJudge(prompt, modelRef, piCli), assertions.length);
     } catch (err) {
       delete state.judge[key];
@@ -576,6 +684,7 @@ function writeArtifacts(): void {
   }, null, 1));
   writeFileSync(join(DATA_DIR, "recall.json"), JSON.stringify(state.recall, null, 1));
   writeFileSync(join(DATA_DIR, "graph.json"), JSON.stringify(state.graph, null, 1));
+  writeFileSync(join(DATA_DIR, "assertion_evidence.json"), JSON.stringify(state.assertionEvidence, null, 1));
   writeFileSync(join(DATA_DIR, "llm_scores.json"), JSON.stringify(state.judge, null, 1));
   writeFileSync(join(DATA_DIR, "judge_errors.json"), JSON.stringify(state.judge_errors, null, 1));
 
@@ -604,11 +713,15 @@ function writeArtifacts(): void {
     return sum + (ctx?.nodes?.length ?? 0);
   }, 0);
   const recallErrors = state.recall.filter((r) => r.answer.startsWith("ERROR:")).length;
+  const evidenceRows = Object.values(state.assertionEvidence);
+  const evidenceTargets = evidenceRows.reduce((sum, evidence) => sum + evidence.targets.length, 0);
+  const evidenceResolved = evidenceRows.reduce((sum, evidence) => sum + evidence.rows.length, 0);
+  const evidenceErrors = evidenceRows.reduce((sum, evidence) => sum + evidence.errors.length, 0);
 
   const lines: string[] = [
     `# ${NAME}`, "",
     `**Model:** \`${MODEL_REF}\`  **Judge:** Pi tier cheap \`${String(state.judge_model.model ?? "unresolved")}\`  `,
-    `**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes  **Scoring:** LLM-judged`, "",
+    `**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes  **Scoring:** LLM-judged with per-assertion targeted graph evidence`, "",
     "## Scores", "", "| Metric | Value |", "|--------|-------|",
     `| Space relationships | ${scoreLine("space", corpus.SPACE_ASSERTIONS.length)} |`,
     `| Renaissance relationships | ${scoreLine("renaissance", corpus.RENAISSANCE_ASSERTIONS.length)} |`,
@@ -617,6 +730,7 @@ function writeArtifacts(): void {
     `| Recall with context | **${recalledWith}/${state.recall.length}** |`,
     `| Recall errors | **${recallErrors}/${state.recall.length}** |`,
     `| Recall total nodes cited | **${nodesCited}** |`,
+    `| Targeted evidence coverage | **${evidenceResolved}/${evidenceTargets}** (${evidenceErrors} retrieval errors) |`,
     `| Total wall time | **${latency.wall_time_s}s** |`, "",
     "## Latency", "", "| Phase | n | min | median | mean | p95 | max | total |",
     "|-------|---|-----|--------|------|-----|-----|-------|",
@@ -666,6 +780,7 @@ try {
   await ingestPhase();
   await recallPhase();
   await graphPhase();
+  await assertionEvidencePhase();
   await judgePhase();
   state.phase = "report";
   save();

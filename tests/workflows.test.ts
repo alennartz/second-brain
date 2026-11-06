@@ -27,6 +27,15 @@ const batch = {
   ],
 };
 const sorted = (names: readonly string[]) => [...names].sort();
+/** The runtime refuses to execute a call whose arguments the output token limit truncated. */
+const refusedStoreEdge = {
+  toolName: "memory_store_edge",
+  isError: true,
+  structuredContent: {
+    content: [{ type: "text", text: 'Tool call "memory_store_edge" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.' }],
+    details: {},
+  },
+};
 
 describe("ingest workflow", () => {
   test("uses only ingest tool names and submits the leased text in source order", async () => {
@@ -47,6 +56,12 @@ describe("ingest workflow", () => {
     expect(requests[0]!.prompt).toContain("capturedAt");
     expect(requests[0]!.prompt).toContain("2026-01-01T00:00:00Z");
     expect(requests[0]!.prompt.indexOf("First paragraph.")).toBeLessThan(requests[0]!.prompt.indexOf("Second paragraph."));
+  });
+  test("does not tolerate a refused mutation call, so an incomplete batch retries", async () => {
+    const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedStoreEdge] })));
+    const outcome = await workflow.run(batch);
+    expect(outcome.clean).toBe(false);
+    expect(outcome.errors.length).toBeGreaterThan(0);
   });
   test("reports tool errors as an unclean batch", async () => {
     const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_store_edge", isError: true, structuredContent: { error: "missing node" } }] })));
@@ -255,6 +270,21 @@ describe("dream workflow", () => {
   test("reports phase mutation failures", async () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_merge_nodes", isError: true, structuredContent: { error: "merge failed" } }] })), dreamGuidance);
     expect((await workflow.deduplicate([{ id: "entity:a" }])).errors.length).toBeGreaterThan(0);
+  });
+  test("tolerates a mutation call the runtime refused to execute", async () => {
+    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedStoreEdge] })), dreamGuidance);
+    const outcome = await workflow.distill([{ id: "note:a" }]);
+    expect(outcome.aborted).toBe(false);
+    expect(outcome.errors).toEqual([]);
+  });
+  test("still fails a dream phase on a mutation the tool rejected", async () => {
+    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [
+      refusedStoreEdge,
+      { toolName: "memory_store_edge", isError: true, structuredContent: { error: "Missing node entity:gone" } },
+    ] })), dreamGuidance);
+    const outcome = await workflow.distill([{ id: "note:a" }]);
+    expect(outcome.errors.length).toBe(1);
+    expect(outcome.errors[0]).toContain("Missing node");
   });
   test("read-tool failures do not fail a dream phase", async () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [

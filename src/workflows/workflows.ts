@@ -45,6 +45,12 @@ const readNames = ["memory_search", "memory_get_node", "memory_explore"];
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const ingestMutationTools = new Set(["memory_store_node", "memory_store_edge", "memory_update_node"]);
 const dreamMutationTools = new Set(["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type"]);
+/** The runtime refuses to execute a call whose arguments the output token limit truncated. Nothing mutated, so it is not a mutation failure. */
+const refusedCallMarker = "was not executed: the response hit the output token limit";
+function refusedCall(result: { structuredContent?: unknown }): boolean {
+  const value = result.structuredContent;
+  return (typeof value === "string" ? value : JSON.stringify(value ?? "")).includes(refusedCallMarker);
+}
 const editableFields = new Set(["name", "type", "description", "content", "source", "summary"]);
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -89,8 +95,8 @@ function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<
     error: diagnosticError(event),
   };
 }
-function resultErrors(result: Awaited<ReturnType<WorkflowRuntime["run"]>>, mutationTools?: ReadonlySet<string>) {
-  const toolErrors = result.toolResults.filter(t => t.isError && (!mutationTools || mutationTools.has(t.toolName)));
+function resultErrors(result: Awaited<ReturnType<WorkflowRuntime["run"]>>, mutationTools?: ReadonlySet<string>, tolerated?: (result: { structuredContent?: unknown }) => boolean) {
+  const toolErrors = result.toolResults.filter(t => t.isError && (!mutationTools || mutationTools.has(t.toolName)) && !tolerated?.(t));
   return [...toolErrors.map(t => JSON.stringify(t.structuredContent) ?? "Tool execution failed"), ...(!result.settled ? ["Run did not settle"] : [])];
 }
 function isNonRetryableIngestError(error: string): boolean {
@@ -130,6 +136,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
       if (signal?.aborted) return { clean: false, aborted: true, errors: [] };
       const freshnessAt = maxTimestamp(batch.chunks.map(chunk => chunk.capturedAt));
       const result = await withKnowledgeContext(freshnessAt ? { freshnessAt } : {}, () => d.runtime.run({ workflow: "ingest", model: d.model, systemPrompt, prompt: JSON.stringify({ ...batch, chunks: [...batch.chunks].sort((a,b) => a.chunkIndex-b.chunkIndex) }), toolNames: [...ingestNames], signal, onEvent }));
+      // Ingest does not tolerate a refused call: the batch may be incomplete, so it retries.
       const errors = [...resultErrors(result, ingestMutationTools), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       const aborted = result.aborted || !!signal?.aborted;
       const touchedNoteIds = [...touchedNotes];
@@ -242,7 +249,7 @@ export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuid
         const id = value?.survivor?.id ?? value?.id;
         if (id && /^(note|entity):/.test(id)) touched.add(id);
       }
-      return { aborted: result.aborted || !!signal?.aborted, errors: resultErrors(result, dreamMutationTools), touchedNodeIds: [...touched] };
+      return { aborted: result.aborted || !!signal?.aborted, errors: resultErrors(result, dreamMutationTools, refusedCall), touchedNodeIds: [...touched] };
     } catch (error) { return { aborted: !!signal?.aborted, errors: [errorText(error)] }; }
   }
   return {

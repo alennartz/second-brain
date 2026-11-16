@@ -13,8 +13,14 @@
 Every node returned by a read carries `inbound` and `outbound` lists. Each entry
 names the edge `id`, the `other` endpoint, and the `edgeType`. `other` names the
 node at the far end: the source for an inbound edge, the target for an outbound
-one. The lists omit `context` and `freshnessAt`; read the edge through
-`memory_explore` when you need them.
+one.
+
+The result also carries an `edges` array with the full record for every edge that
+touches a returned node, including `context` and `freshnessAt`. Look up an
+embedded edge by its `id` in that array when you need those fields.
+
+An edge can name an `other` node that the result does not include. Read that node
+with `memory_get_node` before reasoning about it or citing it.
 
 ## Evidence and precedence
 

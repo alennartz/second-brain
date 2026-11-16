@@ -163,8 +163,10 @@ describe("KnowledgeGraph", () => {
   }));
   test("finds similar nodes but excludes the source node", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
+    const knows = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const result = await g.findSimilar({ id: a.id, limit: 1 });
     expect(result.entities.map(n => n.id)).toEqual([b.id]);
+    expect(result.edges).toContainEqual(expect.objectContaining({ id: knows.edge!.id, edgeType: "knows" }));
     expect(JSON.stringify(result)).not.toContain("embedding");
   }));
   test("rejects unsupported suggestion scope instead of ignoring it", () => run(async g => {
@@ -238,6 +240,18 @@ describe("KnowledgeGraph", () => {
     expect(view?.outbound).toEqual([{ id: knows.edge!.id, other: grace.id, edgeType: "knows" }]);
     expect(view?.inbound).toEqual([{ id: references.edge!.id, other: note.id, edgeType: "references" }]);
     expect(await g.getNode({ id: grace.id })).toMatchObject({ inbound: [{ id: knows.edge!.id, other: ada.id, edgeType: "knows" }], outbound: [] });
+  }));
+  test("search returns the full edges that touch a returned node", () => run(async g => {
+    const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
+    const note = await g.storeNode({ kind: "note", content: "Journal entry about a visitor" });
+    const knows = await g.storeEdge({ fromId: ada.id, edgeType: "knows", toId: grace.id, context: "met at the fair" });
+    const boundary = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: ada.id });
+    const result = await g.searchMemory({ query: "Ada", limit: 1 });
+    expect(result.entities.map(n => n.id)).toEqual([ada.id]);
+    expect(result.edges).toContainEqual(expect.objectContaining({ id: knows.edge!.id, from: ada.id, to: grace.id, edgeType: "knows", context: "met at the fair" }));
+    expect(result.edges.map(e => e.id)).toContain(boundary.edge!.id);
+    const listed = new Set(result.edges.map(e => e.id));
+    for (const node of [...result.entities, ...result.notes]) for (const edge of [...node.inbound, ...node.outbound]) expect(listed.has(edge.id)).toBe(true);
   }));
   test("every node read surface embeds the same edges", () => run(async g => {
     const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));

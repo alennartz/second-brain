@@ -22,6 +22,8 @@ export type RenameEdgeTypeResult = { renamed: number; merged: number };
 export type EmbeddedEdge = { id: EdgeId; other: NodeId; edgeType: string };
 export type NodeView = NodeRecord & { inbound: readonly EmbeddedEdge[]; outbound: readonly EmbeddedEdge[] };
 export type GraphResult = { entities: readonly NodeView[]; notes: readonly NodeView[]; edges: readonly EdgeRecord[] };
+export type UnprocessedView = { id: string; intake_id: string; chunk_index: number; total_chunks: number; content: string; source: string; hints: string[]; created_at?: string; captured_at?: string };
+export type SearchResult = GraphResult & { unprocessed: readonly UnprocessedView[] };
 export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedNoteIds: readonly NodeId[] };
 
 export type KnowledgeContext = MutationContext;
@@ -30,11 +32,11 @@ export type KnowledgeFunctions = {
   storeNode(input: StoreNodeInput): Promise<NodeView>;
   storeEdge(input: StoreEdgeInput): Promise<EdgeWriteResult>;
   updateNode(input: { id: NodeId; field: EditableNodeField; oldText: string; newText: string }): Promise<NodeView>;
-  searchMemory(input: { query: string; limit?: number }): Promise<{ entities: readonly NodeView[]; notes: readonly NodeView[]; unprocessed: readonly unknown[] }>;
+  searchMemory(input: { query: string; limit?: number }): Promise<SearchResult>;
   getEvidence(input: { ids: readonly string[] }): Promise<{ chunks: readonly Record<string, unknown>[] }>;
   getNode(input: { id: NodeId }): Promise<NodeView | undefined>;
   exploreGraph(input: { id: NodeId; depth?: number; limit?: number }): Promise<GraphResult>;
-  findSimilar(input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeView[]; notes: readonly NodeView[] }>;
+  findSimilar(input: { id: NodeId; limit?: number }): Promise<GraphResult>;
   findUnlinkedCooccurrences(input: { limit?: number }): Promise<readonly Cooccurrence[]>;
   mergeNodes(input: { survivorId: NodeId; loserIds: readonly NodeId[]; survivorFields?: NodeFields }): Promise<MergeNodesResult>;
   mergeEdges(input: { survivorId: EdgeId; loserIds: readonly EdgeId[]; context?: string }): Promise<MergeEdgesResult>;
@@ -77,6 +79,16 @@ function projectNode(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
 function projectNoteSummary(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
   const { content, source, ...rest } = node;
   return { ...rest, ...embedEdges(node.id, edges) } as unknown as NodeView;
+}
+/** One frame for every graph read: nodes carry their edges, and the edge table carries their attributes. */
+function graphView(nodes: readonly NodeRecord[], edges: readonly EdgeRecord[]): GraphResult {
+  const byNode = groupEdges(edges);
+  const order = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
+  return {
+    entities: nodes.filter(n => n.kind === "entity").map(n => projectNode(n, byNode.get(n.id) ?? [])),
+    notes: nodes.filter(n => n.kind === "note").map(n => projectNoteSummary(n, byNode.get(n.id) ?? [])),
+    edges: [...edges].sort(order),
+  };
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
@@ -149,17 +161,15 @@ export async function getEvidence(storage: Storage, input: { ids: readonly strin
   return { chunks };
 }
 
-export async function searchMemory(storage: Storage, input: { query: string; limit?: number }) {
+export async function searchMemory(storage: Storage, input: { query: string; limit?: number }): Promise<SearchResult> {
   assertValid(searchMemoryInput, "searchMemory", input);
   if (!input.query.trim()) throw new Error("Search query must not be blank");
   const limit = bounded(input.limit, 10);
   const result = await storage.searchCandidates(input.query.trim(), limit);
   const found = result.nodes.slice(0, limit);
-  const byNode = groupEdges(await storage.getEdgesForNodes(found.map(node => node.id)));
   return {
-    entities: found.filter(n => n.kind === "entity").map(n => projectNode(n, byNode.get(n.id) ?? [])),
-    notes: found.filter(n => n.kind === "note").map(n => projectNoteSummary(n, byNode.get(n.id) ?? [])),
-    unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) })),
+    ...graphView(found, await storage.getEdgesForNodes(found.map(node => node.id))),
+    unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) }) as UnprocessedView),
   };
 }
 
@@ -186,17 +196,14 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
     }
     frontier = next;
   }
-  const found = [...nodes.values()];
-  const byNode = groupEdges([...edges.values()]);
-  return { entities: found.filter(n => n.kind === "entity").map(n => projectNode(n, byNode.get(n.id) ?? [])), notes: found.filter(n => n.kind === "note").map(n => projectNoteSummary(n, byNode.get(n.id) ?? [])), edges: [...edges.values()] };
+  return graphView([...nodes.values()], [...edges.values()]);
 }
 
-export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<{ entities: readonly NodeView[]; notes: readonly NodeView[] }> {
+export async function findSimilar(storage: Storage, input: { id: NodeId; limit?: number }): Promise<GraphResult> {
   assertValid(findSimilarInput, "findSimilar", input);
   const limit = bounded(input.limit, 10);
   const found = (await storage.findSimilarCandidates(input.id, limit)).filter(n => n.id !== input.id).slice(0, limit);
-  const byNode = groupEdges(await storage.getEdgesForNodes(found.map(node => node.id)));
-  return { entities: found.filter(n => n.kind === "entity").map(n => projectNode(n, byNode.get(n.id) ?? [])), notes: found.filter(n => n.kind === "note").map(n => projectNoteSummary(n, byNode.get(n.id) ?? [])) };
+  return graphView(found, await storage.getEdgesForNodes(found.map(node => node.id)));
 }
 
 export async function findUnlinkedCooccurrences(storage: Storage, input: { limit?: number }): Promise<readonly Cooccurrence[]> {

@@ -36,3 +36,11 @@ test("merge nodes rejects undeclared survivor fields", () => {
   expect(Value.Check(schemas.mergeNodesInput, args)).toBe(true);
   expect(Value.Check(schemas.mergeNodesInput, { ...args, survivorFields: { ...args.survivorFields, unexpected: "ignored" } })).toBe(false);
 });
+
+test("node records require embedded inbound and outbound edges", () => {
+  const embedded = { id: "references:a", other: "note:b", edgeType: "references" };
+  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded] })).toBe(true);
+  expect(Value.Check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [] })).toBe(true);
+  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a" })).toBe(false);
+  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
+});

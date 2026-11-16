@@ -58,6 +58,10 @@ _Avoid_: unprocessed note, unprocessed document
 The document chunk IDs a note was organized from. The pipeline records them on the notes a clean batch created or updated, and `memory_get_evidence` fetches the chunks.
 _Avoid_: source chunks, provenance list
 
+**Embedded edge**:
+The reduced form of one edge carried inside a node record: its edge ID, the far endpoint as `other`, and the edge type. Inbound and outbound lists hold them, so a node read shows its relationships without a second call.
+_Avoid_: inlined relationship, edge stub
+
 **Distillation**:
 The dream phase that reads notes, creates entities the notes identify, and links notes to entities with references edges. It runs before deduplication and connection in a dream cycle.
 _Avoid_: entity extraction pass, second ingestion
@@ -80,4 +84,5 @@ _Avoid_: ingestion increment, chunk batch
 - A **document chunk** is **unprocessed evidence** until the pipeline acknowledges a clean processing batch, then becomes a processed chunk retained for provenance.
 - Clean acknowledgement marks a **processing batch's** chunks processed and records their IDs as **note evidence** on the notes the batch touched.
 - **Distillation** selects notes with the oldest dream age and may consult their **note evidence**.
+- A node read carries one **embedded edge** per incident relationship, grouped by direction.
 - An **Answer snapshot** records graph record IDs, but does not depend on them to display its evidence.

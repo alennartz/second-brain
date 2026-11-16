@@ -36,6 +36,8 @@ export interface StorageTransaction {
   updateEdgeFields(id: EdgeId, fields: EdgeUpdateFields): Promise<EdgeRecord | undefined>;
   getIncomingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
   getOutgoingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
+  /** Edges touching any of the given nodes, in one pass over the relation tables. */
+  getEdgesForNodes(ids: readonly NodeId[]): Promise<readonly EdgeRecord[]>;
   getEdgesByType(edgeType: string): Promise<readonly EdgeRecord[]>;
   findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<readonly EdgeRecord[]>;
   createIntakeChunks(
@@ -64,6 +66,7 @@ export interface Storage {
   updateEdgeFields(id: EdgeId, fields: EdgeUpdateFields): Promise<EdgeRecord | undefined>;
   getIncomingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
   getOutgoingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
+  getEdgesForNodes(ids: readonly NodeId[]): Promise<readonly EdgeRecord[]>;
   findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<readonly EdgeRecord[]>;
 
   searchCandidates(query: string, limit: number): Promise<MemorySearchResult>;
@@ -160,6 +163,10 @@ export class StorageStub implements Storage {
   }
 
   async getOutgoingEdges(_id: NodeId): Promise<readonly EdgeRecord[]> {
+    throw new Error("not implemented");
+  }
+
+  async getEdgesForNodes(_ids: readonly NodeId[]): Promise<readonly EdgeRecord[]> {
     throw new Error("not implemented");
   }
 

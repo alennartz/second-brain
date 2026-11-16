@@ -15,11 +15,19 @@ export const nodeFieldsSchema = Type.Object({
   summary: Type.Optional(Type.String({ description: "Survivor note digest." })),
 }, { additionalProperties: false, description: "Optional field updates applied to the surviving node." });
 
+const embeddedEdgeSchema = Type.Object({
+  id: edgeId,
+  other: nodeId,
+  edgeType,
+}, { additionalProperties: false, description: "One edge of the node, reduced to the relationship and the far endpoint." });
+
 export const entityRecordSchema = Type.Object({
   id: nodeId,
   name: Type.Optional(Type.String({ description: "Entity name." })),
   type: Type.Optional(Type.String({ description: "Entity category." })),
   description: Type.Optional(Type.String({ description: "Entity description." })),
+  inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
+  outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
@@ -28,11 +36,12 @@ export const noteRecordSchema = Type.Object({
   content: Type.Optional(Type.String({ description: "Note text." })),
   summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),
   evidence: Type.Optional(Type.Array(Type.String({ pattern: "^intake_chunk:", description: "Document chunk ID this note was organized from." }), { description: "Document chunks the pipeline recorded as this note's raw source." })),
+  inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
+  outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
 });
 
 export const nodeSchema = Type.Union([entityRecordSchema, noteRecordSchema]);
-
 export const edgeSchema = Type.Object({
   id: edgeId,
   from: nodeId,

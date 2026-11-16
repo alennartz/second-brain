@@ -9,7 +9,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_get_node",
     label: "Get Node",
-    description: "Fetch one note or entity by canonical ID. Returns the node fields or null when the ID is unknown.",
+    description: "Fetch one note or entity by canonical ID, with its inbound and outbound edges. Returns the node fields or null when the ID is unknown.",
     promptSnippet: "Fetch one node by canonical ID when the ID is known.",
     parameters: getNodeInput,
     outputSchema: getNodeOutput,

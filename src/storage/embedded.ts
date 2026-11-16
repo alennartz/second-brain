@@ -16,6 +16,7 @@ function rid(value: string): StringRecordId { const split = value.indexOf(":"); 
 function plain(value: any): any { if (value == null) return null; if (value instanceof RecordId) return value.toString(); if (value instanceof Date) return value.toISOString(); if (Array.isArray(value)) return value.map(plain); if (typeof value === "object") { if (typeof value.toISOString === "function") return value.toISOString(); return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
 function node(row: Row): NodeRecord { const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, ...rest } = row; return { ...rest, table: row.id.split(":")[0], kind: row.id.split(":")[0], dreamAge: dream_age ?? 0, ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}), ...(created_at ? { createdAt: created_at } : {}), ...(updated_at ? { updatedAt: updated_at } : {}), ...(freshness_at ? { freshnessAt: freshness_at } : {}) } as NodeRecord; }
 function edge(row: Row): any { return { id: row.id, from: row.in, to: row.out, edgeType: row.id.split(":")[0], ...(row.context != null ? { context: row.context } : {}), ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}) }; }
+const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
 type EmbeddableNode = { kind?: string; id?: string; content?: string; description?: string; name?: string };
 function embeddingText(value: EmbeddableNode): string {
  const kind = value.kind ?? value.id?.split(":")[0];
@@ -56,9 +57,17 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    return query(`SELECT * FROM ${name}`);
   };
   const get = async (id: string) => (await query("SELECT * FROM $id", { id: rid(id) }))[0];
+  const relationTables = async (): Promise<string[]> => { const info: any = plain((await driver.query("INFO FOR DB"))[0]); return Object.keys(info.tables ?? {}).filter(name => !nodeTables.has(name)); };
   const merge = async (id: string, fields: Row) => (await query("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields }))[0];
   const remove = async (id: string) => { await query("DELETE $id", { id: rid(id) }); };
-  const allEdges = async () => { const info: any = plain((await driver.query("INFO FOR DB"))[0]); const names = Object.keys(info.tables ?? {}).filter(k => !["note","entity","note_chunk","intake_chunk","intake_key"].includes(k)); return (await Promise.all(names.map(rows))).flat().filter(r => r.in && r.out); };
+  const allEdges = async () => (await Promise.all((await relationTables()).map(rows))).flat().filter(r => r.in && r.out);
+ const edgesTouching = async (ids: readonly string[]): Promise<Row[]> => {
+  if (!ids.length) return [];
+  const targets = ids.map(rid);
+  const found: Row[] = [];
+  for (const name of await relationTables()) found.push(...await query(`SELECT * FROM ${table(name)} WHERE in INSIDE $ids OR out INSIDE $ids`, { ids: targets }));
+  return found.filter(row => row.in && row.out);
+ };
   const create = async (name: string, fields: Row) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0]!;
   const writeNoteChunks = async (noteId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
    const planned = planNoteChunks(input, noteChunkChars);
@@ -179,6 +188,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    },
    async getIncomingEdges(id: string) { rid(id); return (await allEdges()).filter(r => r.out === id).map(edge); },
    async getOutgoingEdges(id: string) { rid(id); return (await allEdges()).filter(r => r.in === id).map(edge); },
+   async getEdgesForNodes(ids: readonly string[]) { for (const id of ids) rid(id); return (await edgesTouching(ids)).map(edge); },
    async getEdgesByType(type: string) { return (await rows(type)).filter(r => r.in && r.out).map(edge); },
    async findEdges(from: string, type: string, to: string) { rid(from); rid(to); return (await rows(type)).filter(r => r.in === from && r.out === to).map(edge); },
    async searchCandidates(text: string, limit: number) {

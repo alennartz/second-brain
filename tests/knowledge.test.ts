@@ -229,6 +229,30 @@ describe("KnowledgeGraph", () => {
     expect(Value.Check(storeNodeOutput, result)).toBe(true);
     expect(result).toMatchObject({ id: expect.stringMatching(/^entity:/) });
   }));
+  test("embeds each node's edges with the far endpoint and edge type", () => run(async g => {
+    const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
+    const note = await g.storeNode({ kind: "note", content: "Grace mentors Ada" });
+    const knows = await g.storeEdge({ fromId: ada.id, edgeType: "knows", toId: grace.id });
+    const references = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: ada.id });
+    const view = await g.getNode({ id: ada.id });
+    expect(view?.outbound).toEqual([{ id: knows.edge!.id, other: grace.id, edgeType: "knows" }]);
+    expect(view?.inbound).toEqual([{ id: references.edge!.id, other: note.id, edgeType: "references" }]);
+    expect(await g.getNode({ id: grace.id })).toMatchObject({ inbound: [{ id: knows.edge!.id, other: ada.id, edgeType: "knows" }], outbound: [] });
+  }));
+  test("every node read surface embeds the same edges", () => run(async g => {
+    const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
+    await g.storeEdge({ fromId: ada.id, edgeType: "knows", toId: grace.id });
+    const node = async (surface: string) => {
+      const found = surface === "search" ? (await g.searchMemory({ query: "Grace", limit: 5 })).entities.find(n => n.id === grace.id)
+        : surface === "similar" ? (await g.findSimilar({ id: ada.id, limit: 5 })).entities.find(n => n.id === grace.id)
+          : (await g.exploreGraph({ id: ada.id })).entities.find(n => n.id === grace.id);
+      expect(found, surface).toBeDefined();
+      return found!;
+    };
+    for (const surface of ["search", "similar", "explore"]) {
+      expect(await node(surface), surface).toMatchObject({ inbound: [{ other: ada.id, edgeType: "knows" }] });
+    }
+  }));
   test("validates arguments at the library boundary", () => run(async g => {
     await expect(g.storeNode({ kind: "entity", name: 12, type: "person" } as never)).rejects.toThrow();
     const result = await g.storeNode(entity("Ada"));

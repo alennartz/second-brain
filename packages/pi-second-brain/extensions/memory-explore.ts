@@ -9,7 +9,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_explore",
     label: "Explore Graph",
-    description: "Read a bounded neighborhood around one node by following edges. Returns nodes and edges arrays. depth defaults to 1 (maximum 3), limit defaults to 50.",
+    description: "Read a bounded neighborhood around one node by following edges. Returns nodes and edges arrays, and each node lists the edges found for it. depth defaults to 1 (maximum 3), limit defaults to 50.",
     promptSnippet: "Read connected nodes and edges around one node to see structure.",
     parameters: exploreGraphInput,
     outputSchema: exploreGraphOutput,

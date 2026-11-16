@@ -1,11 +1,20 @@
 # Evidence research
 
 1. Search with `memory_search` using the question and relevant hints.
-2. Read promising records with `memory_get_node`. Follow supported
-   relationships with `memory_explore`.
+2. Read promising records with `memory_get_node`. Each node read lists its
+   inbound and outbound edges, so reach the next node with `memory_get_node`.
+   Use `memory_explore` only to sweep several hops at once.
 3. Refine the search when evidence is incomplete or ambiguous.
 4. Answer from the inspected evidence. Distinguish established facts, conflicting
    claims, and gaps.
+
+## Embedded edges
+
+Every node returned by a read carries `inbound` and `outbound` lists. Each entry
+names the edge `id`, the `other` endpoint, and the `edgeType`. `other` names the
+node at the far end: the source for an inbound edge, the target for an outbound
+one. The lists omit `context` and `freshnessAt`; read the edge through
+`memory_explore` when you need them.
 
 ## Evidence and precedence
 

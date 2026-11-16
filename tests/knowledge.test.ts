@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { bindKnowledge, cancellableStorage, type KnowledgeFunctions } from "../packages/pi-second-brain/lib/graph.ts";
 import type { Storage } from "../src/storage/storage.ts";
-import { storeNodeInput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
+import { exploreGraphOutput, findSimilarOutput, searchMemoryOutput, storeNodeInput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
 import { createEmbeddedStorage } from "../src/storage/embedded.ts";
 import { EmbedderStub } from "../src/embeddings/embedder.ts";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -252,6 +252,13 @@ describe("KnowledgeGraph", () => {
     expect(result.edges.map(e => e.id)).toContain(boundary.edge!.id);
     const listed = new Set(result.edges.map(e => e.id));
     for (const node of [...result.entities, ...result.notes]) for (const edge of [...node.inbound, ...node.outbound]) expect(listed.has(edge.id)).toBe(true);
+  }));
+  test("graph reads match their declared output schemas", () => run(async g => {
+    const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
+    await g.storeEdge({ fromId: ada.id, edgeType: "knows", toId: grace.id, context: "met at the fair" });
+    expect(Value.Check(searchMemoryOutput, await g.searchMemory({ query: "Ada" }))).toBe(true);
+    expect(Value.Check(exploreGraphOutput, await g.exploreGraph({ id: ada.id }))).toBe(true);
+    expect(Value.Check(findSimilarOutput, await g.findSimilar({ id: ada.id }))).toBe(true);
   }));
   test("every node read surface embeds the same edges", () => run(async g => {
     const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));

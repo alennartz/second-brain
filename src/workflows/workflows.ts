@@ -169,10 +169,11 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
     signal?.throwIfAborted();
     const state: { answer?: RecallAnswer } = {};
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
+    // Citable IDs are the records a read returned: list results in entities and notes, and a single node at top level.
     const collect = (value: unknown) => {
       if (!value || typeof value !== "object") return;
       const v = value as Record<string, unknown>;
-      for (const [key, set] of [["nodes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
+      for (const [key, set] of [["entities", nodes], ["notes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
         if (Array.isArray(v[key])) for (const item of v[key]) if (typeof item?.id === "string") set.add(item.id);
       }
       if (typeof v.id === "string" && /^(note|entity):/.test(v.id)) nodes.add(v.id);

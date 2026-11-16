@@ -171,14 +171,23 @@ describe("recall workflow", () => {
     expect(await workflow.run("What do I know?")).toEqual(answer);
   });
   test("accepts graph and unprocessed citations collected from tool events", async () => {
-    const answer = { answer: "Evidence.", nodeIds: ["note:a"], edgeIds: ["edge:a"], unprocessedIds: ["intake_chunk:a"] };
+    const answer = { answer: "Evidence.", nodeIds: ["note:a", "entity:b"], edgeIds: ["references:a"], unprocessedIds: ["intake_chunk:a"] };
     const workflow = createRecallWorkflow(dependencies(async request => {
       request.onEvent?.({
         type: "tool_execution_end",
         toolName: "memory_search",
         isError: false,
-        result: { structuredContent: { nodes: [{ id: "note:a", content: "Evidence." }], edges: [{ id: "edge:a" }], unprocessed: [{ id: "intake_chunk:a", content: "Raw." }] } },
+        result: { structuredContent: { entities: [{ id: "entity:b", inbound: [], outbound: [] }], notes: [{ id: "note:a", summary: "Evidence.", inbound: [], outbound: [] }], edges: [{ id: "references:a" }], unprocessed: [{ id: "intake_chunk:a", content: "Raw." }] } },
       });
+      await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
+      return settled;
+    }));
+    expect(await workflow.run("topic")).toEqual(answer);
+  });
+  test("accepts a node citation from a single node read", async () => {
+    const answer = { answer: "Evidence.", nodeIds: ["note:a"] };
+    const workflow = createRecallWorkflow(dependencies(async request => {
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "note:a", content: "Evidence.", inbound: [], outbound: [] } } });
       await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
       return settled;
     }));

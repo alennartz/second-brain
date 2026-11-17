@@ -242,4 +242,4 @@ Items 1 through 3 are pure mechanics and share the counter-field design. Item 4 
 
 ## Further reading
 
-Full ontology report behind this backlog: `/tmp/memory-ontologies/index.html`. Sections 2 to 4 carry the system families, the retrieval toolbox, and the six ontology decisions with reasoning.
+Full ontology report behind this backlog: `docs/memory-ontologies-research.html` (copied from `/tmp/memory-ontologies/index.html`, 2026-11). Sections 2 to 4 carry the system families, the retrieval toolbox, and the six ontology decisions with reasoning.

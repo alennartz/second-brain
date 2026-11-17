@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Systems: Ontologies and Retrieval — Research for p-agents</title>
+<style>
+  :root {
+    --bg:#fafaf9; --fg:#1c2127; --muted:#5c6672; --accent:#2b5d8a; --accent-soft:#e3edf5;
+    --border:#d7d9dc; --code-bg:#eef0f2; --callout-bg:#fdf7e8; --callout-border:#c99a2e;
+    --zebra:#f2f3f4; --th-bg:#e8eaec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#131619; --fg:#e4e7ea; --muted:#9aa4ae; --accent:#7ab3e0; --accent-soft:#1c2c3a;
+      --border:#2e343a; --code-bg:#1e2328; --callout-bg:#2a2414; --callout-border:#b8892b;
+      --zebra:#191d21; --th-bg:#22272c; }
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+    font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:0 1.25rem 5rem; }
+  main { max-width:78ch; margin:0 auto; }
+  header { padding:2.5rem 0 1.5rem; border-bottom:1px solid var(--border); }
+  h1 { font-size:1.8rem; line-height:1.25; margin:0 0 .5rem; }
+  .dek { color:var(--muted); font-size:1.05rem; margin:0; }
+  .date { color:var(--muted); font-size:.85rem; margin-top:.75rem; }
+  h2 { font-size:1.3rem; margin:2.4rem 0 .7rem; padding-top:.5rem; scroll-margin-top:1rem; }
+  h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+  p { margin:0 0 1rem; }
+  ul,ol { margin:0 0 1rem; padding-left:1.4rem; }
+  li { margin-bottom:.4rem; }
+  a { color:var(--accent); }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.87em;
+    background:var(--code-bg); padding:.12em .35em; border-radius:4px; }
+  pre { background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:1rem;
+    overflow-x:auto; font-size:.84rem; line-height:1.55; }
+  pre code { background:none; padding:0; }
+  .takeaways { background:var(--accent-soft); border-left:4px solid var(--accent);
+    border-radius:0 8px 8px 0; padding:1.1rem 1.25rem; margin:1.75rem 0; }
+  .takeaways h2 { margin:0 0 .6rem; font-size:1.12rem; padding:0; }
+  .takeaways ul { margin:0; }
+  .callout { background:var(--callout-bg); border-left:4px solid var(--callout-border);
+    border-radius:0 8px 8px 0; padding:.9rem 1.15rem; margin:1.25rem 0; font-size:.96rem; }
+  .callout strong:first-child { display:block; margin-bottom:.25rem; }
+  nav.toc { border:1px solid var(--border); border-radius:10px; padding:1rem 1.25rem;
+    margin:1.75rem 0; font-size:.94rem; }
+  nav.toc .toc-title { font-weight:600; margin-bottom:.5rem; }
+  nav.toc ol { margin:0; padding-left:1.25rem; }
+  nav.toc li { margin-bottom:.3rem; }
+  .table-wrap { overflow-x:auto; margin:1.25rem 0; border:1px solid var(--border); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; min-width:640px; font-size:.88rem; }
+  th,td { text-align:left; padding:.6rem .8rem; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { background:var(--th-bg); font-weight:600; }
+  tbody tr:nth-child(even) { background:var(--zebra); }
+  tbody tr:last-child td { border-bottom:none; }
+  td code { white-space:nowrap; }
+  footer { margin-top:3rem; padding-top:1.25rem; border-top:1px solid var(--border);
+    color:var(--muted); font-size:.85rem; }
+  footer ul { padding-left:1.15rem; }
+  @media (max-width:720px) {
+    body { font-size:16px; padding:0 1rem 4rem; }
+    h1 { font-size:1.45rem; }
+    table { font-size:.84rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Memory Systems: Ontologies and Retrieval</h1>
+  <p class="dek">What memory types each major system chooses to represent, how it structures them, and how it retrieves from them. Grounding research for the p-agents context-management discussion.</p>
+  <p class="date">Researched 2026-11 · primary sources fetched where marked</p>
+</header>
+
+<div class="takeaways">
+  <h2>Key takeaways</h2>
+  <ul>
+    <li><strong>The episodic/semantic split is the load-bearing ontology decision.</strong> Every serious system keeps raw experience (episodes, transcripts, chunks) separate from distilled meaning (facts, entities, notes). The 2026 survey's rule: they need different retrieval logic, and collapsing them into one index degrades both.</li>
+    <li><strong>Recency must live in the schema, not the reranker.</strong> Systems that treat time as a first-class field (Zep's four timestamps per edge, MIRIX's event-stamped episodes, second-brain's <code>freshnessAt</code>) can answer "what did we decide two weeks ago." Systems that don't rely on similarity alone and miss it.</li>
+    <li><strong>Invalidation beats deletion and beats append-only.</strong> Zep's bi-temporal edges: when a new fact contradicts an old one, the old edge gets <code>t_invalid</code> set, never removed. Append-only stores make the agent guess which fact is current; the survey names this as the most common production failure.</li>
+    <li><strong>Retrieval is a pipeline, not a query.</strong> The strong systems all run: multi-method candidate search → rerank → construct. Zep: cosine + BM25 + graph-BFS, then RF/MMR/mention-frequency rerankers. MIRIX adds <em>active retrieval</em>: the agent must state a topic before the system fetches.</li>
+    <li><strong>The underrated type: verbatim memory.</strong> MIRIX's Knowledge Vault exists because paraphrase destruction is real: addresses, keys, and IDs must be stored exactly and retrieved exactly. Most systems paraphrase everything into facts and quietly destroy verbatim content.</li>
+  </ul>
+</div>
+
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <ol>
+    <li><a href="#landscape">The ontology landscape at a glance</a></li>
+    <li><a href="#families">The five families, in depth</a></li>
+    <li><a href="#retrieval">The retrieval toolbox</a></li>
+    <li><a href="#decisions">The ontology decisions that matter</a></li>
+    <li><a href="#secondbrain">Where second-brain sits</a></li>
+    <li><a href="#c">Implications for the selection architecture (C)</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<h2 id="landscape">1. The ontology landscape at a glance</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>System</th><th>Memory types it represents</th><th>Structure</th><th>Retrieval</th><th>Update / forgetting</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Letta / MemGPT</strong></td>
+      <td>Core (always-visible blocks), Recall (conversation history), Archival (long docs)</td>
+      <td>Self-edited text blocks in context + flat vector stores out</td>
+      <td>Core always in prompt; recall/archival via search tools the agent calls</td>
+      <td>Agent edits its own blocks; FIFO + recursive summarization on overflow; memory-pressure warnings</td>
+    </tr>
+    <tr>
+      <td><strong>Mem0</strong></td>
+      <td>One type: distilled facts</td>
+      <td>Flat store of paraphrased fact strings</td>
+      <td>Hybrid similarity + LLM rerank at prompt-assembly time</td>
+      <td>Extraction pipeline per turn classifies operations: <code>ADD / UPDATE / DELETE / NOOP</code> against existing facts</td>
+    </tr>
+    <tr>
+      <td><strong>MIRIX</strong></td>
+      <td>Core, Episodic, Semantic, Procedural, Resource, Knowledge Vault</td>
+      <td>Six structured stores (episodes: event_type/summary/details; semantic: name/description trees; procedural: step lists; vault: verbatim)</td>
+      <td>Meta Memory Manager routes the query to stores; <em>active retrieval</em>: agent generates a topic first; results injected into system prompt</td>
+      <td>Six dedicated Memory Manager agents curate each store; 90%-capacity rewrite for core</td>
+    </tr>
+    <tr>
+      <td><strong>Zep / Graphiti</strong></td>
+      <td>Episodes (raw), Semantic entities + fact edges, Communities (cluster summaries)</td>
+      <td>Three-tier dynamic graph; <strong>bi-temporal edges</strong> (<code>t_valid/t_invalid</code> event time, <code>t_created/t_expired</code> ingest time)</td>
+      <td>Three candidate searches (cosine, BM25, graph-BFS seeded from recent episodes) → rerank (RRF/MMR/mention-frequency/node-distance/cross-encoder) → context constructor</td>
+      <td>LLM contradiction detection invalidates overlapping edges (sets <code>t_invalid</code>), never deletes; communities rebuilt by label propagation</td>
+    </tr>
+    <tr>
+      <td><strong>HippoRAG</strong></td>
+      <td>No type split: passages + extracted KG (neocortex = LLM, hippocampus = graph index)</td>
+      <td>Neo4j graph of named-entity nodes linked by synonymy/PPR edges</td>
+      <td>Query → keywords + phrases → nodes → <strong>Personalized PageRank</strong> → ranked passages; single-step multi-hop</td>
+      <td>Continued learning: incremental graph integration, no separate update model</td>
+    </tr>
+    <tr>
+      <td><strong>Generative Agents</strong> (Simulacra)</td>
+      <td>One stream: observed events + reflections</td>
+      <td>Chronological memory stream; reflection tree synthesizes higher-level notes when importance accumulates</td>
+      <td>Score = <strong>recency (exponential decay) × importance (LLM-rated 1–10) × relevance (similarity)</strong>; top-k into prompt</td>
+      <td>Reflection generates abstractions; nothing deleted, decay handles recency</td>
+    </tr>
+    <tr>
+      <td><strong>A-Mem</strong></td>
+      <td>Atomic notes, Zettelkasten-style</td>
+      <td>Notes that generate their own descriptions/keywords and dynamically link to neighbors; links evolve as notes arrive</td>
+      <td>Link-following + similarity over note network</td>
+      <td>Note content and links evolve on new arrivals (memory "reorganization")</td>
+    </tr>
+    <tr>
+      <td><strong>ReCAP</strong> (Microsoft '26)</td>
+      <td>History blocks with attention-derived importance + dependency edges</td>
+      <td>Persistent context graph alongside full transcript</td>
+      <td>Per-request selection: stored importance + query-identifier overlap + dependency traversal; no model call</td>
+      <td>Graph accumulates; nothing deleted; selection is reversible</td>
+    </tr>
+    <tr>
+      <td><strong>File systems</strong> (OpenClaw, Claude Code, Karpathy LLM-Wiki)</td>
+      <td>Durable facts (<code>MEMORY.md</code>), daily notes, compiled wiki</td>
+      <td>Plain files the agent reads/writes; optional index</td>
+      <td>Keyword/vector search over files; startup load of core files</td>
+      <td>Agent edits files; "memory flush" before compaction; optional "dream" consolidation pass</td>
+    </tr>
+    <tr>
+      <td><strong>second-brain</strong> (yours)</td>
+      <td>Notes (distilled), Entities, typed Edges, Intake chunks (raw, pre-organization)</td>
+      <td>Graph of <code>note:</code>/<code>entity:</code> nodes + free-form typed edges; chunks with note provenance; <code>freshnessAt</code> recency signal per node/edge</td>
+      <td>Hybrid BM25 + vector over notes, chunks, entities; <code>find_similar</code>, <code>explore</code>, <code>get_evidence</code> (provenance back to raw chunks)</td>
+      <td>Ingestion pipeline organizes chunks → notes/entities; <code>connect</code>/<code>deduplicate</code>/<code>distill</code>/<code>dream</code> skills maintain the graph</td>
+    </tr>
+  </tbody>
+</table></div>
+
+<h2 id="families">2. The five families, in depth</h2>
+
+<h3>2.1 Flat and block systems: Letta, Mem0, ChatGPT memory</h3>
+<p>The oldest production pattern. Letta (MemGPT) frames the LLM as an operating system: context is RAM, and the agent pages memory in and out through tool calls. Core memory is a few labeled blocks (persona, human) that sit permanently in the prompt and that the agent rewrites itself; recall and archival are searchable stores. Overflow handling is FIFO eviction with recursive summarization, and the system warns the agent when core memory nears its character limit. MIRIX's critique of this family: it's flat. Everything that isn't core lands in one store, so "routing" (which memory answers this query) and "typing" (was this an event, a fact, or a procedure?) are left to a single similarity search.</p>
+<p>Mem0 distills conversation into fact strings and runs an extraction step per turn that classifies each candidate memory as <code>ADD</code>, <code>UPDATE</code>, <code>DELETE</code>, or <code>NOOP</code> against existing entries. That update classifier is the quiet innovation here: it's the minimal version of "forgetting as a first-class operation."</p>
+
+<h3>2.2 Cognitive-taxonomy systems: the survey's five types, MIRIX's six</h3>
+<p>The 2026 survey organizes the field by cognitive type: <strong>working</strong> (the context window itself; a budget problem, not a retrieval problem), <strong>episodic</strong> (what happened and when; recency must be a first-class retrieval signal), <strong>semantic</strong> (facts and concepts; similarity is the right ranking), <strong>procedural</strong> (how to do things; skills and workflows), <strong>sensory</strong> (raw multimodal input, usually summarized on ingestion), plus five operations every store needs: store, retrieve, update, compress, forget. The survey's central claim: production failures come from building the first two operations and skipping the rest.</p>
+<p>MIRIX commits hardest to the taxonomy: six typed stores, each with its own manager agent, plus a Meta Memory Manager that routes queries. Its <strong>active retrieval</strong> mechanism is notable for our purposes: before answering, the agent must generate a <em>topic</em>, and the system retrieves on that topic and injects results into the system prompt. Retrieval is forced to be deliberate rather than emergent. And its <strong>Knowledge Vault</strong> (verbatim preservation for addresses, IDs, credentials) acknowledges something paraphrase-happy systems destroy: some memories are only correct when stored and returned exactly.</p>
+
+<h3>2.3 Temporal knowledge graphs: Zep / Graphiti</h3>
+<p>Zep's graph has three tiers. The <strong>episode subgraph</strong> holds raw input (messages, JSON) as a non-lossy store; bidirectional indices tie every derived fact back to its source episode, so any semantic claim can be cited or quoted. The <strong>semantic entity subgraph</strong> holds resolved entity nodes and fact edges between them. The <strong>community subgraph</strong> holds clusters of strongly connected entities with map-reduce summaries (GraphRAG-style, built by label propagation).</p>
+<p>The distinguishing move is <strong>bi-temporal edges</strong>: every fact carries four timestamps. <code>t_valid</code>/<code>t_invalid</code> describe when the fact was true in the world (extracted from relative phrases like "two weeks ago" against the message's reference time); <code>t_created</code>/<code>t_expired</code> describe when the system learned and superseded it. When a new edge contradicts temporally overlapping old edges, an LLM comparison sets the old edge's <code>t_invalid</code> to the new edge's <code>t_valid</code>. History is never deleted: "X was true then" and "X is false now" coexist with exact bounds. Retrieval is a three-stage pipeline, detailed in §3 below.</p>
+
+<h3>2.4 Neuro-inspired indexing: HippoRAG</h3>
+<p>HippoRAG maps hippocampal indexing theory onto retrieval: the LLM is the neocortex (stores content), a knowledge graph is the hippocampus (stores an index of associations). Offline, it extracts named entities from each passage and links them in Neo4j. At query time it identifies query phrases, matches them to graph nodes, then runs Personalized PageRank from those seed nodes; passages are ranked by their nodes' PPR scores. The payoff is single-step multi-hop retrieval: "what connects A and B" resolves in one graph diffusion instead of iterative agent-led searches, at dramatically lower cost and latency than iterative RAG.</p>
+
+<h3>2.5 Selection over folding: ReCAP, Generative Agents' scoring</h3>
+<p>ReCAP (Sep '26) keeps the full transcript and never folds it. Instead it maintains a persistent graph: each history block (a user message, an assistant message + its tool calls/results) carries an importance score accumulated from the attention the model actually paid it, and dependency edges link later blocks to the earlier blocks they relied on. When a new request arrives, selection combines stored importance, identifier overlap with the request, and one-hop dependency traversal, with no model call. This makes context restoration reversible: previously omitted blocks can re-enter later. Its measurement that motivates everything: past attention predicts next-turn reuse nearly as well as a future-use oracle (0.68 vs 0.71 coverage at a 10% budget).</p>
+<p>Generative Agents (Simulacra) deserves mention as the origin of the scoring formula everyone quietly reinvents: retrieve by <code>recency × importance × relevance</code>, where recency is an exponential decay over hours, importance is an LLM-assigned 1–10, and relevance is embedding similarity. Reflection generates abstract higher-level notes when accumulated importance crosses a threshold, which is the ancestor of every "dream/consolidate" pipeline, including second-brain's.</p>
+
+<h2 id="retrieval">3. The retrieval toolbox</h2>
+<p>Every mechanism in use today, categorized:</p>
+<ul>
+  <li><strong>Candidate generation (high recall):</strong> BM25 full-text (lexical precision on names/IDs), embedding cosine similarity (paraphrase tolerance), graph BFS (contextual proximity, seeded from recent episodes), recency-window scans.</li>
+  <li><strong>Fusion and reranking (precision):</strong> Reciprocal Rank Fusion across candidate lists; MMR for diversity; episode-mention frequency (things the conversation keeps touching float up); node-distance reranking (locality around a centroid entity); cross-encoder LLM scoring (best quality, highest cost).</li>
+  <li><strong>Temporal filtering:</strong> bi-temporal validity windows ("as of when?"); recency decay as a score multiplier; freshness stamps per node.</li>
+  <li><strong>Graph diffusion:</strong> Personalized PageRank (HippoRAG) and dependency traversal (ReCAP) for multi-hop and support-finding.</li>
+  <li><strong>Active retrieval:</strong> MIRIX's forced topic generation before fetching; query rewriting/decomposition in agentic RAG generally.</li>
+  <li><strong>Provenance closure:</strong> evidence/chunk back-references so any distilled claim can show its raw source (Zep's bidirectional episode indices; second-brain's <code>note evidence</code> lists).</li>
+</ul>
+<div class="callout">
+  <strong>The pattern behind all of it</strong>
+  No single ranking function serves all memory types. The systems that work run several cheap, high-recall searches in parallel, then one focused precision stage, then format the result for the prompt. The systems that fail run one similarity search over one undifferentiated pile.
+</div>
+
+<h2 id="decisions">4. The ontology decisions that matter</h2>
+<ol>
+  <li><strong>Split episodic from semantic, store both.</strong> The one decision every serious system independently arrives at. Episodes (raw turns, chunks) are non-lossy ground truth; semantic layers (facts, entities, notes) are the queryable distillation. Keep bidirectional provenance between them.</li>
+  <li><strong>Time is a schema field, not a reranker afterthought.</strong> Four timestamps (Zep) is the max expression; second-brain's <code>freshnessAt</code> is the minimal viable version. Without it, "what did we decide two weeks ago" degrades to similarity guessing.</li>
+  <li><strong>Choose invalidation over append-only.</strong> Contradicted facts must be marked superseded (with bounds), not left to coexist. This is the update/forget half of the survey's five operations, where most production systems fail.</li>
+  <li><strong>Add a verbatim tier for exactness-critical facts.</strong> Paraphrase pipelines destroy strings that must match exactly. A small vault of immutable verbatim records (MIRIX's Knowledge Vault) is cheap insurance.</li>
+  <li><strong>Procedural memory is separate on purpose.</strong> How-to knowledge (skills, workflows, "how we do deploys") retrieves by task-similarity, not fact-similarity. It's the type second-brain currently lacks a distinct home for.</li>
+  <li><strong>Importance signals compound.</strong> Generative Agents' LLM rating, ReCAP's attention accumulation, Zep's mention-frequency reranker: all ways of letting the system learn what matters. Cheap versions first: mention frequency and access counts require no model calls.</li>
+</ol>
+
+<h2 id="secondbrain">5. Where second-brain sits</h2>
+<p>Mapped against the field, second-brain is already a two-tier episodic/semantic system with provenance: intake chunks are the episodic tier (searchable raw, with <code>note evidence</code> back-references), notes and entities with typed edges are the semantic tier, <code>freshnessAt</code> gives the recency signal, and the dream/distill/dedup/connect skills are the background consolidation loop (the Generative-Agents reflection lineage). Its gaps, by the standards above:</p>
+<ul>
+  <li><strong>No bi-temporal invalidation.</strong> Freshness is a single stamp; a superseded fact keeps ranking until dedup or dream catches it. Zep's <code>t_valid/t_invalid</code> bounds are the upgrade path.</li>
+  <li><strong>No core/procedural/verbatim tiers.</strong> "Always-visible facts," "how-to knowledge," and "exact strings" all land in the same graph as notes. MIRIX's taxonomy is the checklist here.</li>
+  <li><strong>No importance accumulation.</strong> Mention frequency and access counts would be the cheap first step toward ReCAP-style selection weights.</li>
+  <li><strong>No communities/summaries above entities.</strong> Cluster-level summaries (Zep's community subgraph) aid the "big picture" queries that similarity handles worst.</li>
+</ul>
+<p>All four gaps are additive; none require reworking the existing graph.</p>
+
+<h2 id="c">6. Implications for the selection architecture (C)</h2>
+<p>The memory-ontology research sharpens what C actually requires. Selection ("what enters context this wake") is only as good as the substrate it selects from, and the field says the substrate needs: raw episodes with provenance (have), distilled notes with typed links (have), recency as a field (have), invalidation (missing), importance accumulation (missing), and tier separation for core/procedural/verbatim (missing).</p>
+<p>Concretely, a grounding packet assembled from this ontology is not one search result. It's a composed structure:</p>
+<pre><code>grounding = {
+  core:      always-visible facts (persona, current projects, standing commitments)
+  recent:    last-k episodes + active threads (recency window, exact)
+  selected:  graph-selected notes for the wake's known agenda (similarity + BFS + freshness)
+  handoff:   the previous run's exit note (if a run preceded this one)
+}</code></pre>
+<p>Each tier draws on a different retrieval logic: core is a read, recent is a scan, selected is the hybrid+graph pipeline, handoff is a single lookup. That composition, not any single retrieval function, is what makes "seamless infinite chat" hold together.</p>
+
+<h2 id="sources">7. Sources</h2>
+<footer>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2507.07957">MIRIX: Multi-Agent Memory System for LLM-Based Agents</a> — six memory types, manager agents, active retrieval (fetched)</li>
+    <li><a href="https://arxiv.org/abs/2501.13956">Zep: A Temporal Knowledge Graph Architecture for Agent Memory</a> — bi-temporal edges, three-tier graph, search-rerank-construct (fetched)</li>
+    <li><a href="https://arxiv.org/abs/2405.14831">HippoRAG: Neurobiologically Inspired Long-Term Memory</a> — hippocampal indexing, Personalized PageRank</li>
+    <li><a href="https://arxiv.org/abs/2609.40118">ReCAP: Persistent Context Graphs for Efficient Memory Compaction</a> — attention importance, dependency selection (fetched)</li>
+    <li><a href="https://arxiv.org/abs/2602.06052">Survey of agent memory (2026)</a> — five cognitive types, five operations; via <a href="https://thenuancedperspective.substack.com/p/designing-agentic-memory-in-2026">Designing Agentic Memory in 2026</a> (fetched)</li>
+    <li><a href="https://next.redhat.com/2026/06/01/from-context-to-dreams-architecting-memory-for-ai-agents/">Red Hat: From Context to Dreams</a> — OpenClaw flush-before-compaction, Mem0 comparison, landscape survey (fetched)</li>
+    <li><a href="https://github.com/getzep/graphiti">Graphiti</a>, <a href="https://www.letta.com/blog/agent-memory/">Letta: Agent Memory</a>, <a href="https://arxiv.org/abs/2507.07957">MIRIX-2.0 provenance hypergraph</a></li>
+    <li>Local: <code>second-brain/glossary.md</code>, <code>packages/pi-second-brain/lib/schemas.ts</code> (fetched from the repo working tree)</li>
+  </ul>
+</footer>
+
+</main>
+</body>
+</html>

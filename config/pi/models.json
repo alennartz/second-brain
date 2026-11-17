@@ -2,14 +2,14 @@
   "$schema": "https://pi.dev/schemas/models.schema.json",
   "providers": {
     "local-sglang": {
-      "name": "Local SGLang (Gemma 4)",
-      "baseUrl": "http://jetson.ordernet:8082/v1",
+      "name": "Local SGLang (Muse Glimmer)",
+      "baseUrl": "http://jetson.ordernet:8085/v1",
       "api": "openai-completions",
       "apiKey": "local",
       "models": [
         {
-          "id": "gemma4-26b-a4b",
-          "name": "Gemma 4 26B-A4B MoE (local SGLang)",
+          "id": "muse-glimmer",
+          "name": "Muse Glimmer (local SGLang)",
           "reasoning": true,
           "input": ["text"],
           "cost": {

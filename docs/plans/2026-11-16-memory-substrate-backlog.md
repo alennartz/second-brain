@@ -17,6 +17,8 @@ Second-brain's retrieval lacks three inputs this assembler needs. Rankings are t
 
 The six items below close those gaps. Field references: Zep bi-temporal invalidation, MIRIX tier taxonomy with a verbatim knowledge vault, ReCAP importance accumulation, and the 2026 survey's five memory operations (store, retrieve, update, compress, forget). Second-brain has the first two only. This backlog adds update and forget, and the signals that make selection deliberate.
 
+Second-brain serves a second consumer at the same time. The Flutter mobile app and the Go client reach the same substrate through the HTTP boundary: `/ingest`, `/recall`, `/search`, `/graph/:record_id`, `/graph/refresh` (src/http/server.ts:29-60). Both use cases must coexist gracefully; see Dual consumers below.
+
 Two field patterns frame every item. Retrieval is a pipeline, not a query: run several cheap high-recall searches in parallel, apply one precision stage, then construct the prompt. One ranking function never serves all memory types. And scoring compounds: Generative Agents retrieve by recency × importance × relevance, with recency as exponential decay, importance as a small model rating, and relevance as similarity. Second-brain's dream cycle descends from that lineage's reflection step, and items 2 and 3 supply the two missing score inputs.
 
 ## Design principles
@@ -27,6 +29,14 @@ Every item obeys these constraints.
 2. The tool layer stays judgment-free. Calling agents pass judgment as optional parameters. Background pipeline agents remain the backbone of judgment.
 3. Concurrent writers stay safe because they only capture. The pipeline reconciles. A feature that breaks this property is wrongly designed.
 4. Mechanical first. Where a feature splits into mechanics and judgment, ship the mechanics. Judgment arrives as optional tool parameters or background phases, never inline in a tool call.
+
+## Dual consumers
+
+This backlog serves two consumers that must coexist. p-agents assembles grounding packets through the pi-package tools. The Flutter mobile app and the Go client reach the same substrate through HTTP. Three rules keep them graceful.
+
+1. Land every selection feature in storage first. Then grow a tool parameter for p-agents and an HTTP contract surface for the clients. The substrate stays shared, the surfaces differ.
+2. Count both consumers. Reads that arrive only through HTTP must feed the same counters as tool reads, or mobile usage stays invisible to selection.
+3. Judgment stays server-side for HTTP callers. Mobile clients cannot pass judgment parameters, so defaults live in the HTTP contracts and the pipeline owns the rest. The recall workflow answering with citations is already the mobile analog of packet assembly; tiers and counters are the missing pieces.
 
 ---
 
@@ -56,6 +66,7 @@ All mechanics. On recall completion, write increments for each cited node and ed
 - Count an edge citation on its endpoint nodes as well, or track edges separately?
 - Deduplicate repeated IDs within one answer, or count each mention?
 - Do direct-tool reads (memory_get_node from a calling agent) count as hits? That question belongs to item 3; keep item 1 scoped to recall citations.
+- Count citations from HTTP `/recall` answers (the mobile path) on the same counter surface? The recall workflow emits the same citation IDs over both boundaries (src/http/server.ts:53), so one increment path serves both.
 
 ## 2. Recency-fused retrieval
 
@@ -86,7 +97,7 @@ All mechanics. Extend the fusion chokepoints:
 - Interaction with `dream_age`: it is a pipeline staleness counter, not a retrieval signal. Exclude it from ranking.
 - Does the boost apply to the `unprocessed` intake-chunk results in the same call?
 - Boost-after-fusion versus a third fused list (freshness-sorted). Boost is simpler; a third list treats recency as a first-class rank.
-- Surface the parameter through the HTTP hybrid search route for the Go and Flutter clients, or keep it tool-only for now?
+- HTTP surfacing is a requirement, not an option: mobile search runs through `/search` (src/http/server.ts:54) and clients cannot pass tool parameters. Add a recency parameter to the search contract or fix a default there. Keep the response shape stable for existing clients.
 - Reranker ladder beyond fusion: MMR for diversity, mention-frequency boost (consumes item 3 counters), node-distance locality, cross-encoder scoring. Zep runs RRF, MMR, mention frequency, node distance, and cross-encoders as a cost and quality spread. Ship the freshness boost first and treat the ladder as later precision options.
 - Graph diffusion as a future candidate generator: breadth-first search seeded from recent episodes (Zep) or Personalized PageRank from matched entities (HippoRAG) adds multi-hop reach that lexical and vector lists miss. `memory_explore` is the shallow version that exists today.
 
@@ -117,7 +128,7 @@ Deciding what the counts mean for selection is assembler policy on the p-agents 
 
 ### Open questions
 
-- Which reads count: get_node only, explore traversals, find_similar results, HTTP graph refresh?
+- Which reads count: get_node only, explore traversals, find_similar results, HTTP graph refresh and `/search` hits? Mobile usage arrives only through HTTP, so if those reads stay uncounted, the mobile use case generates no importance signal.
 - Write amplification: every read becomes a write. Batch increments, defer them, or accept the cost at current scale?
 - One counter per record kind or separate counters per access channel (recall citation, tool read, API read)?
 - Do the counters join `dream_age` as pipeline-visible state, or stay retrieval-only?
@@ -194,6 +205,7 @@ Judgment: classification. A calling agent passes an optional `tier` parameter at
 - Default tier for records with no tier set: searchable as today, or excluded from core views?
 - Migration for existing records: leave unclassified, or run a one-time background classification phase?
 - Interaction with item 6: do community summaries default to core?
+- The mobile analog of core: pinned or featured records in the Flutter Explore workspace, served by a tier filter on `/search` and `/graph/:record_id`?
 
 ## 6. Communities
 
@@ -224,6 +236,7 @@ Judgment: labeling and summarization. A fourth dream phase follows the existing 
 - Community granularity: how large before a cluster is meaningless for a digest?
 - Identity stability: the assembler references communities across wakes, so community IDs must survive recomputes. Key communities by stable members or by a deterministic pass order.
 - Do communities participate in tier core for the digest slot?
+- Do `/graph/refresh` or `/graph/:record_id` return community groupings, so the mobile graph workspace can navigate by cluster?
 
 ---
 

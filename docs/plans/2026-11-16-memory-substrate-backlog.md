@@ -17,6 +17,8 @@ Second-brain's retrieval lacks three inputs this assembler needs. Rankings are t
 
 The six items below close those gaps. Field references: Zep bi-temporal invalidation, MIRIX tier taxonomy with a verbatim knowledge vault, ReCAP importance accumulation, and the 2026 survey's five memory operations (store, retrieve, update, compress, forget). Second-brain has the first two only. This backlog adds update and forget, and the signals that make selection deliberate.
 
+Two field patterns frame every item. Retrieval is a pipeline, not a query: run several cheap high-recall searches in parallel, apply one precision stage, then construct the prompt. One ranking function never serves all memory types. And scoring compounds: Generative Agents retrieve by recency × importance × relevance, with recency as exponential decay, importance as a small model rating, and relevance as similarity. Second-brain's dream cycle descends from that lineage's reflection step, and items 2 and 3 supply the two missing score inputs.
+
 ## Design principles
 
 Every item obeys these constraints.
@@ -85,6 +87,8 @@ All mechanics. Extend the fusion chokepoints:
 - Does the boost apply to the `unprocessed` intake-chunk results in the same call?
 - Boost-after-fusion versus a third fused list (freshness-sorted). Boost is simpler; a third list treats recency as a first-class rank.
 - Surface the parameter through the HTTP hybrid search route for the Go and Flutter clients, or keep it tool-only for now?
+- Reranker ladder beyond fusion: MMR for diversity, mention-frequency boost (consumes item 3 counters), node-distance locality, cross-encoder scoring. Zep runs RRF, MMR, mention frequency, node distance, and cross-encoders as a cost and quality spread. Ship the freshness boost first and treat the ladder as later precision options.
+- Graph diffusion as a future candidate generator: breadth-first search seeded from recent episodes (Zep) or Personalized PageRank from matched entities (HippoRAG) adds multi-hop reach that lexical and vector lists miss. `memory_explore` is the shallow version that exists today.
 
 ## 3. Usage and access counters as a general mechanism
 
@@ -92,7 +96,7 @@ Effort: medium. Storage design is small. Caller wiring is incremental.
 
 ### Why
 
-Item 1 counts recall citations only. The assembler needs a uniform counter surface: per-node and per-edge access counts, mention frequency, last-accessed time. ReCAP-style importance accumulation reads these fields. Direct-tool callers also read nodes: the pi package extensions and the p-agents bridge. Design the storage fields once, wire callers incrementally.
+Item 1 counts recall citations only. The assembler needs a uniform counter surface: per-node and per-edge access counts, mention frequency, last-accessed time. ReCAP-style importance accumulation reads these fields. Mention frequency doubles as a retrieval input: Zep reranks by it, boosting records the conversation keeps touching. Generative Agents rate importance with a model, but the cheap versions come first: counts need no model calls. Direct-tool callers also read nodes: the pi package extensions and the p-agents bridge. Design the storage fields once, wire callers incrementally.
 
 ### Mechanics vs judgment
 
@@ -117,6 +121,7 @@ Deciding what the counts mean for selection is assembler policy on the p-agents 
 - Write amplification: every read becomes a write. Batch increments, defer them, or accept the cost at current scale?
 - One counter per record kind or separate counters per access channel (recall citation, tool read, API read)?
 - Do the counters join `dream_age` as pipeline-visible state, or stay retrieval-only?
+- A later, model-rated importance field (Generative Agents rates 1 to 10) alongside raw counts, written by a background phase? Counts first, rating only if counts underperform.
 
 ## 4. Supersession
 
@@ -124,7 +129,7 @@ Effort: large. The correctness gap, and the only item requiring schema work befo
 
 ### Why
 
-Corrections must supersede, not coexist. Today nothing in storage records replacement: no invalidation concept exists anywhere, dream deduplication merges and deletes, and `updateNodeFields` overwrites content in place. Correction policy lives in prompts only ("prefer newer supported corrections", packages/pi-second-brain/skills/memory/ingest.md:46-47, deduplicate.md:24). The assembler's core-facts slot must present the current view, with history queryable on demand.
+Corrections must supersede, not coexist. Today nothing in storage records replacement: no invalidation concept exists anywhere, dream deduplication merges and deletes, and `updateNodeFields` overwrites content in place. Correction policy lives in prompts only ("prefer newer supported corrections", packages/pi-second-brain/skills/memory/ingest.md:46-47, deduplicate.md:24). The assembler's core-facts slot must present the current view, with history queryable on demand. The field argument is sharp: append-only stores make the agent guess which fact is current, and the 2026 survey names that coexistence the most common production failure. Invalidation beats deletion and beats append-only. Zep sets `t_invalid` on contradicted edges and keeps history with exact bounds.
 
 ### Mechanics vs judgment
 
@@ -153,6 +158,7 @@ Judgment: an optional `supersedes: [ids]` parameter on `memory_store_node` and `
 - Distinct concerns: deduplication resolves duplicates, supersession resolves contradictions. Confirm the dedup phase keeps its merge behavior for duplicates and gains supersession writes only for contradictions.
 - What "current view" means for an edge whose endpoint note is corrected but whose claim still holds.
 - Migration: existing contradictory records have no supersession history. Leave them, or let a background phase backfill?
+- Validity time base: Zep's `t_valid` describes event time, when the fact held in the world. Second-brain's `captured_at` is recording time, not event time (glossary.md, capture time). Decide whether validity bounds describe capture time or wait for a future event-time field.
 
 ## 5. Tier separation (core, procedural, verbatim)
 
@@ -160,7 +166,7 @@ Effort: medium. Verbatim exists structurally. The work is a field, filters, and 
 
 ### Why
 
-MIRIX's tier taxonomy maps directly onto packet slots. Core is the always-visible slot. Procedural is task-similarity retrieval. Verbatim is raw provenance. The assembler needs stable, queryable tier membership instead of ad-hoc conventions on the calling side.
+MIRIX's tier taxonomy maps directly onto packet slots. Core is the always-visible slot. Procedural is task-similarity retrieval, a different ranking logic from fact-similarity. Verbatim is raw provenance. The assembler needs stable, queryable tier membership instead of ad-hoc conventions on the calling side. The split itself is the field's load-bearing decision: every serious system keeps raw experience separate from distilled meaning, and second-brain already has that shape, intake chunks as the episodic tier with evidence back-references, notes and entities as the semantic tier. Tiers extend the split, they do not rework it. The verbatim rationale is paraphrase destruction: addresses, keys, and identifiers are only correct when stored and returned exactly, so they need an immutable vault (MIRIX's Knowledge Vault).
 
 ### Mechanics vs judgment
 
@@ -195,7 +201,7 @@ Effort: large. Latest polish. Detection is mechanical, labeling is a new dream p
 
 ### Why
 
-The cross-thread digest needs cluster-level handles: "what is this group of records about". Node-level search cannot answer that. Label propagation over the relation tables gives the assembler stable group memberships, and a summarization phase gives each group a name and description.
+The cross-thread digest needs cluster-level handles: "what is this group of records about". Node-level search cannot answer that. Label propagation over the relation tables gives the assembler stable group memberships, and a summarization phase gives each group a name and description. This is the reflection lineage in full: Generative Agents abstract upward once accumulated importance crosses a threshold, and the dream cycle is second-brain's descendant of that step.
 
 ### Mechanics vs judgment
 
@@ -233,3 +239,7 @@ The list order above is the ship order, lowest-hanging first:
 6. Communities (large, new background phase)
 
 Items 1 through 3 are pure mechanics and share the counter-field design. Item 4 and item 5 both touch the search filters and the tool schemas, so sequence 4 before 5 or land their filter plumbing together. Item 6 depends on nothing above and can proceed in parallel, but it inherits value from items 1 through 3 because importance signals make community selection meaningful.
+
+## Further reading
+
+Full ontology report behind this backlog: `/tmp/memory-ontologies/index.html`. Sections 2 to 4 carry the system families, the retrieval toolbox, and the six ontology decisions with reasoning.

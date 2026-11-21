@@ -7,9 +7,10 @@ still open.
 
 ## What exists today
 
-- `packages/pi-second-brain` ships twelve `memory_*` tools as idiomatic Pi
+- `packages/pi-second-brain` ships thirteen `memory_*` tools as idiomatic Pi
   extension files, a typed graph library (`lib/graph.ts`), TypeBox schemas with
-  parameter descriptions, and a storage bridge (`lib/bridge.ts`).
+  parameter descriptions, and a storage bridge (`lib/bridge.ts`). `memory_cite`
+  records agent-declared citation IDs once per Pi turn without read-set validation.
 - The bridge resolves storage in order: injected instance, injected config,
   `secondBrain` key in Pi settings. Secrets accept literal, `$NAME`, `!command`.
 - Tool decoration follows the tool-design skill: one-line `promptSnippet` per

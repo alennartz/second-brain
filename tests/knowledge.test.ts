@@ -154,6 +154,24 @@ describe("KnowledgeGraph", () => {
     expect(JSON.stringify(result)).not.toMatch(/lease_token|lease_expires|attempt_count|next_attempt/);
     await expect(g.getEvidence({ ids: ["note:nope"] })).rejects.toThrow("Invalid getEvidence input");
   }));
+  test("records citations and exposes counts on graph and raw evidence results", () => run(async (g, storage) => {
+    const note = await g.storeNode({ kind: "note", content: "Citation evidence" });
+    const entity = await g.storeNode({ kind: "entity", name: "Ada", type: "person" });
+    const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
+    await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
+    const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+    const chunkId = batch!.chunks[0]!.id;
+    await storage.completeIntakeBatch(batch!.lease_token);
+    const at = "2026-11-21T12:00:00.000Z";
+
+    expect(await g.recordCitations([note.id, edge.edge!.id, chunkId], at)).toBe(3);
+    expect(await g.getNode({ id: note.id })).toMatchObject({ citationCount: 1, lastCitedAt: at });
+    const search = await g.searchMemory({ query: "Citation" });
+    expect(search.notes.find(record => record.id === note.id)).toMatchObject({ citationCount: 1, lastCitedAt: at });
+    expect(Value.Check(searchMemoryOutput, search)).toBe(true);
+    expect((await g.exploreGraph({ id: note.id })).edges).toContainEqual(expect.objectContaining({ id: edge.edge!.id, citationCount: 1, lastCitedAt: at }));
+    expect((await g.getEvidence({ ids: [chunkId] })).chunks[0]).toMatchObject({ id: chunkId, citation_count: 1, last_cited_at: at });
+  }));
   test("explores graph neighbors and includes canonical edge IDs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const e = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
@@ -181,28 +199,32 @@ describe("KnowledgeGraph", () => {
     await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     expect(await g.findUnlinkedCooccurrences({})).toEqual([]);
   }));
-  test("merges identities, repoints edges, removes self edges and deduplicates collisions", () => run(async g => {
+  test("merges identities and preserves citation counters on surviving records", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("A. Lovelace")), c = await g.storeNode(entity("Grace"));
     await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
-    await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: c.id });
-    await g.storeEdge({ fromId: b.id, edgeType: "knows", toId: c.id });
+    const edgeAC = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: c.id });
+    const edgeBC = await g.storeEdge({ fromId: b.id, edgeType: "knows", toId: c.id });
+    const firstAt = "2026-11-21T12:00:00.000Z", secondAt = "2026-11-21T13:00:00.000Z";
+    await g.recordCitations([a.id, edgeAC.edge!.id], firstAt);
+    await g.recordCitations([b.id, edgeBC.edge!.id], secondAt);
     const result = await g.mergeNodes({ survivorId: a.id, loserIds: [b.id], survivorFields: { name: "Ada Lovelace" } });
-    expect(result.survivor.id).toBe(a.id);
-    expect(result.survivor.name).toBe("Ada Lovelace");
+    expect(result.survivor).toMatchObject({ id: a.id, name: "Ada Lovelace", citationCount: 2, lastCitedAt: secondAt });
     expect(await g.getNode({ id: b.id })).toBeUndefined();
-    expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(1);
+    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: edgeAC.edge!.id, citationCount: 2, lastCitedAt: secondAt }));
   }));
   test("rejects an invalid identity merge atomically", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     await expect(g.mergeNodes({ survivorId: a.id, loserIds: [b.id, "entity:missing"] })).rejects.toThrow();
     expect(await g.getNode({ id: b.id })).toEqual(b);
   }));
-  test("merges edges for one ordered pair and preserves survivor identity", () => run(async g => {
+  test("merges edges for one ordered pair and preserves citation counters", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const first = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const second = await g.storeEdge({ fromId: a.id, edgeType: "met", toId: b.id });
+    const at = "2026-11-21T12:00:00.000Z";
+    await g.recordCitations([first.edge!.id, second.edge!.id], at);
     const merged = await g.mergeEdges({ survivorId: first.edge!.id, loserIds: [second.edge!.id], context: "reconciled" });
-    expect(merged.survivor.id).toBe(first.edge!.id);
+    expect(merged.survivor).toMatchObject({ id: first.edge!.id, citationCount: 2, lastCitedAt: at });
     expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(1);
   }));
   test("rejects edge merges with a different ordered pair without deleting edges", () => run(async g => {
@@ -219,12 +241,14 @@ describe("KnowledgeGraph", () => {
     expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(0);
     expect(await g.getNode({ id: b.id })).toEqual(b);
   }));
-  test("globally renames edge types and merges collisions", () => run(async g => {
+  test("globally renames edge types and preserves citation counters on collisions", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
-    await g.storeEdge({ fromId: a.id, edgeType: "met", toId: b.id });
-    await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
+    const renamedEdge = await g.storeEdge({ fromId: a.id, edgeType: "met", toId: b.id });
+    const survivor = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
+    const at = "2026-11-21T12:00:00.000Z";
+    await g.recordCitations([renamedEdge.edge!.id, survivor.edge!.id], at);
     expect(await g.renameEdgeType({ fromType: "met", toType: "knows" })).toMatchObject({ renamed: 1, merged: 1 });
-    expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(1);
+    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: survivor.edge!.id, citationCount: 2, lastCitedAt: at }));
   }));
   test("bound knowledge functions return schema-valid structured results", () => run(async g => {
     const result = await g.storeNode(entity("Ada"));
@@ -280,7 +304,7 @@ describe("KnowledgeGraph", () => {
     expect(Value.Check(storeNodeOutput, result)).toBe(true);
   }));
   test("registers one extension file per knowledge tool for pi discovery", () => {
-    const names = ["memory_search", "memory_get_node", "memory_explore", "memory_store_node", "memory_store_edge", "memory_update_node", "memory_find_similar", "memory_suggest_edges", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type"];
+    const names = ["memory_search", "memory_get_node", "memory_explore", "memory_store_node", "memory_store_edge", "memory_update_node", "memory_find_similar", "memory_suggest_edges", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];
     for (const name of names) {
       const kebab = name.replace(/_/g, "-");
       const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
@@ -289,12 +313,12 @@ describe("KnowledgeGraph", () => {
   });
   test("mutation tools declare sequential execution; read tools stay parallel", async () => {
     const readTools = ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_suggest_edges"];
-    const mutationTools = ["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type"];
+    const mutationTools = ["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];
     for (const name of [...mutationTools, ...readTools]) {
       const kebab = name.replace(/_/g, "-");
       const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
       const captured: Array<{ name: string; executionMode?: string }> = [];
-      const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}) };
+      const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}), on: () => {} };
       const extension = await import(file);
       await extension.default(pi);
       const definition = captured[0];

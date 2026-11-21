@@ -360,10 +360,6 @@ describe("SDK-backed agent runtime seam", () => {
       provider: model.provider,
       models: [{ id: model.model, name: "Agent Runtime Deterministic", reasoning: true }],
     });
-    faux.setResponses([
-      fauxAssistantMessage(fauxToolCall("memory_store_node", { kind: "entity", name: "Ada", type: "person" })),
-      fauxAssistantMessage("stored"),
-    ]);
     let storage: Storage | undefined;
     try {
       const modelRuntime = await ModelRuntime.create({
@@ -378,6 +374,13 @@ describe("SDK-backed agent runtime seam", () => {
       modelRuntime.registerNativeProvider(faux.provider);
       storage = createEmbeddedStorage({ dbPath: join(dbRoot, "brain.surreal"), embeddingDimensions: 3, embedder: new EmbedderStub(() => [1, 0, 0]) });
       await storage.init();
+      const citedNode = await storage.createNode({ kind: "entity", name: "Known", type: "concept" });
+      faux.setResponses([
+        fauxAssistantMessage(fauxToolCall("memory_store_node", { kind: "entity", name: "Ada", type: "person" })),
+        fauxAssistantMessage(fauxToolCall("memory_get_node", { id: citedNode.id })),
+        fauxAssistantMessage(fauxToolCall("memory_cite", { ids: [citedNode.id, citedNode.id] })),
+        fauxAssistantMessage("stored"),
+      ]);
       injectSecondBrainStorage(storage);
       const runtime = createSdkAgentRuntime({
         modelRuntime,
@@ -391,7 +394,7 @@ describe("SDK-backed agent runtime seam", () => {
         model,
         systemPrompt: "Use only the knowledge tools.",
         prompt: "Store Ada as a person.",
-        toolNames: ["memory_store_node", "memory_get_node"],
+        toolNames: ["memory_store_node", "memory_get_node", "memory_cite"],
       }));
 
       expect(result.settled).toBe(true);
@@ -400,6 +403,9 @@ describe("SDK-backed agent runtime seam", () => {
       const id = (stored?.structuredContent as { id?: string } | undefined)?.id;
       expect(id).toMatch(/^entity:/);
       expect(await storage.getNode(id!)).toMatchObject({ freshnessAt: "2026-01-02T03:00:00+02:00" });
+      const citation = result.toolResults.find(toolResult => toolResult.toolName === "memory_cite");
+      expect(citation?.structuredContent).toEqual({ available: true, recorded: 1 });
+      expect(await storage.getNode(citedNode.id)).toMatchObject({ citationCount: 1 });
     } finally {
       await storage?.close().catch(() => undefined);
       await rm(directory, { recursive: true, force: true });

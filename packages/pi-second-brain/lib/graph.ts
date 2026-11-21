@@ -3,7 +3,7 @@ import { maxTimestamp } from "../../../src/core/timestamps.ts";
 import type { TSchema } from "@sinclair/typebox";
 import {
   exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput,
-  removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput,
+  recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput,
   type StoreNodeInput,
 } from "./schemas.ts";
 import type { EdgeId, EdgeRecord, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
@@ -22,7 +22,7 @@ export type RenameEdgeTypeResult = { renamed: number; merged: number };
 export type EmbeddedEdge = { id: EdgeId; other: NodeId; edgeType: string };
 export type NodeView = NodeRecord & { inbound: readonly EmbeddedEdge[]; outbound: readonly EmbeddedEdge[] };
 export type GraphResult = { entities: readonly NodeView[]; notes: readonly NodeView[]; edges: readonly EdgeRecord[] };
-export type UnprocessedView = { id: string; intake_id: string; chunk_index: number; total_chunks: number; content: string; source: string; hints: string[]; created_at?: string; captured_at?: string };
+export type UnprocessedView = { id: string; intake_id: string; chunk_index: number; total_chunks: number; content: string; source: string; hints: string[]; created_at?: string; captured_at?: string; citation_count?: number; last_cited_at?: string };
 export type SearchResult = GraphResult & { unprocessed: readonly UnprocessedView[] };
 export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedNoteIds: readonly NodeId[] };
 
@@ -38,6 +38,7 @@ export type KnowledgeFunctions = {
   exploreGraph(input: { id: NodeId; depth?: number; limit?: number }): Promise<GraphResult>;
   findSimilar(input: { id: NodeId; limit?: number }): Promise<GraphResult>;
   findUnlinkedCooccurrences(input: { limit?: number }): Promise<readonly Cooccurrence[]>;
+  recordCitations(ids: readonly string[], at: string): Promise<number>;
   mergeNodes(input: { survivorId: NodeId; loserIds: readonly NodeId[]; survivorFields?: NodeFields }): Promise<MergeNodesResult>;
   mergeEdges(input: { survivorId: EdgeId; loserIds: readonly EdgeId[]; context?: string }): Promise<MergeEdgesResult>;
   removeEdge(input: { id: EdgeId }): Promise<RemovedEdgeResult>;
@@ -72,8 +73,8 @@ function embedEdges(id: NodeId, edges: readonly EdgeRecord[]): Pick<NodeView, "i
 function projectNode(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
   // Source stays stored; evidence chunk IDs are surfaced for provenance and evidence retrieval.
   const { source, ...record } = node;
-  const { id, content, summary, evidence, name, type, description, freshnessAt } = record;
-  return { ...Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt }).filter(([, v]) => v !== undefined)), ...embedEdges(id, edges) } as unknown as NodeView;
+  const { id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt } = record;
+  return { ...Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt }).filter(([, v]) => v !== undefined)), ...embedEdges(id, edges) } as unknown as NodeView;
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
@@ -151,12 +152,17 @@ export async function getNode(storage: Storage, input: { id: NodeId }): Promise<
   return projectNode(node, await storage.getEdgesForNodes([node.id]));
 }
 
+export async function recordCitations(storage: Storage, ids: readonly string[], at: string): Promise<number> {
+  assertValid(recordCitationsInput, "recordCitations", { ids });
+  return storage.recordCitations([...new Set(ids)], at);
+}
+
 export async function getEvidence(storage: Storage, input: { ids: readonly string[] }): Promise<{ chunks: readonly Record<string, unknown>[] }> {
   assertValid(getEvidenceInput, "getEvidence", input);
   const records = await storage.getIntakeChunks(input.ids);
   const order = new Map(input.ids.map((id, index) => [id, index]));
   const chunks = records
-    .map(record => ({ id: record.id, intake_id: record.intake_id, chunk_index: record.chunk_index, total_chunks: record.total_chunks, content: record.content, source: record.source, hints: [...record.hints], state: record.state, ...(record.captured_at ? { captured_at: record.captured_at } : {}) }))
+    .map(record => ({ id: record.id, intake_id: record.intake_id, chunk_index: record.chunk_index, total_chunks: record.total_chunks, content: record.content, source: record.source, hints: [...record.hints], state: record.state, ...(record.captured_at ? { captured_at: record.captured_at } : {}), ...(record.citation_count === undefined ? {} : { citation_count: record.citation_count }), ...(record.last_cited_at === undefined ? {} : { last_cited_at: record.last_cited_at }) }))
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   return { chunks };
 }
@@ -169,7 +175,7 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
   const found = result.nodes.slice(0, limit);
   return {
     ...graphView(found, await storage.getEdgesForNodes(found.map(node => node.id))),
-    unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}) }) as UnprocessedView),
+    unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at, citation_count, last_cited_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}), ...(citation_count === undefined ? {} : { citation_count }), ...(last_cited_at === undefined ? {} : { last_cited_at }) }) as UnprocessedView),
   };
 }
 
@@ -220,6 +226,8 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
     for (const loser of losers) if (loser.id.split(":")[0] !== survivor.id.split(":")[0]) throw new Error("Cannot merge different node kinds");
     validateFields(survivor, input.survivorFields ?? {});
     const freshnessAt = maxTimestamp([survivor.freshnessAt, ...losers.map(node => node.freshnessAt)]);
+    const citationCount = [survivor, ...losers].reduce((total, node) => total + (node.citationCount ?? 0), 0);
+    const lastCitedAt = maxTimestamp([survivor.lastCitedAt, ...losers.map(node => node.lastCitedAt)]);
     const allEdges = new Map<string, EdgeRecord>();
     for (const id of [input.survivorId, ...input.loserIds]) for (const edge of [...await tx.getIncomingEdges(id), ...await tx.getOutgoingEdges(id)]) allEdges.set(edge.id, edge);
     const loserIds = new Set(input.loserIds);
@@ -233,7 +241,10 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
       if (previous) {
         const context = [...new Set([previous.context, edge.context].filter(Boolean))].join("\n");
         const edgeFreshness = maxTimestamp([previous.freshnessAt, edge.freshnessAt]);
-        if (context || edgeFreshness) { await tx.updateEdgeFields(previous.id, { ...(context ? { context } : {}), ...(edgeFreshness ? { freshnessAt: edgeFreshness } : {}) }); relationships.set(key, { ...previous, ...(context ? { context } : {}), ...(edgeFreshness ? { freshnessAt: edgeFreshness } : {}) }); }
+        const edgeCitationCount = (previous.citationCount ?? 0) + (edge.citationCount ?? 0);
+        const edgeLastCitedAt = maxTimestamp([previous.lastCitedAt, edge.lastCitedAt]);
+        const fields = { ...(context ? { context } : {}), ...(edgeFreshness ? { freshnessAt: edgeFreshness } : {}), ...(edgeCitationCount ? { citationCount: edgeCitationCount } : {}), ...(edgeLastCitedAt ? { lastCitedAt: edgeLastCitedAt } : {}) };
+        if (Object.keys(fields).length) { await tx.updateEdgeFields(previous.id, fields); relationships.set(key, { ...previous, ...fields }); }
         await tx.deleteEdge(edge.id);
         continue;
       }
@@ -241,7 +252,8 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
       if (from !== edge.from || to !== edge.to) retained = (await tx.updateEdgeFields(edge.id, { in: from, out: to }))!;
       relationships.set(key, retained);
     }
-    const updated = Object.keys(input.survivorFields ?? {}).length || freshnessAt !== survivor.freshnessAt ? (await tx.updateNodeFields(survivor.id, input.survivorFields ?? {}, freshnessAt ? { freshnessAt } : undefined))! : survivor;
+    const survivorFields = { ...(input.survivorFields ?? {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}) };
+    const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? (await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined))! : survivor;
     for (const id of input.loserIds) await tx.deleteNode(id);
     return { survivor: projectNode(updated, await tx.getEdgesForNodes([survivor.id])), removedIds: input.loserIds };
   });
@@ -256,7 +268,10 @@ export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; 
     if (losers.some(edge => edge.from !== survivor.from || edge.to !== survivor.to)) throw new Error("Edges require the same ordered pair");
     const context = input.context ?? [...new Set([survivor.context, ...losers.map(e => e.context)].filter(Boolean))].join("\n");
     const freshnessAt = maxTimestamp([survivor.freshnessAt, ...losers.map(edge => edge.freshnessAt)]);
-    const updated = context || freshnessAt ? (await tx.updateEdgeFields(survivor.id, { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}) }))! : survivor;
+    const citationCount = [survivor, ...losers].reduce((total, edge) => total + (edge.citationCount ?? 0), 0);
+    const lastCitedAt = maxTimestamp([survivor.lastCitedAt, ...losers.map(edge => edge.lastCitedAt)]);
+    const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}) };
+    const updated = Object.keys(fields).length ? (await tx.updateEdgeFields(survivor.id, fields))! : survivor;
     for (const edge of losers) await tx.deleteEdge(edge.id);
     return { survivor: updated, removedIds: input.loserIds };
   });
@@ -284,7 +299,10 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
         const survivor = collisions[0]!;
         const context = [...new Set([survivor.context, edge.context].filter(Boolean))].join("\n");
         const freshnessAt = maxTimestamp([survivor.freshnessAt, edge.freshnessAt]);
-        if (context || freshnessAt) await tx.updateEdgeFields(survivor.id, { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}) });
+        const citationCount = (survivor.citationCount ?? 0) + (edge.citationCount ?? 0);
+        const lastCitedAt = maxTimestamp([survivor.lastCitedAt, edge.lastCitedAt]);
+        const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}) };
+        if (Object.keys(fields).length) await tx.updateEdgeFields(survivor.id, fields);
         await tx.deleteEdge(edge.id);
         merged++;
       } else await tx.updateEdgeFields(edge.id, { edge_type: input.toType });
@@ -341,6 +359,7 @@ export function bindKnowledge(storage: Storage, context?: KnowledgeContext): Kno
     exploreGraph: input => exploreGraph(storage, input),
     findSimilar: input => findSimilar(storage, input),
     findUnlinkedCooccurrences: input => findUnlinkedCooccurrences(storage, input),
+    recordCitations: (ids, at) => recordCitations(storage, ids, at),
     mergeNodes: input => mergeNodes(storage, input),
     mergeEdges: input => mergeEdges(storage, input),
     removeEdge: input => removeEdge(storage, input),

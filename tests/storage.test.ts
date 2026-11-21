@@ -97,6 +97,41 @@ describe("Storage graph boundary", () => {
     });
   });
 
+  test("records unique citations on nodes, edges, and processed document chunks", async () => {
+    await withStorage(async ({ storage }) => {
+      const noteRecord = await storage.createNode(note("Citation target"));
+      const entityRecord = await storage.createNode(entity("Ada"));
+      const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
+      await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
+      const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+      const chunkId = batch!.chunks[0]!.id;
+      await storage.completeIntakeBatch(batch!.lease_token);
+      const firstAt = "2026-11-21T12:00:00.000Z";
+
+      expect(await storage.recordCitations([noteRecord.id, noteRecord.id, entityRecord.id, edgeRecord.id, chunkId, "note:missing"], firstAt)).toBe(4);
+      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
+      expect(await storage.getNode(entityRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
+      expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
+      expect((await storage.getIntakeChunks([chunkId]))[0]).toMatchObject({ state: "processed", citation_count: 1, last_cited_at: firstAt });
+
+      const secondAt = "2026-11-21T13:00:00.000Z";
+      expect(await storage.recordCitations([noteRecord.id, edgeRecord.id], secondAt)).toBe(2);
+      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 2, lastCitedAt: secondAt });
+      expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ citationCount: 2, lastCitedAt: secondAt });
+      expect(await storage.recordCitations([noteRecord.id], firstAt)).toBe(1);
+      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 3, lastCitedAt: secondAt });
+    });
+  });
+
+  test("preserves concurrent citation increments", async () => {
+    await withStorage(async ({ storage }) => {
+      const target = await storage.createNode(note("Concurrent citation target"));
+      const at = "2026-11-21T12:00:00.000Z";
+      await Promise.all(Array.from({ length: 8 }, () => storage.recordCitations([target.id], at)));
+      expect(await storage.getNode(target.id)).toMatchObject({ citationCount: 8, lastCitedAt: at });
+    });
+  });
+
   test("updates fields without replacing unrelated state and re-embeds searchable text", async () => {
     await withStorage(async ({ storage, embedder }) => {
       const created = await storage.createNode(note("Original text", "cli"));
@@ -148,7 +183,7 @@ describe("Storage graph boundary", () => {
   test("ranks notes matching both lexical and vector signals above single-signal notes", async () => {
     await withStorage(
       async ({ storage }) => {
-        const both = await storage.createNode(note("alpha north evidence"));
+        const both = await storage.createNode(note("alpha alpha north evidence"));
         const lexicalOnly = await storage.createNode(note("alpha glossary unrelated", "south"));
         const vectorOnly = await storage.createNode(note("plain filler words", "north"));
         const found = await storage.searchCandidates("alpha", 5);
@@ -158,9 +193,11 @@ describe("Storage graph boundary", () => {
         expect(ids).toContain(vectorOnly.id);
       },
       (text) => {
-        if (text.includes("alpha") || text.includes("north")) return [1, 0, 0];
-        if (text.includes("beta")) return [0, 1, 0];
-        return [0, 0, 1];
+        if (text === "alpha" || text.includes("alpha alpha")) return [1, 0, 0];
+        if (text.includes("plain filler words")) return [0.6, 0.8, 0];
+        if (text.includes("alpha glossary")) return [0, 1, 0];
+        if (text.includes("beta")) return [0, 0, 1];
+        return [0.4, 0.4, 0.2];
       },
       undefined,
       { noteChunkChars: 200 },

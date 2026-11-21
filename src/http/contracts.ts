@@ -58,6 +58,7 @@ export interface RecallEvidenceStore {
   getNode(id: string): Promise<Record<string, unknown> | undefined>;
   getEdge(id: string): Promise<Record<string, unknown> | undefined>;
   getUnprocessed(id: string): Promise<Record<string, unknown> | undefined>;
+  recordCitations(ids: readonly string[], at: string): Promise<number>;
 }
 export interface RecallAnswerSource {
   run(question: string, signal?: AbortSignal, hints?: readonly string[]): Promise<{
@@ -65,12 +66,28 @@ export interface RecallAnswerSource {
     nodeIds?: readonly string[]; edgeIds?: readonly string[]; unprocessedIds?: readonly string[];
   }>;
 }
-export function createRecallService(_workflow: RecallAnswerSource, _storage: RecallEvidenceStore): {
-  recall(request: RecallBody): Promise<RecallResponse>;
-} {
+export type RecallServiceOptions = {
+  clock?: () => Date;
+  onCitationError?: (error: unknown) => void;
+};
+export function createRecallService(
+  workflow: RecallAnswerSource,
+  storage: RecallEvidenceStore,
+  options: RecallServiceOptions = {},
+): { recall(request: RecallBody): Promise<RecallResponse> } {
+  const clock = options.clock ?? (() => new Date());
+  const onCitationError = options.onCitationError ?? (error => console.error("Recall citation counters could not be saved", error));
   return { async recall(request) {
-    const result = await _workflow.run(request.question, undefined, request.hints);
+    const result = await workflow.run(request.question, undefined, request.hints);
     const nodeIds = result.nodeIds ?? [], edgeIds = result.edgeIds ?? [], unprocessedIds = result.unprocessedIds ?? [];
+    const citationIds = [...new Set([...nodeIds, ...edgeIds, ...unprocessedIds])];
+    if (citationIds.length) {
+      try {
+        await storage.recordCitations(citationIds, clock().toISOString());
+      } catch (error) {
+        onCitationError(error);
+      }
+    }
     if (!nodeIds.length && !edgeIds.length && !unprocessedIds.length) return { answer: result.answer, context: null };
     async function resolve(ids: readonly string[], read: (id: string) => Promise<Record<string, unknown> | undefined>) {
       const records = await Promise.all(ids.map(id => read(id)));
@@ -80,9 +97,9 @@ export function createRecallService(_workflow: RecallAnswerSource, _storage: Rec
       };
     }
     const [nodes, edges, unprocessed] = await Promise.all([
-      resolve(nodeIds, id => _storage.getNode(id)),
-      resolve(edgeIds, id => _storage.getEdge(id)),
-      resolve(unprocessedIds, id => _storage.getUnprocessed(id)),
+      resolve(nodeIds, id => storage.getNode(id)),
+      resolve(edgeIds, id => storage.getEdge(id)),
+      resolve(unprocessedIds, id => storage.getUnprocessed(id)),
     ]);
     if (nodes.missing || edges.missing || unprocessed.missing) return { answer: result.answer, context: null };
     return { answer: result.answer, context: { nodes: nodes.records, edges: edges.records, unprocessed: unprocessed.records } };

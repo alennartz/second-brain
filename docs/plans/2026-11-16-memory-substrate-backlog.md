@@ -1,7 +1,7 @@
 # Memory Substrate Backlog
 
 Date: 2026-11-16
-Status: backlog. No item here is implemented. Each item records intent, mechanics, code anchors, and open questions.
+Status: item 1 implemented; items 2-6 remain backlog. Each item records intent, mechanics, code anchors, and open questions.
 
 ## Context
 
@@ -13,7 +13,7 @@ p-agents builds a persistent agent on pi-durable with second-brain as its memory
 4. the thread's handoff note
 5. a cross-thread digest
 
-Second-brain's retrieval lacks three inputs this assembler needs. Rankings are time-blind: fusion is RRF over BM25 and cosine only, and `freshness_at` is never a ranking input. There is no supersession concept: corrections coexist as equals, dream deduplication deletes losers, and `updateNodeFields` overwrites in place. No usage or importance signals exist: recall citations are validated and then discarded (src/workflows/workflows.ts:196-207).
+The remaining retrieval gaps are time-blind rankings, no supersession concept, and no general access signals. Rankings use RRF over BM25 and cosine; `freshness_at` is not a ranking input. Corrections coexist as equals, dream deduplication deletes losers, and `updateNodeFields` overwrites in place. Item 1 now persists recall citations as the first importance signal. Item 3 will add counters for direct reads and other access paths.
 
 The six items below close those gaps. Field references: Zep bi-temporal invalidation, MIRIX tier taxonomy with a verbatim knowledge vault, ReCAP importance accumulation, and the 2026 survey's five memory operations (store, retrieve, update, compress, forget). Second-brain has the first two only. This backlog adds update and forget, and the signals that make selection deliberate.
 
@@ -42,31 +42,31 @@ This backlog serves two consumers that must coexist. p-agents assembles groundin
 
 ## 1. Persist recall citations
 
-Effort: small. Lowest-hanging fruit. Seed of every importance signal.
+Status: implemented. Effort: small to medium. First importance signal.
 
 ### Why
 
-The assembler ranks candidates partly by importance. Second-brain generates no importance signal today. The recall workflow already collects the exact evidence needed: `answerRecall` validates each citation ID against the session's read-tool results, then discards them (src/workflows/workflows.ts:186-207, runtime run at :210). Persisting those IDs as increments gives per-node hit counts and last-hit times. No LLM, no schema upheaval.
+The assembler ranks candidates partly by importance. The recall workflow already collects the needed evidence: `answerRecall` validates citation IDs against the session's read-tool results (src/workflows/workflows.ts:166-222). Server recall then discarded those IDs. Direct Pi sessions expose raw tools but have no structured answer submission.
 
 ### Mechanics vs judgment
 
-All mechanics. On recall completion, write increments for each cited node and edge ID: `hit_count` += 1, `last_hit_at` = completion time. One new storage mutation, called from the workflow after `answerRecall` returns. The intake pipeline property is untouched: recall reads do not mutate graph content.
+Storage writes `citation_count` and `last_cited_at` on notes, entities, edges, and document chunks. It counts each unique ID once per server answer or Pi turn. An edge citation does not count its endpoint nodes. Processed document chunks count when cited through `memory_get_evidence`.
+
+Server recall keeps its existing read-result validation. HTTP `/recall` uses the same service and counters. Direct Pi sessions get a `memory_cite` tool. Its citations are agent-declared and are not checked against that session's read history. Both paths write best-effort. Merges sum counters into survivors and preserve the latest citation time. Raw reads that the agent does not submit remain for item 3.
 
 ### Code anchors
 
-- src/workflows/workflows.ts:186-207 (citation collection and validation), :210 (recall run)
-- src/storage/storage.ts (add `recordHits` to the interface)
-- src/storage/embedded.ts (implementation: merge counter fields on note/entity rows, tables are schemaless)
-- src/core/types.ts (expose counts on NodeRecord and EdgeRecord)
-- src/application/composition.ts (wire the storage method into workflow dependencies)
+- src/workflows/workflows.ts (server citation collection and validation)
+- src/http/contracts.ts (recall citation persistence and live evidence)
+- src/storage/storage.ts and src/storage/embedded.ts (citation mutation and counter fields)
+- src/storage/schema.ts and src/core/types.ts (counter persistence and projections)
+- src/application/composition.ts (HTTP field mapping and storage wiring)
+- packages/pi-second-brain/extensions/memory-cite.ts and lib/citation-turn.ts (raw-Pi declarations and per-turn deduplication)
+- packages/pi-second-brain/lib/graph.ts and lib/schemas.ts (tool surface and output contracts)
 
-### Open questions
+### Boundary
 
-- Count citations of unprocessed evidence chunks (`intake_chunk` IDs) too, or nodes and edges only?
-- Count an edge citation on its endpoint nodes as well, or track edges separately?
-- Deduplicate repeated IDs within one answer, or count each mention?
-- Do direct-tool reads (memory_get_node from a calling agent) count as hits? That question belongs to item 3; keep item 1 scoped to recall citations.
-- Count citations from HTTP `/recall` answers (the mobile path) on the same counter surface? The recall workflow emits the same citation IDs over both boundaries (src/http/server.ts:53), so one increment path serves both.
+Server citations must come from successful reads in that recall run. Raw-Pi citations rely on the agent to submit supported IDs. Treat both as usage signals, not audit records.
 
 ## 2. Recency-fused retrieval
 
@@ -107,15 +107,15 @@ Effort: medium. Storage design is small. Caller wiring is incremental.
 
 ### Why
 
-Item 1 counts recall citations only. The assembler needs a uniform counter surface: per-node and per-edge access counts, mention frequency, last-accessed time. ReCAP-style importance accumulation reads these fields. Mention frequency doubles as a retrieval input: Zep reranks by it, boosting records the conversation keeps touching. Generative Agents rate importance with a model, but the cheap versions come first: counts need no model calls. Direct-tool callers also read nodes: the pi package extensions and the p-agents bridge. Design the storage fields once, wire callers incrementally.
+Item 1 counts explicit citations from server recall and raw-Pi `memory_cite` declarations. It does not count reads that an agent does not submit. Item 3 adds separate access signals: access counts, mention frequency, and last-accessed time. ReCAP-style importance accumulation reads these fields. Mention frequency doubles as a retrieval input: Zep reranks by it, boosting records the conversation keeps touching. Generative Agents rate importance with a model, but the cheap versions come first: counts need no model calls. Direct-tool callers also read nodes: the pi package extensions and the p-agents bridge. Design the storage fields once, wire callers incrementally.
 
 ### Mechanics vs judgment
 
-All mechanics in second-brain. New counter fields and one mutation, `recordAccess(ids, kind, at)`, exposed on the Storage interface. Callers:
+All mechanics in second-brain. Add `access_count` and `last_accessed_at`, separate from Item 1's citation fields, plus one mutation: `recordAccess(ids, kind, at)`. Callers:
 
-- recall citations (item 1 becomes the first caller)
 - memory_get_node and memory_explore reads at the bridge level
 - direct reads through the pi package tools
+- HTTP `/search`, graph lookup, and refresh results
 
 Deciding what the counts mean for selection is assembler policy on the p-agents side. Second-brain stores and increments, it does not score.
 
@@ -130,7 +130,7 @@ Deciding what the counts mean for selection is assembler policy on the p-agents 
 
 - Which reads count: get_node only, explore traversals, find_similar results, HTTP graph refresh and `/search` hits? Mobile usage arrives only through HTTP, so if those reads stay uncounted, the mobile use case generates no importance signal.
 - Write amplification: every read becomes a write. Batch increments, defer them, or accept the cost at current scale?
-- One counter per record kind or separate counters per access channel (recall citation, tool read, API read)?
+- One access counter per record or separate counters per channel (direct read, search exposure, graph refresh, API read)?
 - Do the counters join `dream_age` as pipeline-visible state, or stay retrieval-only?
 - A later, model-rated importance field (Generative Agents rates 1 to 10) alongside raw counts, written by a background phase? Counts first, rating only if counts underperform.
 
@@ -244,14 +244,14 @@ Judgment: labeling and summarization. A fourth dream phase follows the existing 
 
 The list order above is the ship order, lowest-hanging first:
 
-1. Persist recall citations (small)
+1. Persist recall citations (complete)
 2. Recency-fused retrieval (small to medium)
 3. Usage and access counters (medium, incremental wiring)
 4. Supersession (large, schema work gates mechanics)
 5. Tier separation (medium, reuses the verbatim surface)
 6. Communities (large, new background phase)
 
-Items 1 through 3 are pure mechanics and share the counter-field design. Item 4 and item 5 both touch the search filters and the tool schemas, so sequence 4 before 5 or land their filter plumbing together. Item 6 depends on nothing above and can proceed in parallel, but it inherits value from items 1 through 3 because importance signals make community selection meaningful.
+Items 1 through 3 are pure mechanics. Items 1 and 3 share the counter fields but record different events. Item 4 and item 5 both touch search filters and tool schemas, so sequence 4 before 5 or land their filter plumbing together. Item 6 depends on nothing above and can proceed in parallel, but it inherits value from items 1 through 3 because importance signals make community selection meaningful.
 
 ## Further reading
 

@@ -22,7 +22,7 @@ import type {
  */
 export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedNoteIds: readonly NodeId[] };
 export type MutationContext = { freshnessAt?: Timestamp };
-export type EdgeUpdateFields = { context?: string; edge_type?: string; in?: NodeId; out?: NodeId; freshnessAt?: Timestamp };
+export type EdgeUpdateFields = { context?: string; edge_type?: string; in?: NodeId; out?: NodeId; freshnessAt?: Timestamp; citationCount?: number; lastCitedAt?: Timestamp };
 
 export interface StorageTransaction {
   createNode(input: NewNode, context?: MutationContext): Promise<NodeRecord>;
@@ -51,6 +51,8 @@ export interface Storage {
   countNodes(): Promise<number>;
   selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<readonly NodeRecord[]>;
   incrementDreamAge(nodeIds: readonly NodeId[]): Promise<void>;
+  /** Records citations for existing supported record IDs and returns the number updated. */
+  recordCitations(ids: readonly string[], at: Timestamp): Promise<number>;
   withTransaction<T>(operation: (transaction: StorageTransaction) => Promise<T>): Promise<T>;
   init(): Promise<void>;
   close(): Promise<void>;
@@ -103,6 +105,7 @@ export class StorageStub implements Storage {
   async countNodes(): Promise<number> { throw new Error("not implemented"); }
   async selectDreamBatch(_kind: "entity" | "all" | "note", _limit: number): Promise<readonly NodeRecord[]> { throw new Error("not implemented"); }
   async incrementDreamAge(_nodeIds: readonly NodeId[]): Promise<void> { throw new Error("not implemented"); }
+  async recordCitations(_ids: readonly string[], _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
   async updateEdgeFields(_id: EdgeId, _fields: EdgeUpdateFields): Promise<EdgeRecord | undefined> { throw new Error("not implemented"); }
   async getEdgesByType(_edgeType: string): Promise<readonly EdgeRecord[]> {
     throw new Error("not implemented");

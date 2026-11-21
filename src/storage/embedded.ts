@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Embedder } from "../embeddings/embedder.ts";
 import type { EdgeUpdateFields, MutationContext, Storage, StorageTransaction } from "./storage.ts";
 import { assertTimestamp, maxTimestamp } from "../core/timestamps.ts";
-import { InvalidInputError, type NewNode, type NodeFields, type NewEdge, type IntakeChunkDraft, type NodeRecord, type IntakeChunkRecord } from "../core/types.ts";
+import { InvalidInputError, type NewNode, type NodeFields, type NewEdge, type IntakeChunkDraft, type EdgeRecord, type NodeRecord, type IntakeChunkRecord } from "../core/types.ts";
 import { schema, vectorSchema } from "./schema.ts";
 import { splitIntoChunks } from "../core/chunking.ts";
 export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }type Row = Record<string, any>;
@@ -14,8 +14,27 @@ const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) throw new InvalidInputError("Invalid table"); return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) throw new InvalidInputError("Invalid record ID"); table(value.slice(0, split)); return new StringRecordId(value); }
 function plain(value: any): any { if (value == null) return null; if (value instanceof RecordId) return value.toString(); if (value instanceof Date) return value.toISOString(); if (Array.isArray(value)) return value.map(plain); if (typeof value === "object") { if (typeof value.toISOString === "function") return value.toISOString(); return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
-function node(row: Row): NodeRecord { const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, ...rest } = row; return { ...rest, table: row.id.split(":")[0], kind: row.id.split(":")[0], dreamAge: dream_age ?? 0, ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}), ...(created_at ? { createdAt: created_at } : {}), ...(updated_at ? { updatedAt: updated_at } : {}), ...(freshness_at ? { freshnessAt: freshness_at } : {}) } as NodeRecord; }
-function edge(row: Row): any { return { id: row.id, from: row.in, to: row.out, edgeType: row.id.split(":")[0], ...(row.context != null ? { context: row.context } : {}), ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}) }; }
+function isTransactionConflict(error: unknown): boolean {
+ const details = error && typeof error === "object" ? (error as { details?: unknown }).details : undefined;
+ return !!details && typeof details === "object" && (details as { kind?: unknown }).kind === "TransactionConflict";
+}
+async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise<T> {
+ for (let attempt = 0; attempt <= 8; attempt++) {
+  try { return await operation(); }
+  catch (error) {
+   if (!isTransactionConflict(error) || attempt === 8) throw error;
+   await new Promise<void>(resolve => setTimeout(resolve, Math.min(2 ** attempt, 32)));
+  }
+ }
+ throw new Error("Transaction conflict retry exhausted");
+}
+function node(row: Row): NodeRecord {
+ const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, ...rest } = row;
+ return { ...rest, table: row.id.split(":")[0], kind: row.id.split(":")[0], dreamAge: dream_age ?? 0, ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}), ...(created_at ? { createdAt: created_at } : {}), ...(updated_at ? { updatedAt: updated_at } : {}), ...(freshness_at ? { freshnessAt: freshness_at } : {}), ...(citation_count != null ? { citationCount: citation_count } : {}), ...(last_cited_at != null ? { lastCitedAt: last_cited_at } : {}) } as NodeRecord;
+}
+function edge(row: Row): EdgeRecord {
+ return { id: row.id, from: row.in, to: row.out, edgeType: row.id.split(":")[0], ...(row.context != null ? { context: row.context } : {}), ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}), ...(row.citation_count != null ? { citationCount: row.citation_count } : {}), ...(row.last_cited_at != null ? { lastCitedAt: row.last_cited_at } : {}) };
+}
 const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
 type EmbeddableNode = { kind?: string; id?: string; content?: string; description?: string; name?: string };
 function embeddingText(value: EmbeddableNode): string {
@@ -35,8 +54,11 @@ function planNoteChunks(input: { content: string; summary?: string; source?: str
  const contents = chunks.length ? chunks : [input.content];
  return contents.map(content => ({ content, header, embedText: noteEmbedText(header, content) }));
 }
-function chunk(row: Row): IntakeChunkRecord {  const { embedding, worker_id, paused, ...rest } = row; return { ...rest, state: paused ? "paused" : row.state, next_attempt_at: row.next_attempt_at ?? null, lease_token: row.lease_token ?? null, lease_expires_at: row.lease_expires_at ?? null, last_error: row.last_error ?? null, idempotency_key: row.idempotency_key ?? null, captured_at: row.captured_at ?? row.created_at ?? null } as IntakeChunkRecord; }
-const evidence = (r: Row) => Object.fromEntries(["id","intake_id","chunk_index","total_chunks","content","source","hints","created_at","captured_at"].filter(k => r[k] != null).map(k => [k,r[k]]));
+function chunk(row: Row): IntakeChunkRecord {
+ const { embedding, worker_id, paused, citation_count, last_cited_at, ...rest } = row;
+ return { ...rest, ...(citation_count != null ? { citation_count } : {}), ...(last_cited_at != null ? { last_cited_at } : {}), state: paused ? "paused" : row.state, next_attempt_at: row.next_attempt_at ?? null, lease_token: row.lease_token ?? null, lease_expires_at: row.lease_expires_at ?? null, last_error: row.last_error ?? null, idempotency_key: row.idempotency_key ?? null, captured_at: row.captured_at ?? row.created_at ?? null } as IntakeChunkRecord;
+}
+const evidence = (r: Row) => Object.fromEntries(["id","intake_id","chunk_index","total_chunks","content","source","hints","created_at","captured_at","citation_count","last_cited_at"].filter(k => r[k] != null).map(k => [k,r[k]]));
 function rankCandidates(lists: readonly (readonly Row[])[], limit: number): Row[] {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });
@@ -88,6 +110,8 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const kind = id.split(":")[0];
    const data: Row = { ...fields };
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
+   if (fields.citationCount !== undefined) { data.citation_count = fields.citationCount; delete data.citationCount; }
+   if (fields.lastCitedAt !== undefined) { data.last_cited_at = fields.lastCitedAt; delete data.lastCitedAt; }
    const rechunkNote = kind === "note" && (fields.content !== undefined || fields.summary !== undefined || fields.source !== undefined);
    if (kind !== "note" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];
    const freshness = maxTimestamp([old.freshness_at, context?.freshnessAt]);
@@ -179,7 +203,9 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     table(targetType); rid(from); rid(to);
     const endpoints = await Promise.all([get(from), get(to)]);
     const freshness = maxTimestamp([old.freshness_at, fields.freshnessAt, ...endpoints.map(endpoint => endpoint?.freshness_at)]) ?? now();
-    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness };
+    const citationCount = fields.citationCount ?? old.citation_count;
+    const lastCitedAt = maxTimestamp([old.last_cited_at, fields.lastCitedAt]);
+    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(citationCount != null ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}) };
     if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
      const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0]!;
      await remove(id); return edge(created);
@@ -253,6 +279,19 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    async countNodes() { return (await rows("note")).length+(await rows("entity")).length; },
    async selectDreamBatch(kind: "entity" | "all" | "note", limit: number) { const entities = kind === "note" ? [] : await rows("entity"); const notes = kind === "entity" ? [] : await rows("note"); return [...entities, ...notes].sort((a,b) => (a.dream_age ?? 0)-(b.dream_age ?? 0)).slice(0,limit).map(node); },
    async incrementDreamAge(ids: readonly string[]) { for (const id of ids) { const r = await get(id); if (r) await merge(id,{dream_age: (r.dream_age ?? 0)+1}); } },
+   async recordCitations(ids: readonly string[], at: string) {
+    assertTimestamp(at);
+    const citableNodeTables = new Set(["note", "entity", "intake_chunk"]);
+    const records = [...new Set(ids)].map(id => {
+     const split = id.indexOf(":");
+     if (split < 1) throw new InvalidInputError("Invalid citation ID");
+     return { id, kind: table(id.slice(0, split)) };
+    });
+    const edgeTables = records.some(({ kind }) => !nodeTables.has(kind)) ? new Set(await relationTables()) : new Set<string>();
+    const targets = records.flatMap(({ id, kind }) => citableNodeTables.has(kind) || edgeTables.has(kind) ? [rid(id)] : []);
+    if (!targets.length) return 0;
+    return (await retryTransactionConflict(() => query("UPDATE $ids SET citation_count = (citation_count ?? 0) + 1, last_cited_at = IF (last_cited_at ?? \"\") < $at THEN $at ELSE last_cited_at END RETURN AFTER", { ids: targets, at }))).length;
+   },
   };
  };
  const transact = async <T>(callback: (tx: StorageTransaction) => Promise<T>): Promise<T> => { const tx = await db.beginTransaction(); try { const result = await callback(scope(tx)); await tx.commit(); return result; } catch (error) { await tx.cancel(); throw error; } };

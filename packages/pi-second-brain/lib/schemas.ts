@@ -29,6 +29,8 @@ export const entityRecordSchema = Type.Object({
   inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
   outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
+  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
 });
 
 export const noteRecordSchema = Type.Object({
@@ -39,6 +41,8 @@ export const noteRecordSchema = Type.Object({
   inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
   outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
+  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
 });
 
 export const nodeSchema = Type.Union([entityRecordSchema, noteRecordSchema]);
@@ -49,6 +53,8 @@ export const edgeSchema = Type.Object({
   edgeType,
   context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })),
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this edge." })),
+  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
 });
 
 const graph = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), edges: Type.Array(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
@@ -62,6 +68,8 @@ const raw = Type.Object({
   hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
   created_at: Type.Optional(Type.String({ description: "Chunk staging time (RFC 3339)." })),
   captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
+  citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
+  last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
 });
 
 export const storeNodeInput = Type.Union([
@@ -100,6 +108,12 @@ export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
 
 export const chunkId = Type.String({ pattern: "^intake_chunk:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Document chunk ID with an intake_chunk: prefix. Record keys with special characters wrap in balanced angle brackets." });
 export const getEvidenceInput = Type.Object({ ids: Type.Array(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) }, { additionalProperties: false });
+const citationId = Type.String({ pattern: "^(note|entity|intake_chunk|[a-z_][a-z0-9_]*):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical note, entity, edge, or document chunk ID." });
+export const recordCitationsInput = Type.Object({ ids: Type.Array(citationId, { minItems: 1, maxItems: 100, description: "Up to 100 memory record IDs that support the answer." }) }, { additionalProperties: false });
+export const recordCitationsOutput = Type.Object({
+  available: Type.Boolean({ description: "Whether citation counter persistence was available." }),
+  recorded: Type.Integer({ minimum: 0, description: "Number of existing records whose citation counters were updated." }),
+}, { additionalProperties: false });
 export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
   id: chunkId,
   intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
@@ -110,6 +124,8 @@ export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
   hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
   state: Type.String({ description: "Chunk lifecycle state; processed chunks passed through the ingestion pipeline." }),
   captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
+  citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
+  last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
 }, { additionalProperties: false }), { description: "Found chunks in input order; unknown IDs are omitted." }) });
 
 export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit }, { additionalProperties: false });

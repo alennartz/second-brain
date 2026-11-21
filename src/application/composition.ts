@@ -27,12 +27,12 @@ export const systemClock: WorkflowClock = {
   },
 };
 function nodeWire(node: NodeRecord): Record<string, unknown> {
-  const { kind, dreamAge, createdAt, updatedAt, freshnessAt, ...fields } = node;
-  return { ...fields, ...(dreamAge === undefined ? {} : { dream_age: dreamAge }), ...(createdAt === undefined ? {} : { created_at: createdAt }), ...(updatedAt === undefined ? {} : { updated_at: updatedAt }), ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }) };
+  const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, ...fields } = node;
+  return { ...fields, ...(dreamAge === undefined ? {} : { dream_age: dreamAge }), ...(createdAt === undefined ? {} : { created_at: createdAt }), ...(updatedAt === undefined ? {} : { updated_at: updatedAt }), ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), ...(citationCount === undefined ? {} : { citation_count: citationCount }), ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }) };
 }
 function edgeWire(edge: EdgeRecord): Record<string, unknown> {
-  const { edgeType, freshnessAt, ...fields } = edge;
-  return { ...fields, ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), table: edge.id.split(":")[0] };
+  const { edgeType, freshnessAt, citationCount, lastCitedAt, ...fields } = edge;
+  return { ...fields, ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), ...(citationCount === undefined ? {} : { citation_count: citationCount }), ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }), table: edge.id.split(":")[0] };
 }
 function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "distill" | "deduplicate" | "connect"): string {
   const path = resolve(cwd, packagePath, `skills/memory/${workflow}.md`);
@@ -83,7 +83,8 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       const recall = createRecallService(createRecallWorkflow(workflowDependencies(settings.recallModel), recallGuidance), {
         getNode: async id => { const node = await storage.getNode(id); return node ? nodeWire(node) : undefined; },
         getEdge: async id => { const edge = await storage.getEdge(id); return edge ? edgeWire(edge) : undefined; },
-        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) return undefined; return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
+        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) return undefined; return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
+        recordCitations: (ids, at) => storage.recordCitations(ids, at),
       });
       const readGraph = async (id: string) => {
         const node = await storage.getNode(id); if (!node) return undefined;

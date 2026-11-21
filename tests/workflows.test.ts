@@ -193,6 +193,15 @@ describe("recall workflow", () => {
     }));
     expect(await workflow.run("topic")).toEqual(answer);
   });
+  test("accepts edge citations embedded in a single node read", async () => {
+    const answer = { answer: "Evidence.", edgeIds: ["references:a"] };
+    const workflow = createRecallWorkflow(dependencies(async request => {
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "note:a", inbound: [{ id: "references:a", other: "entity:b", edgeType: "references" }], outbound: [] } } });
+      await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
+      return settled;
+    }));
+    expect(await workflow.run("topic")).toEqual(answer);
+  });
   test("ignores citations from error results and non-read tools", async () => {
     const answer = { answer: "No evidence." };
     const workflow = createRecallWorkflow(dependencies(async request => {

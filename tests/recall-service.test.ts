@@ -5,6 +5,7 @@ const evidence: RecallEvidenceStore = {
   getNode: async id => id === "note:a" ? { id, content: "live content" } : undefined,
   getEdge: async id => id === "edge:a" ? { id, context: "live edge" } : undefined,
   getUnprocessed: async id => id === "intake_chunk:a" ? { id, content: "live raw" } : undefined,
+  recordCitations: async () => 0,
 };
 describe("live recall evidence", () => {
   test("forwards hints and resolves each evidence layer against current storage", async () => {
@@ -17,6 +18,16 @@ describe("live recall evidence", () => {
       answer: "Found", context: { nodes: [{ id: "note:a", content: "live content" }], edges: [{ id: "edge:a", context: "live edge" }], unprocessed: [{ id: "intake_chunk:a", content: "live raw" }] },
     });
   });
+  test("records unique structured citations with one completion timestamp", async () => {
+    const writes: { ids: readonly string[]; at: string }[] = [];
+    const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a", "note:a"], edgeIds: ["edge:a"], unprocessedIds: ["intake_chunk:a"] }) }, {
+      ...evidence,
+      recordCitations: async (ids, at) => { writes.push({ ids, at }); return ids.length; },
+    }, { clock: () => new Date("2026-11-21T12:00:00.000Z") });
+
+    await service.recall({ question: "topic" });
+    expect(writes).toEqual([{ ids: ["note:a", "edge:a", "intake_chunk:a"], at: "2026-11-21T12:00:00.000Z" }]);
+  });
   test("keeps evidence-free context null", async () => {
     const service = createRecallService({ run: async () => ({ answer: "None" }) }, evidence);
     expect(await service.recall({ question: "topic" })).toEqual({ answer: "None", context: null });
@@ -24,6 +35,15 @@ describe("live recall evidence", () => {
   test("returns null context when a citation no longer resolves to live evidence", async () => {
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:deleted"] }) }, evidence);
     await expect(service.recall({ question: "topic" })).resolves.toEqual({ answer: "Found", context: null });
+  });
+  test("returns the answer when citation counter persistence fails", async () => {
+    const errors: unknown[] = [];
+    const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a"] }) }, {
+      ...evidence,
+      recordCitations: async () => { throw new Error("storage unavailable"); },
+    }, { onCitationError: error => errors.push(error) });
+    await expect(service.recall({ question: "topic" })).resolves.toMatchObject({ answer: "Found" });
+    expect(errors).toHaveLength(1);
   });
   test("propagates failed live reads instead of returning stale evidence", async () => {
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a"] }) }, { ...evidence, getNode: async () => { throw new Error("storage unavailable"); } });

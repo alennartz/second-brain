@@ -1,0 +1,30 @@
+import { describe, expect, test } from "bun:test";
+import { createCitationTurnRecorder } from "../packages/pi-second-brain/lib/citation-turn.ts";
+
+describe("citation turn recorder", () => {
+  test("counts each submitted record once per assistant turn", async () => {
+    const recorder = createCitationTurnRecorder();
+    const counts = new Map<string, number>();
+    const write = async (ids: readonly string[]) => {
+      for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+      return ids.length;
+    };
+    const at = "2026-11-21T12:00:00.000Z";
+    recorder.startTurn(4);
+
+    expect(await recorder.record(["note:a", "note:a"], at, write)).toBe(1);
+    expect(await recorder.record(["note:a", "edge:a"], at, write)).toBe(1);
+    expect(counts).toEqual(new Map([["note:a", 1], ["edge:a", 1]]));
+
+    recorder.startTurn(5);
+    expect(await recorder.record(["note:a"], at, write)).toBe(1);
+    expect(counts.get("note:a")).toBe(2);
+  });
+
+  test("allows a retry after the citation write fails", async () => {
+    const recorder = createCitationTurnRecorder();
+    recorder.startTurn(1);
+    await expect(recorder.record(["note:a"], "2026-11-21T12:00:00.000Z", async () => { throw new Error("write failed"); })).rejects.toThrow("write failed");
+    expect(await recorder.record(["note:a"], "2026-11-21T12:00:01.000Z", async ids => ids.length)).toBe(1);
+  });
+});

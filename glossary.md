@@ -58,6 +58,10 @@ _Avoid_: unprocessed note, unprocessed document
 The document chunk IDs a note was organized from. The pipeline records them on the notes a clean batch created or updated, and `memory_get_evidence` fetches the chunks.
 _Avoid_: source chunks, provenance list
 
+**Recall citation**:
+A memory record ID an agent declares as support for an answer. Server recall validates IDs against reads from that run. Raw Pi citations remain agent-declared.
+_Avoid_: search hit, access
+
 **Embedded edge**:
 The reduced form of one edge carried inside a node record: its edge ID, the far endpoint as `other`, and the edge type. Inbound and outbound lists hold them, so a node read shows its relationships without a second call.
 _Avoid_: inlined relationship, edge stub

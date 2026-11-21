@@ -12,12 +12,19 @@ const signatures: [string, TSchema, Record<string, unknown>][] = [
   ["get node", schemas.getNodeInput, { id: "entity:a" }],
   ["explore", schemas.exploreGraphInput, { id: "entity:a" }],
   ["find similar", schemas.findSimilarInput, { id: "entity:a" }],
+  ["record citations", schemas.recordCitationsInput, { ids: ["note:a", "references:edge", "intake_chunk:raw"] }],
   ["suggest edges", schemas.findUnlinkedCooccurrencesInput, {}],
   ["merge nodes", schemas.mergeNodesInput, { survivorId: "entity:a", loserIds: ["entity:b"] }],
   ["merge edges", schemas.mergeEdgesInput, { survivorId: "references:a", loserIds: ["references:b"] }],
   ["remove edge", schemas.removeEdgeInput, { id: "references:a" }],
   ["rename edge type", schemas.renameEdgeTypeInput, { fromType: "mentions", toType: "references" }],
 ];
+
+test("citation output declares persistence availability and updated-record count", () => {
+  expect(Value.Check(schemas.recordCitationsOutput, { available: true, recorded: 2 })).toBe(true);
+  expect(Value.Check(schemas.recordCitationsOutput, { available: false, recorded: 0 })).toBe(true);
+  expect(Value.Check(schemas.recordCitationsOutput, { status: "recorded", recorded: -1 })).toBe(false);
+});
 
 for (const [name, schema, args] of signatures) {
   test(`${name} accepts declared arguments and rejects additional parameters`, () => {
@@ -39,8 +46,8 @@ test("merge nodes rejects undeclared survivor fields", () => {
 
 test("node records require embedded inbound and outbound edges", () => {
   const embedded = { id: "references:a", other: "note:b", edgeType: "references" };
-  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded] })).toBe(true);
-  expect(Value.Check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [] })).toBe(true);
+  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(Value.Check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
   expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a" })).toBe(false);
   expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
 });

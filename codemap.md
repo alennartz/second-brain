@@ -87,7 +87,7 @@ Shared configuration and domain types for the TypeScript server.
 
 Owns embedded SurrealKV persistence behind plain domain and transaction interfaces.
 
-**Responsibilities:** latest schema and indexes, SDK normalization, graph records, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, processed-chunk retention with note evidence recording, intake queue and dream batch selection
+**Responsibilities:** latest schema and indexes, SDK normalization, graph records and citation counters, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, processed-chunk retention with note evidence recording, intake queue and dream batch selection
 
 **Dependencies:** Core for domain types, Embeddings for vector generation
 
@@ -107,7 +107,7 @@ Provides validated embedding calls and an OpenAI provider adapter, independent o
 
 Ships the knowledge tools as a pi package: one idiomatic extension file per tool, a typed graph library, and a storage bridge.
 
-**Responsibilities:** TypeBox input and output schemas, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `distill.md`, `deduplicate.md`, and `connect.md`
+**Responsibilities:** TypeBox input and output schemas, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points, per-turn citation declarations, and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `distill.md`, `deduplicate.md`, and `connect.md`
 
 **Dependencies:** Core for domain types, Storage for persistence, Embeddings for self-initialized storage
 
@@ -137,7 +137,7 @@ Runs ingest, recall, and dream workflows, plus intake and dream background proce
 
 Defines typed HTTP contracts and adapts Elysia routes to the application boundary.
 
-**Responsibilities:** TypeBox request and response schemas, application errors, live recall citation resolution, health, ingest, pipeline controls, recall, hybrid search, batch graph refresh, dream jobs and graph lookup; conversation and MCP routes are absent
+**Responsibilities:** TypeBox request and response schemas, application errors, live recall citation resolution and best-effort citation persistence, health, ingest, pipeline controls, recall, hybrid search, batch graph refresh, dream jobs and graph lookup; conversation and MCP routes are absent
 
 **Dependencies:** Application for route operations, Core for input errors
 

@@ -56,6 +56,33 @@
           }
         }
       ]
+    },
+    "jetson-llamacpp": {
+      "name": "jetson-llamacpp",
+      "baseUrl": "http://jetson.ordernet:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        {
+          "id": "flint",
+          "name": "Flint 40B-A2.5B",
+          "reasoning": true,
+          "input": ["text"],
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "contextWindow": 120064,
+          "maxTokens": 32768,
+          "compat": {
+            "supportsUsageInStreaming": true,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "thinkingFormat": "chat-template"
+          }
+        }
+      ]
     }
   }
 }

@@ -132,6 +132,39 @@ describe("Storage graph boundary", () => {
     });
   });
 
+  test("records unique access counts on nodes, edges, and document chunks", async () => {
+    await withStorage(async ({ storage }) => {
+      const noteRecord = await storage.createNode(note("Access target"));
+      const entityRecord = await storage.createNode(entity("Ada"));
+      const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
+      await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw access evidence" }]);
+      const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+      const chunkId = batch!.chunks[0]!.id;
+      const firstAt = "2026-11-21T12:00:00.000Z";
+
+      expect(await storage.recordAccess([noteRecord.id, noteRecord.id, entityRecord.id, edgeRecord.id, chunkId, "note:missing"], firstAt)).toBe(4);
+      expect(await storage.getNode(noteRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
+      expect(await storage.getNode(entityRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
+      expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
+      expect((await storage.getIntakeChunks([chunkId]))[0]).toMatchObject({ access_count: 1, last_accessed_at: firstAt });
+
+      const secondAt = "2026-11-21T13:00:00.000Z";
+      await storage.recordAccess([noteRecord.id, edgeRecord.id], secondAt);
+      await storage.recordAccess([noteRecord.id], "2026-11-21T15:00:00+03:00");
+      expect(await storage.getNode(noteRecord.id)).toMatchObject({ accessCount: 3, lastAccessedAt: secondAt });
+      expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ accessCount: 2, lastAccessedAt: secondAt });
+    });
+  });
+
+  test("preserves concurrent access increments", async () => {
+    await withStorage(async ({ storage }) => {
+      const target = await storage.createNode(note("Concurrent access target"));
+      const at = "2026-11-21T12:00:00.000Z";
+      await Promise.all(Array.from({ length: 8 }, () => storage.recordAccess([target.id], at)));
+      expect(await storage.getNode(target.id)).toMatchObject({ accessCount: 8, lastAccessedAt: at });
+    });
+  });
+
   test("updates fields without replacing unrelated state and re-embeds searchable text", async () => {
     await withStorage(async ({ storage, embedder }) => {
       const created = await storage.createNode(note("Original text", "cli"));

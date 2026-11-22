@@ -172,6 +172,28 @@ describe("KnowledgeGraph", () => {
     expect((await g.exploreGraph({ id: note.id })).edges).toContainEqual(expect.objectContaining({ id: edge.edge!.id, citationCount: 1, lastCitedAt: at }));
     expect((await g.getEvidence({ ids: [chunkId] })).chunks[0]).toMatchObject({ id: chunkId, citation_count: 1, last_cited_at: at });
   }));
+  test("counts explicit node and evidence fetches but not search or graph discovery", () => run(async (g, storage) => {
+    const note = await g.storeNode({ kind: "note", content: "Access evidence about Ada" });
+    const entity = await g.storeNode({ kind: "entity", name: "Ada", type: "person" });
+    const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
+    await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Explicit source evidence" }]);
+    const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+    const chunkId = batch!.chunks[0]!.id;
+
+    expect(await g.getNode({ id: note.id })).toMatchObject({ id: note.id });
+    expect(await storage.getNode(note.id)).toMatchObject({ accessCount: 1, lastAccessedAt: expect.any(String) });
+    expect(await storage.getEdge(edge.edge!.id)).toMatchObject({ accessCount: 1, lastAccessedAt: expect.any(String) });
+    expect(await storage.getNode(entity.id)).not.toHaveProperty("accessCount");
+
+    expect((await g.getEvidence({ ids: [chunkId, "intake_chunk:missing"] })).chunks).toHaveLength(1);
+    expect((await storage.getIntakeChunks([chunkId]))[0]).toMatchObject({ access_count: 1, last_accessed_at: expect.any(String) });
+    await g.searchMemory({ query: "Ada" });
+    await g.exploreGraph({ id: note.id });
+    await g.findSimilar({ id: note.id });
+    expect(await storage.getNode(note.id)).toMatchObject({ accessCount: 1 });
+    expect(await storage.getEdge(edge.edge!.id)).toMatchObject({ accessCount: 1 });
+    expect(await storage.getNode(entity.id)).not.toHaveProperty("accessCount");
+  }));
   test("explores graph neighbors and includes canonical edge IDs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const e = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
@@ -199,7 +221,7 @@ describe("KnowledgeGraph", () => {
     await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     expect(await g.findUnlinkedCooccurrences({})).toEqual([]);
   }));
-  test("merges identities and preserves citation counters on surviving records", () => run(async g => {
+  test("merges identities and preserves usage counters on surviving records", () => run(async (g, storage) => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("A. Lovelace")), c = await g.storeNode(entity("Grace"));
     await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const edgeAC = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: c.id });
@@ -207,24 +229,27 @@ describe("KnowledgeGraph", () => {
     const firstAt = "2026-11-21T12:00:00.000Z", secondAt = "2026-11-21T13:00:00.000Z";
     await g.recordCitations([a.id, edgeAC.edge!.id], firstAt);
     await g.recordCitations([b.id, edgeBC.edge!.id], secondAt);
+    await storage.recordAccess([a.id, edgeAC.edge!.id], firstAt);
+    await storage.recordAccess([b.id, edgeBC.edge!.id], secondAt);
     const result = await g.mergeNodes({ survivorId: a.id, loserIds: [b.id], survivorFields: { name: "Ada Lovelace" } });
-    expect(result.survivor).toMatchObject({ id: a.id, name: "Ada Lovelace", citationCount: 2, lastCitedAt: secondAt });
+    expect(result.survivor).toMatchObject({ id: a.id, name: "Ada Lovelace", citationCount: 2, lastCitedAt: secondAt, accessCount: 2, lastAccessedAt: secondAt });
     expect(await g.getNode({ id: b.id })).toBeUndefined();
-    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: edgeAC.edge!.id, citationCount: 2, lastCitedAt: secondAt }));
+    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: edgeAC.edge!.id, citationCount: 2, lastCitedAt: secondAt, accessCount: 2, lastAccessedAt: secondAt }));
   }));
   test("rejects an invalid identity merge atomically", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     await expect(g.mergeNodes({ survivorId: a.id, loserIds: [b.id, "entity:missing"] })).rejects.toThrow();
     expect(await g.getNode({ id: b.id })).toEqual(b);
   }));
-  test("merges edges for one ordered pair and preserves citation counters", () => run(async g => {
+  test("merges edges for one ordered pair and preserves usage counters", () => run(async (g, storage) => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const first = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const second = await g.storeEdge({ fromId: a.id, edgeType: "met", toId: b.id });
     const at = "2026-11-21T12:00:00.000Z";
     await g.recordCitations([first.edge!.id, second.edge!.id], at);
+    await storage.recordAccess([first.edge!.id, second.edge!.id], at);
     const merged = await g.mergeEdges({ survivorId: first.edge!.id, loserIds: [second.edge!.id], context: "reconciled" });
-    expect(merged.survivor).toMatchObject({ id: first.edge!.id, citationCount: 2, lastCitedAt: at });
+    expect(merged.survivor).toMatchObject({ id: first.edge!.id, citationCount: 2, lastCitedAt: at, accessCount: 2, lastAccessedAt: at });
     expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(1);
   }));
   test("rejects edge merges with a different ordered pair without deleting edges", () => run(async g => {
@@ -241,14 +266,15 @@ describe("KnowledgeGraph", () => {
     expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(0);
     expect(await g.getNode({ id: b.id })).toEqual(b);
   }));
-  test("globally renames edge types and preserves citation counters on collisions", () => run(async g => {
+  test("globally renames edge types and preserves usage counters on collisions", () => run(async (g, storage) => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const renamedEdge = await g.storeEdge({ fromId: a.id, edgeType: "met", toId: b.id });
     const survivor = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const at = "2026-11-21T12:00:00.000Z";
     await g.recordCitations([renamedEdge.edge!.id, survivor.edge!.id], at);
+    await storage.recordAccess([renamedEdge.edge!.id, survivor.edge!.id], at);
     expect(await g.renameEdgeType({ fromType: "met", toType: "knows" })).toMatchObject({ renamed: 1, merged: 1 });
-    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: survivor.edge!.id, citationCount: 2, lastCitedAt: at }));
+    expect((await g.exploreGraph({ id: a.id })).edges).toContainEqual(expect.objectContaining({ id: survivor.edge!.id, citationCount: 2, lastCitedAt: at, accessCount: 2, lastAccessedAt: at }));
   }));
   test("bound knowledge functions return schema-valid structured results", () => run(async g => {
     const result = await g.storeNode(entity("Ada"));

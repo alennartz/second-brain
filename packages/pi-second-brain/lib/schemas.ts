@@ -19,6 +19,8 @@ const embeddedEdgeSchema = Type.Object({
   id: edgeId,
   other: nodeId,
   edgeType,
+  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
+  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the edge was last fetched (RFC 3339)." })),
 }, { additionalProperties: false, description: "One edge of the node, reduced to the relationship and the far endpoint." });
 
 export const entityRecordSchema = Type.Object({
@@ -31,6 +33,8 @@ export const entityRecordSchema = Type.Object({
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
   citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
   lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
+  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
 export const noteRecordSchema = Type.Object({
@@ -43,6 +47,8 @@ export const noteRecordSchema = Type.Object({
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
   citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
   lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
+  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
 export const nodeSchema = Type.Union([entityRecordSchema, noteRecordSchema]);
@@ -55,6 +61,8 @@ export const edgeSchema = Type.Object({
   freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
   citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this edge." })),
   lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
+  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the edge was last fetched (RFC 3339)." })),
 });
 
 const graph = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), edges: Type.Array(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
@@ -70,6 +78,8 @@ const raw = Type.Object({
   captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
   citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
   last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  access_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
+  last_accessed_at: Type.Optional(Type.String({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
 });
 
 export const storeNodeInput = Type.Union([
@@ -126,6 +136,8 @@ export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
   captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
   citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
   last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  access_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
+  last_accessed_at: Type.Optional(Type.String({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
 }, { additionalProperties: false }), { description: "Found chunks in input order; unknown IDs are omitted." }) });
 
 export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit }, { additionalProperties: false });

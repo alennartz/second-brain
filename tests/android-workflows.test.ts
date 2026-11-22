@@ -181,7 +181,7 @@ describe("Android workflow application graph operations", () => {
   });
   test("direct HTTP search matches agent-facing hybrid search without a model", async () => {
     await withStorage(async storage => {
-      await storage.createNode({ kind: "entity", name: "Garden", type: "place", description: "Garden behind shed" });
+      const garden = await storage.createNode({ kind: "entity", name: "Garden", type: "place", description: "Garden behind shed" });
       await storage.createIntakeChunks("raw", chunks);
       const app = productionApplication(storage);
       const expected = await searchMemory(storage, { query: "garden", limit: 20 });
@@ -190,15 +190,30 @@ describe("Android workflow application graph operations", () => {
       const response = await createHttpServer(app).handle(request("/search", { query: "garden", limit: 20 }));
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(wire);
+      expect(await storage.getNode(garden.id)).not.toHaveProperty("accessCount");
     });
   });
-  test("production refresh returns the existing graph projection and confirmed missing records", async () => {
+  test("graph lookup and refresh record explicit access for returned graph records", async () => {
     await withStorage(async storage => {
       const node = await storage.createNode({ kind: "entity", name: "Garden", type: "place" });
+      const other = await storage.createNode({ kind: "entity", name: "Shed", type: "place" });
+      const edge = await storage.createEdge({ fromId: node.id, edgeType: "near", toId: other.id });
+      const firstAt = "2026-11-21T12:00:00.000Z";
+      await storage.recordAccess([node.id, other.id, edge.id], firstAt);
       const app = productionApplication(storage);
       const graph = await app.getGraph(node.id);
       if (!graph) throw new Error("Fixture node is missing");
-      expect(await app.refreshGraph([node.id, "entity:absent"])).toEqual({ results: [{ id: node.id, status: "found", ...graph }, { id: "entity:absent", status: "missing" }] });
+      expect(graph).toMatchObject({
+        node: { access_count: 1, last_accessed_at: firstAt },
+        connections: [{ edge: { access_count: 1 }, node: { access_count: 1 } }],
+      });
+      expect(await storage.getNode(node.id)).toMatchObject({ accessCount: 2 });
+      const refreshed = await app.refreshGraph([node.id, "entity:absent"]);
+      expect(refreshed.results).toMatchObject([
+        { id: node.id, status: "found", node: { access_count: 2 }, connections: [{ edge: { access_count: 2 }, node: { access_count: 2 } }] },
+        { id: "entity:absent", status: "missing" },
+      ]);
+      expect(await storage.getNode(node.id)).toMatchObject({ accessCount: 3 });
     });
   });
 });

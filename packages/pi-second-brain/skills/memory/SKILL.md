@@ -36,6 +36,8 @@ on a scope you choose.
 
 Reads: `memory_search`, `memory_get_node`, `memory_explore`,
 `memory_find_similar`, `memory_suggest_edges`, `memory_get_evidence`.
+`memory_get_node` and `memory_get_evidence` record successful explicit fetches as
+accesses; search, exploration, similar, and suggestion results do not.
 
 Writes: `memory_store_node`, `memory_store_edge`, `memory_update_node`.
 

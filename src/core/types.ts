@@ -22,6 +22,9 @@ export interface NodeFields {
   /** System-maintained citation metadata; not editable through memory_update_node. */
   citationCount?: number;
   lastCitedAt?: Timestamp;
+  /** System-maintained access metadata; not editable through memory_update_node. */
+  accessCount?: number;
+  lastAccessedAt?: Timestamp;
   /** Document chunk IDs this note was organized from. Recorded by the pipeline, not agent-editable. */
   evidence?: readonly string[];
 }
@@ -71,6 +74,8 @@ export interface EdgeRecord {
   freshnessAt?: Timestamp;
   citationCount?: number;
   lastCitedAt?: Timestamp;
+  accessCount?: number;
+  lastAccessedAt?: Timestamp;
 }
 
 export interface RankedSearchCandidates {
@@ -96,6 +101,8 @@ export interface UnprocessedEvidence {
   captured_at?: Timestamp;
   citation_count?: number;
   last_cited_at?: Timestamp;
+  access_count?: number;
+  last_accessed_at?: Timestamp;
 }
 
 export interface MemorySearchResult {
@@ -134,6 +141,8 @@ export interface IntakeChunkRecord {
   captured_at: Timestamp | null;
   citation_count?: number;
   last_cited_at?: Timestamp;
+  access_count?: number;
+  last_accessed_at?: Timestamp;
 }
 
 export interface ClaimedBatch {

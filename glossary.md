@@ -60,7 +60,11 @@ _Avoid_: source chunks, provenance list
 
 **Recall citation**:
 A memory record ID an agent declares as support for an answer. Server recall validates IDs against reads from that run. Raw Pi citations remain agent-declared.
-_Avoid_: search hit, access
+_Avoid_: search hit, record access
+
+**Record access**:
+A successful explicit fetch of a node, edge, or document chunk. It updates access counters separately from citation declarations. Search, exploration, and similar results do not count.
+_Avoid_: citation, search exposure
 
 **Embedded edge**:
 The reduced form of one edge carried inside a node record: its edge ID, the far endpoint as `other`, and the edge type. Inbound and outbound lists hold them, so a node read shows its relationships without a second call.
@@ -88,5 +92,6 @@ _Avoid_: ingestion increment, chunk batch
 - A **document chunk** is **unprocessed evidence** until the pipeline acknowledges a clean processing batch, then becomes a processed chunk retained for provenance.
 - Clean acknowledgement marks a **processing batch's** chunks processed and records their IDs as **note evidence** on the notes the batch touched.
 - **Distillation** selects notes with the oldest dream age and may consult their **note evidence**.
+- A successful explicit fetch increments each returned record's access counter once.
 - A node read carries one **embedded edge** per incident relationship, grouped by direction.
 - An **Answer snapshot** records graph record IDs, but does not depend on them to display its evidence.

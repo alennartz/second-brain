@@ -405,7 +405,7 @@ describe("SDK-backed agent runtime seam", () => {
       expect(await storage.getNode(id!)).toMatchObject({ freshnessAt: "2026-01-02T03:00:00+02:00" });
       const citation = result.toolResults.find(toolResult => toolResult.toolName === "memory_cite");
       expect(citation?.structuredContent).toEqual({ available: true, recorded: 1 });
-      expect(await storage.getNode(citedNode.id)).toMatchObject({ citationCount: 1 });
+      expect(await storage.getNode(citedNode.id)).toMatchObject({ citationCount: 1, accessCount: 1, lastAccessedAt: expect.any(String) });
     } finally {
       await storage?.close().catch(() => undefined);
       await rm(directory, { recursive: true, force: true });

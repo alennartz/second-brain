@@ -1,7 +1,7 @@
 # Memory Substrate Backlog
 
 Date: 2026-11-16
-Status: item 1 implemented; items 2-6 remain backlog. Each item records intent, mechanics, code anchors, and open questions.
+Status: items 1 and 3 implemented; item 2 parked; items 4-6 remain backlog. Each item records intent, mechanics, code anchors, and open questions.
 
 ## Context
 
@@ -13,7 +13,7 @@ p-agents builds a persistent agent on pi-durable with second-brain as its memory
 4. the thread's handoff note
 5. a cross-thread digest
 
-The remaining retrieval gaps are time-blind rankings, no supersession concept, and no general access signals. Rankings use RRF over BM25 and cosine; `freshness_at` is not a ranking input. Corrections coexist as equals, dream deduplication deletes losers, and `updateNodeFields` overwrites in place. Item 1 now persists recall citations as the first importance signal. Item 3 will add counters for direct reads and other access paths.
+The remaining retrieval gaps are time-blind rankings and no supersession concept. Rankings use RRF over BM25 and cosine; `freshness_at` is not a ranking input. Corrections coexist as equals, dream deduplication deletes losers, and `updateNodeFields` overwrites in place. Item 1 persists recall citations. Item 3 now persists explicit-fetch access counters. Neither signal changes ranking yet.
 
 The six items below close those gaps. Field references: Zep bi-temporal invalidation, MIRIX tier taxonomy with a verbatim knowledge vault, ReCAP importance accumulation, and the 2026 survey's five memory operations (store, retrieve, update, compress, forget). Second-brain has the first two only. This backlog adds update and forget, and the signals that make selection deliberate.
 
@@ -35,7 +35,7 @@ Every item obeys these constraints.
 This backlog serves two consumers that must coexist. p-agents assembles grounding packets through the pi-package tools. The Flutter mobile app and the Go client reach the same substrate through HTTP. Three rules keep them graceful.
 
 1. Land every selection feature in storage first. Then grow a tool parameter for p-agents and an HTTP contract surface for the clients. The substrate stays shared, the surfaces differ.
-2. Count both consumers. Reads that arrive only through HTTP must feed the same counters as tool reads, or mobile usage stays invisible to selection.
+2. Count explicit reads from both consumers. Item 3 counts HTTP graph lookup and refresh results alongside Pi node and evidence fetches. Search exposures stay outside the access counters.
 3. Judgment stays server-side for HTTP callers. Mobile clients cannot pass judgment parameters, so defaults live in the HTTP contracts and the pipeline owns the rest. The recall workflow answering with citations is already the mobile analog of packet assembly; tiers and counters are the missing pieces.
 
 ---
@@ -70,6 +70,8 @@ Server citations must come from successful reads in that recall run. Raw-Pi cita
 
 ## 2. Recency-fused retrieval
 
+Status: parked. Evaluation data and protocol remain undecided. Production ranking stays unchanged.
+
 Effort: small to medium. All inputs exist. One fusion chokepoint to extend.
 
 ### Why
@@ -103,36 +105,37 @@ All mechanics. Extend the fusion chokepoints:
 
 ## 3. Usage and access counters as a general mechanism
 
-Effort: medium. Storage design is small. Caller wiring is incremental.
+Status: implemented. Effort: medium. Counters do not change ranking.
 
 ### Why
 
-Item 1 counts explicit citations from server recall and raw-Pi `memory_cite` declarations. It does not count reads that an agent does not submit. Item 3 adds separate access signals: access counts, mention frequency, and last-accessed time. ReCAP-style importance accumulation reads these fields. Mention frequency doubles as a retrieval input: Zep reranks by it, boosting records the conversation keeps touching. Generative Agents rate importance with a model, but the cheap versions come first: counts need no model calls. Direct-tool callers also read nodes: the pi package extensions and the p-agents bridge. Design the storage fields once, wire callers incrementally.
+Item 1 counts explicit citations from server recall and raw-Pi `memory_cite` declarations. It does not count direct record fetches. Item 3 adds separate `access_count` and `last_accessed_at` fields. These signals can support later selection policy without model calls. Second-brain stores and exposes them; it does not score.
 
 ### Mechanics vs judgment
 
-All mechanics in second-brain. Add `access_count` and `last_accessed_at`, separate from Item 1's citation fields, plus one mutation: `recordAccess(ids, kind, at)`. Callers:
+All mechanics in second-brain. Access counters stay separate from Item 1 citation fields. One shared counter combines Pi and HTTP reads. Each successful fetch records unique returned IDs once. Missing records are skipped. One awaited batched write runs best-effort, so a counter failure does not fail the read. Read results expose persisted counters.
 
-- memory_get_node and memory_explore reads at the bridge level
-- direct reads through the pi package tools
-- HTTP `/search`, graph lookup, and refresh results
+Count these explicit fetches:
 
-Deciding what the counts mean for selection is assembler policy on the p-agents side. Second-brain stores and increments, it does not score.
+- `memory_get_node` counts the node and its incident edges.
+- `memory_get_evidence` counts returned document chunks, including processed chunks.
+- HTTP graph lookup and refresh count returned nodes, edges, and connected nodes.
+
+Do not count search results, graph exploration, similar-node results, or suggestion candidates. This excludes `memory_search`, `memory_explore`, `memory_find_similar`, and HTTP `/search`, so mobile search exposure remains uncounted. Merges sum counts and preserve the latest access time.
 
 ### Code anchors
 
-- src/storage/storage.ts (interface), src/storage/embedded.ts (implementation), src/core/types.ts (record fields)
-- packages/pi-second-brain/lib/graph.ts (bridge-level increments on read paths)
-- packages/pi-second-brain/extensions/memory-get-node.ts, memory-explore.ts (pass-through)
-- src/application/composition.ts (graph wire projections must carry the new fields, see the node/edge projections at :30-35)
+- src/storage/storage.ts and src/storage/embedded.ts (counter mutation and persistence)
+- src/storage/access.ts (best-effort writes)
+- src/storage/schema.ts and src/core/types.ts (counter fields)
+- packages/pi-second-brain/lib/graph.ts and lib/schemas.ts (direct fetches and projections)
+- packages/pi-second-brain/extensions/memory-get-node.ts and memory-get-evidence.ts (tool behavior)
+- src/application/composition.ts (HTTP graph projections and fetch recording)
 
-### Open questions
+### Deferred
 
-- Which reads count: get_node only, explore traversals, find_similar results, HTTP graph refresh and `/search` hits? Mobile usage arrives only through HTTP, so if those reads stay uncounted, the mobile use case generates no importance signal.
-- Write amplification: every read becomes a write. Batch increments, defer them, or accept the cost at current scale?
-- One access counter per record or separate counters per channel (direct read, search exposure, graph refresh, API read)?
-- Do the counters join `dream_age` as pipeline-visible state, or stay retrieval-only?
-- A later, model-rated importance field (Generative Agents rates 1 to 10) alongside raw counts, written by a background phase? Counts first, rating only if counts underperform.
+- Access-based ranking remains a separate policy decision. This item adds no score changes.
+- Per-channel counters and model-rated importance remain deferred.
 
 ## 4. Supersession
 

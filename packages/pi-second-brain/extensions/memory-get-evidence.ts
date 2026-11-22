@@ -9,11 +9,10 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_get_evidence",
     label: "Get Evidence",
-    description: "Fetch document chunks by ID, including processed ones. Notes carry their source chunk IDs in the evidence field. Returns found chunks in input order; unknown IDs are omitted.",
+    description: "Fetch document chunks by ID, including processed chunks linked as note evidence. Return found chunks in input order and omit unknown IDs. Successful fetches record each returned chunk as accessed, best-effort, and return access_count and last_accessed_at from before this fetch.",
     promptSnippet: "Fetch document chunks, including processed ones, by ID.",
     parameters: getEvidenceInput,
     outputSchema: getEvidenceOutput,
-    annotations: { readOnlyHint: true },
     prepareArguments: prepareToolArguments,
     async execute(_toolCallId, params, signal) {
       const knowledge = await scopedKnowledge(signal);

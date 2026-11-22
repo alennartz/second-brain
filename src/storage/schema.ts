@@ -16,6 +16,8 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS dream_age ON note TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON note TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON note TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON note TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON note TYPE option<string>;
 
         -- Entity table
         DEFINE TABLE IF NOT EXISTS entity SCHEMALESS;
@@ -29,6 +31,8 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS dream_age ON entity TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON entity TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON entity TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON entity TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON entity TYPE option<string>;
 
         -- Edge tables
         DEFINE TABLE IF NOT EXISTS references SCHEMALESS;
@@ -36,17 +40,23 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS dream_age ON references TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON references TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON references TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON references TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON references TYPE option<string>;
         DEFINE TABLE IF NOT EXISTS relates_to SCHEMALESS;
         DEFINE FIELD IF NOT EXISTS context ON relates_to TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS freshness_at ON relates_to TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS dream_age ON relates_to TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON relates_to TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON relates_to TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON relates_to TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON relates_to TYPE option<string>;
         DEFINE TABLE IF NOT EXISTS derived_from SCHEMALESS;
         DEFINE FIELD IF NOT EXISTS freshness_at ON derived_from TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS dream_age ON derived_from TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON derived_from TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON derived_from TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON derived_from TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON derived_from TYPE option<string>;
 
         -- Full-text indexes
         DEFINE INDEX IF NOT EXISTS note_content_fts ON note FIELDS content
@@ -91,6 +101,8 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS captured_at ON intake_chunk TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS citation_count ON intake_chunk TYPE option<int>;
         DEFINE FIELD IF NOT EXISTS last_cited_at ON intake_chunk TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON intake_chunk TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON intake_chunk TYPE option<string>;
         DEFINE INDEX IF NOT EXISTS intake_chunk_content_fts ON intake_chunk FIELDS content
             SEARCH ANALYZER simple_analyzer BM25;
         DEFINE INDEX IF NOT EXISTS intake_chunk_intake_id ON intake_chunk FIELDS intake_id;

@@ -7,6 +7,7 @@ import type { Storage } from "../storage/storage";
 import type { NodeRecord, EdgeRecord } from "../core/types";
 import { createSdkAgentRuntime } from "../agent-runtime";
 import { createEmbeddedStorage } from "../storage/embedded";
+import { recordAccessBestEffort } from "../storage/access";
 import { injectSecondBrainStorage } from "../../packages/pi-second-brain/lib/bridge.ts";
 import { createIngestWorkflow, createRecallWorkflow, createDreamWorkflow } from "../workflows/workflows";
 import { createIntakePipeline, type IntakePipeline, type WorkflowClock } from "../workflows/intake-pipeline";
@@ -27,12 +28,30 @@ export const systemClock: WorkflowClock = {
   },
 };
 function nodeWire(node: NodeRecord): Record<string, unknown> {
-  const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, ...fields } = node;
-  return { ...fields, ...(dreamAge === undefined ? {} : { dream_age: dreamAge }), ...(createdAt === undefined ? {} : { created_at: createdAt }), ...(updatedAt === undefined ? {} : { updated_at: updatedAt }), ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), ...(citationCount === undefined ? {} : { citation_count: citationCount }), ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }) };
+  const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = node;
+  return {
+    ...fields,
+    ...(dreamAge === undefined ? {} : { dream_age: dreamAge }),
+    ...(createdAt === undefined ? {} : { created_at: createdAt }),
+    ...(updatedAt === undefined ? {} : { updated_at: updatedAt }),
+    ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }),
+    ...(citationCount === undefined ? {} : { citation_count: citationCount }),
+    ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }),
+    ...(accessCount === undefined ? {} : { access_count: accessCount }),
+    ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
+  };
 }
 function edgeWire(edge: EdgeRecord): Record<string, unknown> {
-  const { edgeType, freshnessAt, citationCount, lastCitedAt, ...fields } = edge;
-  return { ...fields, ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }), ...(citationCount === undefined ? {} : { citation_count: citationCount }), ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }), table: edge.id.split(":")[0] };
+  const { edgeType, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = edge;
+  return {
+    ...fields,
+    ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }),
+    ...(citationCount === undefined ? {} : { citation_count: citationCount }),
+    ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }),
+    ...(accessCount === undefined ? {} : { access_count: accessCount }),
+    ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
+    table: edge.id.split(":")[0],
+  };
 }
 function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "distill" | "deduplicate" | "connect"): string {
   const path = resolve(cwd, packagePath, `skills/memory/${workflow}.md`);
@@ -83,15 +102,22 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       const recall = createRecallService(createRecallWorkflow(workflowDependencies(settings.recallModel), recallGuidance), {
         getNode: async id => { const node = await storage.getNode(id); return node ? nodeWire(node) : undefined; },
         getEdge: async id => { const edge = await storage.getEdge(id); return edge ? edgeWire(edge) : undefined; },
-        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) return undefined; return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
+        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) return undefined; return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
         recordCitations: (ids, at) => storage.recordCitations(ids, at),
       });
       const readGraph = async (id: string) => {
-        const node = await storage.getNode(id); if (!node) return undefined;
+        const node = await storage.getNode(id);
+        if (!node) return undefined;
         const edges = [...await storage.getIncomingEdges(id), ...await storage.getOutgoingEdges(id)];
         const connections = [];
-        for (const edge of edges) { const other = await storage.getNode(edge.from === id ? edge.to : edge.from); if (other) connections.push({ edge: edgeWire(edge), node: nodeWire(other) }); }
-        return { node: nodeWire(node), connections };
+        const accessIds = [node.id];
+        for (const edge of edges) {
+          const other = await storage.getNode(edge.from === id ? edge.to : edge.from);
+          if (!other) continue;
+          connections.push({ edge: edgeWire(edge), node: nodeWire(other) });
+          accessIds.push(edge.id, other.id);
+        }
+        return { graph: { node: nodeWire(node), connections }, accessIds };
       };
       return {
         async enqueue(request) {
@@ -133,7 +159,12 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         },
         getDreamJob: async id => dreamJobs.get(id),
         recall: async request => { scheduler.touchActivity(); return recall.recall(request); },
-        getGraph: readGraph,
+        async getGraph(id) {
+          const result = await readGraph(id);
+          if (!result) return undefined;
+          await recordAccessBestEffort(storage, result.accessIds, new Date().toISOString());
+          return result.graph;
+        },
         async search(request) {
           if (!request.query.trim()) throw new HttpApplicationError("invalid", "Search query must not be blank");
           const result = await searchMemory(storage, request);
@@ -144,10 +175,17 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         },
         async refreshGraph(ids) {
           const results = [];
+          const accessIds: string[] = [];
           for (const id of ids) {
-            const graph = await readGraph(id);
-            results.push(graph ? { id, status: "found" as const, ...graph } : { id, status: "missing" as const });
+            const result = await readGraph(id);
+            if (!result) {
+              results.push({ id, status: "missing" as const });
+              continue;
+            }
+            accessIds.push(...result.accessIds);
+            results.push({ id, status: "found" as const, ...result.graph });
           }
+          await recordAccessBestEffort(storage, accessIds, new Date().toISOString());
           return { results };
         },
       };

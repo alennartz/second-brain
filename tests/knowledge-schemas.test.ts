@@ -45,9 +45,15 @@ test("merge nodes rejects undeclared survivor fields", () => {
 });
 
 test("node records require embedded inbound and outbound edges", () => {
-  const embedded = { id: "references:a", other: "note:b", edgeType: "references" };
-  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(Value.Check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  const embedded = { id: "references:a", other: "note:b", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" };
+  expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(Value.Check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(Value.Check(schemas.edgeSchema, { id: "references:a", from: "entity:a", to: "note:a", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
   expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a" })).toBe(false);
   expect(Value.Check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
+});
+
+test("document chunk schemas expose access metadata", () => {
+  const chunk = { id: "intake_chunk:one", intake_id: "intake", chunk_index: 0, total_chunks: 1, content: "Source", source: "api", hints: [], state: "processed", access_count: 2, last_accessed_at: "2026-11-21T12:00:00.000Z" };
+  expect(Value.Check(schemas.getEvidenceOutput, { chunks: [chunk] })).toBe(true);
 });

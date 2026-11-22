@@ -29,11 +29,35 @@ async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise
  throw new Error("Transaction conflict retry exhausted");
 }
 function node(row: Row): NodeRecord {
- const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, ...rest } = row;
- return { ...rest, table: row.id.split(":")[0], kind: row.id.split(":")[0], dreamAge: dream_age ?? 0, ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}), ...(created_at ? { createdAt: created_at } : {}), ...(updated_at ? { updatedAt: updated_at } : {}), ...(freshness_at ? { freshnessAt: freshness_at } : {}), ...(citation_count != null ? { citationCount: citation_count } : {}), ...(last_cited_at != null ? { lastCitedAt: last_cited_at } : {}) } as NodeRecord;
+ const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
+ return {
+  ...rest,
+  table: row.id.split(":")[0],
+  kind: row.id.split(":")[0],
+  dreamAge: dream_age ?? 0,
+  ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}),
+  ...(created_at ? { createdAt: created_at } : {}),
+  ...(updated_at ? { updatedAt: updated_at } : {}),
+  ...(freshness_at ? { freshnessAt: freshness_at } : {}),
+  ...(citation_count != null ? { citationCount: citation_count } : {}),
+  ...(last_cited_at != null ? { lastCitedAt: last_cited_at } : {}),
+  ...(access_count != null ? { accessCount: access_count } : {}),
+  ...(last_accessed_at != null ? { lastAccessedAt: last_accessed_at } : {}),
+ } as NodeRecord;
 }
 function edge(row: Row): EdgeRecord {
- return { id: row.id, from: row.in, to: row.out, edgeType: row.id.split(":")[0], ...(row.context != null ? { context: row.context } : {}), ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}), ...(row.citation_count != null ? { citationCount: row.citation_count } : {}), ...(row.last_cited_at != null ? { lastCitedAt: row.last_cited_at } : {}) };
+ return {
+  id: row.id,
+  from: row.in,
+  to: row.out,
+  edgeType: row.id.split(":")[0],
+  ...(row.context != null ? { context: row.context } : {}),
+  ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}),
+  ...(row.citation_count != null ? { citationCount: row.citation_count } : {}),
+  ...(row.last_cited_at != null ? { lastCitedAt: row.last_cited_at } : {}),
+  ...(row.access_count != null ? { accessCount: row.access_count } : {}),
+  ...(row.last_accessed_at != null ? { lastAccessedAt: row.last_accessed_at } : {}),
+ };
 }
 const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
 type EmbeddableNode = { kind?: string; id?: string; content?: string; description?: string; name?: string };
@@ -55,10 +79,23 @@ function planNoteChunks(input: { content: string; summary?: string; source?: str
  return contents.map(content => ({ content, header, embedText: noteEmbedText(header, content) }));
 }
 function chunk(row: Row): IntakeChunkRecord {
- const { embedding, worker_id, paused, citation_count, last_cited_at, ...rest } = row;
- return { ...rest, ...(citation_count != null ? { citation_count } : {}), ...(last_cited_at != null ? { last_cited_at } : {}), state: paused ? "paused" : row.state, next_attempt_at: row.next_attempt_at ?? null, lease_token: row.lease_token ?? null, lease_expires_at: row.lease_expires_at ?? null, last_error: row.last_error ?? null, idempotency_key: row.idempotency_key ?? null, captured_at: row.captured_at ?? row.created_at ?? null } as IntakeChunkRecord;
+ const { embedding, worker_id, paused, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
+ return {
+  ...rest,
+  ...(citation_count != null ? { citation_count } : {}),
+  ...(last_cited_at != null ? { last_cited_at } : {}),
+  ...(access_count != null ? { access_count } : {}),
+  ...(last_accessed_at != null ? { last_accessed_at } : {}),
+  state: paused ? "paused" : row.state,
+  next_attempt_at: row.next_attempt_at ?? null,
+  lease_token: row.lease_token ?? null,
+  lease_expires_at: row.lease_expires_at ?? null,
+  last_error: row.last_error ?? null,
+  idempotency_key: row.idempotency_key ?? null,
+  captured_at: row.captured_at ?? row.created_at ?? null,
+ } as IntakeChunkRecord;
 }
-const evidence = (r: Row) => Object.fromEntries(["id","intake_id","chunk_index","total_chunks","content","source","hints","created_at","captured_at","citation_count","last_cited_at"].filter(k => r[k] != null).map(k => [k,r[k]]));
+const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].filter(k => r[k] != null).map(k => [k, r[k]]));
 function rankCandidates(lists: readonly (readonly Row[])[], limit: number): Row[] {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });
@@ -112,6 +149,8 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
    if (fields.citationCount !== undefined) { data.citation_count = fields.citationCount; delete data.citationCount; }
    if (fields.lastCitedAt !== undefined) { data.last_cited_at = fields.lastCitedAt; delete data.lastCitedAt; }
+   if (fields.accessCount !== undefined) { data.access_count = fields.accessCount; delete data.accessCount; }
+   if (fields.lastAccessedAt !== undefined) { data.last_accessed_at = fields.lastAccessedAt; delete data.lastAccessedAt; }
    const rechunkNote = kind === "note" && (fields.content !== undefined || fields.summary !== undefined || fields.source !== undefined);
    if (kind !== "note" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];
    const freshness = maxTimestamp([old.freshness_at, context?.freshnessAt]);
@@ -205,7 +244,9 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const freshness = maxTimestamp([old.freshness_at, fields.freshnessAt, ...endpoints.map(endpoint => endpoint?.freshness_at)]) ?? now();
     const citationCount = fields.citationCount ?? old.citation_count;
     const lastCitedAt = maxTimestamp([old.last_cited_at, fields.lastCitedAt]);
-    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(citationCount != null ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}) };
+    const accessCount = fields.accessCount ?? old.access_count;
+    const lastAccessedAt = maxTimestamp([old.last_accessed_at, fields.lastAccessedAt]);
+    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(citationCount != null ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}), ...(accessCount != null ? { access_count: accessCount } : {}), ...(lastAccessedAt ? { last_accessed_at: lastAccessedAt } : {}) };
     if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
      const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0]!;
      await remove(id); return edge(created);
@@ -291,6 +332,20 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const targets = records.flatMap(({ id, kind }) => citableNodeTables.has(kind) || edgeTables.has(kind) ? [rid(id)] : []);
     if (!targets.length) return 0;
     return (await retryTransactionConflict(() => query("UPDATE $ids SET citation_count = (citation_count ?? 0) + 1, last_cited_at = IF (last_cited_at ?? \"\") < $at THEN $at ELSE last_cited_at END RETURN AFTER", { ids: targets, at }))).length;
+   },
+   async recordAccess(ids: readonly string[], at: string) {
+    assertTimestamp(at);
+    const occurredAt = new Date(at).toISOString();
+    const trackedNodeTables = new Set(["note", "entity", "intake_chunk"]);
+    const records = [...new Set(ids)].map(id => {
+     const split = id.indexOf(":");
+     if (split < 1) throw new InvalidInputError("Invalid access ID");
+     return { id, kind: table(id.slice(0, split)) };
+    });
+    const edgeTables = records.some(({ kind }) => !nodeTables.has(kind)) ? new Set(await relationTables()) : new Set<string>();
+    const targets = records.flatMap(({ id, kind }) => trackedNodeTables.has(kind) || edgeTables.has(kind) ? [rid(id)] : []);
+    if (!targets.length) return 0;
+    return (await retryTransactionConflict(() => query("UPDATE $ids SET access_count = (access_count ?? 0) + 1, last_accessed_at = IF (last_accessed_at ?? \"\") < $at THEN $at ELSE last_accessed_at END RETURN AFTER", { ids: targets, at: occurredAt }))).length;
    },
   };
  };

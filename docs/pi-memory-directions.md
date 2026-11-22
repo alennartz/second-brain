@@ -11,12 +11,13 @@ still open.
   extension files, a typed graph library (`lib/graph.ts`), TypeBox schemas with
   parameter descriptions, and a storage bridge (`lib/bridge.ts`). `memory_cite`
   records agent-declared citation IDs once per Pi turn without read-set validation.
+  `memory_get_node` and `memory_get_evidence` record best-effort access counters.
 - The bridge resolves storage in order: injected instance, injected config,
   `secondBrain` key in Pi settings. Secrets accept literal, `$NAME`, `!command`.
 - Tool decoration follows the tool-design skill: one-line `promptSnippet` per
   tool, `outputSchema` everywhere, parameter descriptions, defaults in
-  descriptions, `readOnlyHint` on reads, guidelines only for cross-tool
-  routing.
+  descriptions, `readOnlyHint` on side-effect-free reads, guidelines only for
+  cross-tool routing.
 - The Bun server loads the package through `additionalExtensionPaths` against
   an in-memory settings manager, whitelists tools by name per workflow, and
   passes workflow prompts through `systemPromptOverride`.

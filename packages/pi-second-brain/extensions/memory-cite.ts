@@ -1,9 +1,9 @@
-import { Value } from "@sinclair/typebox/value";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Static } from "@earendil-works/pi-schema";
 import { InvalidInputError } from "../../../src/core/types.ts";
 import { createCitationTurnRecorder } from "../lib/citation-turn.ts";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
-import { recordCitationsInput, recordCitationsOutput } from "../lib/schemas.ts";
+import { recordCitationsInput, recordCitationsOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -22,9 +22,9 @@ export default function (pi: ExtensionAPI) {
     parameters: recordCitationsInput,
     outputSchema: recordCitationsOutput,
     executionMode: "sequential",
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof recordCitationsInput>, signal) {
       signal?.throwIfAborted();
-      if (!Value.Check(recordCitationsInput, params)) throw new InvalidInputError("Invalid citation IDs");
+      if (!check(recordCitationsInput, params)) throw new InvalidInputError("Invalid citation IDs");
       try {
         const recorded = await citations.record(params.ids, new Date().toISOString(), async (ids, at) => {
           signal?.throwIfAborted();

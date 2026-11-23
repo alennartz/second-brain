@@ -1,8 +1,8 @@
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "@sinclair/typebox/value";
+import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
-import { renameEdgeTypeInput, renameEdgeTypeOutput } from "../lib/schemas.ts";
+import { renameEdgeTypeInput, renameEdgeTypeOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -17,10 +17,10 @@ export default function (pi: ExtensionAPI) {
     outputSchema: renameEdgeTypeOutput,
     executionMode: "sequential",
     prepareArguments: prepareToolArguments,
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof renameEdgeTypeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.renameEdgeType(params);
-      if (!Value.Check(renameEdgeTypeOutput, structuredContent)) throw new Error("Invalid memory_rename_edge_type output");
+      if (!check(renameEdgeTypeOutput, structuredContent)) throw new Error("Invalid memory_rename_edge_type output");
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

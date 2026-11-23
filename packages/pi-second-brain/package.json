@@ -10,7 +10,7 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
-    "@sinclair/typebox": "*",
+    "@earendil-works/pi-schema": "*",
     "openai": "*"
   }
 }

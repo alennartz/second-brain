@@ -107,7 +107,7 @@ Provides validated embedding calls and an OpenAI provider adapter, independent o
 
 Ships the knowledge tools as a pi package: one idiomatic extension file per tool, a typed graph library, and a storage bridge.
 
-**Responsibilities:** TypeBox input and output schemas, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points, per-turn citation declarations, explicit-fetch access counters, and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `distill.md`, `deduplicate.md`, and `connect.md`
+**Responsibilities:** JSON Schema tool input and output schemas authored with pi-schema, graph business rules as free functions over storage, cancellation scoping, storage resolution (injected instance, injected configuration, or Pi settings with env-var and command secrets), session lifecycle cleanup, direct Pi memory entry points, per-turn citation declarations, explicit-fetch access counters, and shared workflow guidance in `skills/memory/ingest.md`, `recall.md`, `distill.md`, `deduplicate.md`, and `connect.md`
 
 **Dependencies:** Core for domain types, Storage for persistence, Embeddings for self-initialized storage
 

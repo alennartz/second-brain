@@ -1,22 +1,22 @@
 import { execSync } from "node:child_process";
-import { Type, type Static } from "@sinclair/typebox";
-import { Value } from "@sinclair/typebox/value";
+import { int, obj, opt, str, type Static } from "@earendil-works/pi-schema";
+import { check } from "./schemas.ts";
 
-export const embeddingConfigSchema = Type.Object({
-  baseUrl: Type.Optional(Type.String({ minLength: 1 })),
-  model: Type.String({ minLength: 1 }),
-  dimensions: Type.Integer({ minimum: 1 }),
-  apiKey: Type.String({ minLength: 1 }),
+export const embeddingConfigSchema = obj({
+  baseUrl: opt(str({ minLength: 1 })),
+  model: str({ minLength: 1 }),
+  dimensions: int({ minimum: 1 }),
+  apiKey: str({ minLength: 1 }),
 });
-export const secondBrainConfigSchema = Type.Object({
-  dbPath: Type.String({ minLength: 1 }),
+export const secondBrainConfigSchema = obj({
+  dbPath: str({ minLength: 1 }),
   embedding: embeddingConfigSchema,
 });
 export type EmbeddingConfig = Static<typeof embeddingConfigSchema>;
 export type SecondBrainConfig = Static<typeof secondBrainConfigSchema>;
 
 export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
-  if (!Value.Check(secondBrainConfigSchema, value)) throw new Error("Invalid secondBrain configuration: expected dbPath and embedding { model, dimensions, apiKey }");
+  if (!check(secondBrainConfigSchema, value)) throw new Error("Invalid secondBrain configuration: expected dbPath and embedding { model, dimensions, apiKey }");
   return value;
 }
 

@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { bindKnowledge, cancellableStorage, type KnowledgeFunctions } from "../packages/pi-second-brain/lib/graph.ts";
 import type { Storage } from "../src/storage/storage.ts";
-import { exploreGraphOutput, findSimilarOutput, searchMemoryOutput, storeNodeInput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
+import { check, exploreGraphOutput, findSimilarOutput, searchMemoryOutput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
 import { createEmbeddedStorage } from "../src/storage/embedded.ts";
 import { EmbedderStub } from "../src/embeddings/embedder.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Value } from "@sinclair/typebox/value";
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "second-brain-knowledge-"));
@@ -90,8 +89,7 @@ describe("KnowledgeGraph", () => {
   }));
   test("rejects fields from the other node kind before storage", () => run(async g => {
     const input = { kind: "note", content: "evidence", name: "Ada" } as never;
-    expect(Value.Check(storeNodeInput, input)).toBe(false);
-    await expect(g.storeNode(input)).rejects.toThrow("Invalid storeNode input");
+    await expect(g.storeNode(input)).rejects.toThrow("Field does not belong to node kind");
   }));
   test("retains earlier committed writes after a later mutation fails", () => run(async g => {
     const n = await g.storeNode(entity("Ada"));
@@ -168,7 +166,7 @@ describe("KnowledgeGraph", () => {
     expect(await g.getNode({ id: note.id })).toMatchObject({ citationCount: 1, lastCitedAt: at });
     const search = await g.searchMemory({ query: "Citation" });
     expect(search.notes.find(record => record.id === note.id)).toMatchObject({ citationCount: 1, lastCitedAt: at });
-    expect(Value.Check(searchMemoryOutput, search)).toBe(true);
+    expect(check(searchMemoryOutput, search)).toBe(true);
     expect((await g.exploreGraph({ id: note.id })).edges).toContainEqual(expect.objectContaining({ id: edge.edge!.id, citationCount: 1, lastCitedAt: at }));
     expect((await g.getEvidence({ ids: [chunkId] })).chunks[0]).toMatchObject({ id: chunkId, citation_count: 1, last_cited_at: at });
   }));
@@ -278,7 +276,7 @@ describe("KnowledgeGraph", () => {
   }));
   test("bound knowledge functions return schema-valid structured results", () => run(async g => {
     const result = await g.storeNode(entity("Ada"));
-    expect(Value.Check(storeNodeOutput, result)).toBe(true);
+    expect(check(storeNodeOutput, result)).toBe(true);
     expect(result).toMatchObject({ id: expect.stringMatching(/^entity:/) });
   }));
   test("embeds each node's edges with the far endpoint and edge type", () => run(async g => {
@@ -306,9 +304,9 @@ describe("KnowledgeGraph", () => {
   test("graph reads match their declared output schemas", () => run(async g => {
     const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
     await g.storeEdge({ fromId: ada.id, edgeType: "knows", toId: grace.id, context: "met at the fair" });
-    expect(Value.Check(searchMemoryOutput, await g.searchMemory({ query: "Ada" }))).toBe(true);
-    expect(Value.Check(exploreGraphOutput, await g.exploreGraph({ id: ada.id }))).toBe(true);
-    expect(Value.Check(findSimilarOutput, await g.findSimilar({ id: ada.id }))).toBe(true);
+    expect(check(searchMemoryOutput, await g.searchMemory({ query: "Ada" }))).toBe(true);
+    expect(check(exploreGraphOutput, await g.exploreGraph({ id: ada.id }))).toBe(true);
+    expect(check(findSimilarOutput, await g.findSimilar({ id: ada.id }))).toBe(true);
   }));
   test("every node read surface embeds the same edges", () => run(async g => {
     const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
@@ -327,7 +325,7 @@ describe("KnowledgeGraph", () => {
   test("validates arguments at the library boundary", () => run(async g => {
     await expect(g.storeNode({ kind: "entity", name: 12, type: "person" } as never)).rejects.toThrow();
     const result = await g.storeNode(entity("Ada"));
-    expect(Value.Check(storeNodeOutput, result)).toBe(true);
+    expect(check(storeNodeOutput, result)).toBe(true);
   }));
   test("registers one extension file per knowledge tool for pi discovery", () => {
     const names = ["memory_search", "memory_get_node", "memory_explore", "memory_store_node", "memory_store_edge", "memory_update_node", "memory_find_similar", "memory_suggest_edges", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];

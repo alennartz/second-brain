@@ -1,8 +1,8 @@
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "@sinclair/typebox/value";
+import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
-import { exploreGraphInput, exploreGraphOutput } from "../lib/schemas.ts";
+import { exploreGraphInput, exploreGraphOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -15,10 +15,10 @@ export default function (pi: ExtensionAPI) {
     outputSchema: exploreGraphOutput,
     annotations: { readOnlyHint: true },
     prepareArguments: prepareToolArguments,
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof exploreGraphInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.exploreGraph(params);
-      if (!Value.Check(exploreGraphOutput, structuredContent)) throw new Error("Invalid memory_explore output");
+      if (!check(exploreGraphOutput, structuredContent)) throw new Error("Invalid memory_explore output");
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

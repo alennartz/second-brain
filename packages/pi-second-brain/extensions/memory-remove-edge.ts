@@ -1,8 +1,8 @@
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "@sinclair/typebox/value";
+import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
-import { removeEdgeInput, removeEdgeOutput } from "../lib/schemas.ts";
+import { removeEdgeInput, removeEdgeOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -17,10 +17,10 @@ export default function (pi: ExtensionAPI) {
     outputSchema: removeEdgeOutput,
     executionMode: "sequential",
     prepareArguments: prepareToolArguments,
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof removeEdgeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.removeEdge(params);
-      if (!Value.Check(removeEdgeOutput, structuredContent)) throw new Error("Invalid memory_remove_edge output");
+      if (!check(removeEdgeOutput, structuredContent)) throw new Error("Invalid memory_remove_edge output");
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

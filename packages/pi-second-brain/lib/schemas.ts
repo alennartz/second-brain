@@ -1,170 +1,182 @@
-import { Type, type Static } from "@sinclair/typebox";
+import { arr, bool, compile, int, lit, nullable, obj, oneOf, opt, str, union, type Schema, type Static, type Validator } from "@earendil-works/pi-schema";
 
-const nodeId = Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical node ID with a note: or entity: prefix. Record keys with special characters wrap in balanced angle brackets." });
-const edgeId = Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical edge ID with a type prefix." });
-const text = Type.String({ minLength: 1 });
-const edgeType = Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Relationship type: lowercase letters and underscores." });
-const limit = Type.Optional(Type.Integer({ minimum: 1, maximum: 100, description: "Maximum results to return." }));
+const nodeIdPattern = "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";
+const edgeIdPattern = "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";
+const edgeTypePattern = "^[a-z_][a-z0-9_]*$";
 
-export const nodeFieldsSchema = Type.Object({
-  name: Type.Optional(Type.String({ description: "Survivor entity name." })),
-  type: Type.Optional(Type.String({ description: "Survivor entity category." })),
-  description: Type.Optional(Type.String({ description: "Survivor entity description." })),
-  content: Type.Optional(Type.String({ description: "Survivor note text." })),
-  source: Type.Optional(Type.String({ description: "Survivor note origin." })),
-  summary: Type.Optional(Type.String({ description: "Survivor note digest." })),
-}, { additionalProperties: false, description: "Optional field updates applied to the surviving node." });
+const nodeId = str({ pattern: nodeIdPattern, description: "Canonical node ID with a note: or entity: prefix. Record keys with special characters wrap in balanced angle brackets." });
+const edgeId = str({ pattern: edgeIdPattern, description: "Canonical edge ID with a type prefix." });
+const edgeType = str({ pattern: edgeTypePattern, description: "Relationship type: lowercase letters and underscores." });
+const limit = opt(int({ minimum: 1, maximum: 100, description: "Maximum results to return." }));
 
-const embeddedEdgeSchema = Type.Object({
+const validators = new WeakMap<object, Validator>();
+/** Whether `value` matches `schema`, with one compiled validator per schema. */
+export function check<S extends Schema>(schema: S, value: unknown): value is Static<S> {
+  let validator = validators.get(schema);
+  if (!validator) {
+    validator = compile(schema);
+    validators.set(schema, validator);
+  }
+  return validator.check(value);
+}
+
+export const nodeFieldsSchema = obj({
+  name: opt(str({ description: "Survivor entity name." })),
+  type: opt(str({ description: "Survivor entity category." })),
+  description: opt(str({ description: "Survivor entity description." })),
+  content: opt(str({ description: "Survivor note text." })),
+  source: opt(str({ description: "Survivor note origin." })),
+  summary: opt(str({ description: "Survivor note digest." })),
+}, { description: "Optional field updates applied to the surviving node." });
+
+const embeddedEdgeSchema = obj({
   id: edgeId,
   other: nodeId,
   edgeType,
-  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
-  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the edge was last fetched (RFC 3339)." })),
-}, { additionalProperties: false, description: "One edge of the node, reduced to the relationship and the far endpoint." });
+  accessCount: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
+  lastAccessedAt: opt(str({ description: "Time when the edge was last fetched (RFC 3339)." })),
+}, { description: "One edge of the node, reduced to the relationship and the far endpoint." });
 
-export const entityRecordSchema = Type.Object({
+export const entityRecordSchema = obj({
   id: nodeId,
-  name: Type.Optional(Type.String({ description: "Entity name." })),
-  type: Type.Optional(Type.String({ description: "Entity category." })),
-  description: Type.Optional(Type.String({ description: "Entity description." })),
-  inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
-  outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
-  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
-  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
-  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
-  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
-  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the node was last fetched (RFC 3339)." })),
+  name: opt(str({ description: "Entity name." })),
+  type: opt(str({ description: "Entity category." })),
+  description: opt(str({ description: "Entity description." })),
+  inbound: arr(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
+  outbound: arr(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
+  freshnessAt: opt(str({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: opt(int({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
+  lastCitedAt: opt(str({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
+  lastAccessedAt: opt(str({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
-export const noteRecordSchema = Type.Object({
+export const noteRecordSchema = obj({
   id: nodeId,
-  content: Type.Optional(Type.String({ description: "Note text." })),
-  summary: Type.Optional(Type.String({ description: "Agent-written digest of the note's facts." })),
-  evidence: Type.Optional(Type.Array(Type.String({ pattern: "^intake_chunk:", description: "Document chunk ID this note was organized from." }), { description: "Document chunks the pipeline recorded as this note's raw source." })),
-  inbound: Type.Array(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
-  outbound: Type.Array(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
-  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
-  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
-  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
-  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
-  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the node was last fetched (RFC 3339)." })),
+  content: opt(str({ description: "Note text." })),
+  summary: opt(str({ description: "Agent-written digest of the note's facts." })),
+  evidence: opt(arr(str({ pattern: "^intake_chunk:", description: "Document chunk ID this note was organized from." }), { description: "Document chunks the pipeline recorded as this note's raw source." })),
+  inbound: arr(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
+  outbound: arr(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
+  freshnessAt: opt(str({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: opt(int({ minimum: 0, description: "Number of citation declarations recorded for this node." })),
+  lastCitedAt: opt(str({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this node." })),
+  lastAccessedAt: opt(str({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
-export const nodeSchema = Type.Union([entityRecordSchema, noteRecordSchema]);
-export const edgeSchema = Type.Object({
+export const nodeSchema = union([entityRecordSchema, noteRecordSchema]);
+export const edgeSchema = obj({
   id: edgeId,
   from: nodeId,
   to: nodeId,
   edgeType,
-  context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })),
-  freshnessAt: Type.Optional(Type.String({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
-  citationCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this edge." })),
-  lastCitedAt: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
-  accessCount: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
-  lastAccessedAt: Type.Optional(Type.String({ description: "Time when the edge was last fetched (RFC 3339)." })),
+  context: opt(str({ description: "Optional context recorded on the relationship." })),
+  freshnessAt: opt(str({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
+  citationCount: opt(int({ minimum: 0, description: "Number of citation declarations recorded for this edge." })),
+  lastCitedAt: opt(str({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  accessCount: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
+  lastAccessedAt: opt(str({ description: "Time when the edge was last fetched (RFC 3339)." })),
 });
 
-const graph = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), edges: Type.Array(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
-const raw = Type.Object({
-  id: Type.String({ description: "Document chunk ID with an intake_chunk: prefix." }),
-  intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
-  chunk_index: Type.Integer({ description: "Zero-based position of the chunk within its intake document." }),
-  total_chunks: Type.Integer({ description: "Number of chunks in the intake document." }),
-  content: Type.String({ description: "Chunk source text." }),
-  source: Type.String({ description: "Chunk origin label from capture." }),
-  hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
-  created_at: Type.Optional(Type.String({ description: "Chunk staging time (RFC 3339)." })),
-  captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
-  citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
-  last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
-  access_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
-  last_accessed_at: Type.Optional(Type.String({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
+const graph = obj({ entities: arr(entityRecordSchema), notes: arr(noteRecordSchema), edges: arr(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
+const raw = obj({
+  id: str({ description: "Document chunk ID with an intake_chunk: prefix." }),
+  intake_id: str({ description: "Intake document this chunk belongs to." }),
+  chunk_index: int({ description: "Zero-based position of the chunk within its intake document." }),
+  total_chunks: int({ description: "Number of chunks in the intake document." }),
+  content: str({ description: "Chunk source text." }),
+  source: str({ description: "Chunk origin label from capture." }),
+  hints: arr(str(), { description: "Optional hints supplied at capture." }),
+  created_at: opt(str({ description: "Chunk staging time (RFC 3339)." })),
+  captured_at: opt(str({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
+  citation_count: opt(int({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
+  last_cited_at: opt(str({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  access_count: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
+  last_accessed_at: opt(str({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
 });
 
-export const storeNodeInput = Type.Union([
-  Type.Object({ kind: Type.Literal("entity", { description: "Node kind selector." }), name: Type.String({ minLength: 1, description: "Entity name." }), type: Type.String({ minLength: 1, description: "Entity category." }), description: Type.Optional(Type.String({ description: "Optional entity description." })) }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal("note", { description: "Node kind selector." }), content: Type.String({ minLength: 1, description: "Note text." }), source: Type.Optional(Type.String({ description: "Optional note origin." })), summary: Type.Optional(Type.String({ description: "Optional note digest." })) }, { additionalProperties: false }),
-]);
+export const storeNodeInput = obj({
+  kind: oneOf(["entity", "note"], { description: "Node kind selector: entity needs name and type; note needs content." }),
+  name: opt(str({ minLength: 1, description: "Entity name. Required for entities." })),
+  type: opt(str({ minLength: 1, description: "Entity category. Required for entities." })),
+  description: opt(str({ description: "Optional entity description." })),
+  content: opt(str({ minLength: 1, description: "Note text. Required for notes." })),
+  source: opt(str({ description: "Optional note origin." })),
+  summary: opt(str({ description: "Optional note digest." })),
+});
 export type StoreNodeInput = Static<typeof storeNodeInput>;
 export const storeNodeOutput = nodeSchema;
 
-export const storeEdgeInput = Type.Object({ fromId: nodeId, toId: nodeId, edgeType, context: Type.Optional(Type.String({ description: "Optional context recorded on the relationship." })) }, { additionalProperties: false });
-export const storeEdgeOutput = Type.Union([
-  Type.Object({ status: Type.Literal("created", { description: "The edge was stored." }), edge: edgeSchema }),
-  Type.Object({ status: Type.Literal("skipped", { description: "No edge was stored; see reason." }), reason: Type.Union([Type.Literal("self-edge"), Type.Literal("duplicate")], { description: "Why the edge was skipped." }), edge: Type.Optional(edgeSchema) }),
+export const storeEdgeInput = obj({ fromId: nodeId, toId: nodeId, edgeType, context: opt(str({ description: "Optional context recorded on the relationship." })) });
+export const storeEdgeOutput = union([
+  obj({ status: lit("created", { description: "The edge was stored." }), edge: edgeSchema }),
+  obj({ status: lit("skipped", { description: "No edge was stored; see reason." }), reason: oneOf(["self-edge", "duplicate"], { description: "Why the edge was skipped." }), edge: opt(edgeSchema) }),
 ]);
 
-export const updateNodeInput = Type.Object({
+export const updateNodeInput = obj({
   id: nodeId,
-  field: Type.Union([
-    Type.Literal("name", { description: "Entity name. Use only for entity nodes." }),
-    Type.Literal("type", { description: "Entity category. Use only for entity nodes." }),
-    Type.Literal("description", { description: "Entity description. Use only for entity nodes." }),
-    Type.Literal("content", { description: "Note text. Use only for note nodes." }),
-    Type.Literal("source", { description: "Note origin. Use only for note nodes." }),
-    Type.Literal("summary", { description: "Note digest. Use only for note nodes." }),
-  ], { description: "Node field to edit. Read the node first and choose a field allowed by its kind." }),
-  oldText: Type.String({ minLength: 1, description: "Existing text to replace; must match exactly once." }),
-  newText: Type.String({ description: "Replacement text." }),
-}, { additionalProperties: false });
+  field: oneOf(["name", "type", "description", "content", "source", "summary"], { description: "Node field to edit: name, type, or description for entity nodes; content, source, or summary for note nodes. Read the node first and choose a field allowed by its kind." }),
+  oldText: str({ minLength: 1, description: "Existing text to replace; must match exactly once." }),
+  newText: str({ description: "Replacement text." }),
+});
 export const updateNodeOutput = nodeSchema;
 
-export const searchMemoryInput = Type.Object({ query: Type.String({ minLength: 1, description: "Text to search for." }), limit }, { additionalProperties: false });
-export const searchMemoryOutput = Type.Object({ entities: Type.Array(entityRecordSchema), notes: Type.Array(noteRecordSchema), unprocessed: Type.Array(raw), edges: Type.Array(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
+export const searchMemoryInput = obj({ query: str({ minLength: 1, description: "Text to search for." }), limit });
+export const searchMemoryOutput = obj({ entities: arr(entityRecordSchema), notes: arr(noteRecordSchema), unprocessed: arr(raw), edges: arr(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
 
-export const getNodeInput = Type.Object({ id: nodeId }, { additionalProperties: false });
-export const getNodeOutput = Type.Union([nodeSchema, Type.Null()]);
+export const getNodeInput = obj({ id: nodeId });
+export const getNodeOutput = nullable(nodeSchema);
 
-export const chunkId = Type.String({ pattern: "^intake_chunk:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Document chunk ID with an intake_chunk: prefix. Record keys with special characters wrap in balanced angle brackets." });
-export const getEvidenceInput = Type.Object({ ids: Type.Array(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) }, { additionalProperties: false });
-const citationId = Type.String({ pattern: "^(note|entity|intake_chunk|[a-z_][a-z0-9_]*):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical note, entity, edge, or document chunk ID." });
-export const recordCitationsInput = Type.Object({ ids: Type.Array(citationId, { minItems: 1, maxItems: 100, description: "Up to 100 memory record IDs that support the answer." }) }, { additionalProperties: false });
-export const recordCitationsOutput = Type.Object({
-  available: Type.Boolean({ description: "Whether citation counter persistence was available." }),
-  recorded: Type.Integer({ minimum: 0, description: "Number of existing records whose citation counters were updated." }),
-}, { additionalProperties: false });
-export const getEvidenceOutput = Type.Object({ chunks: Type.Array(Type.Object({
+export const chunkId = str({ pattern: "^intake_chunk:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Document chunk ID with an intake_chunk: prefix. Record keys with special characters wrap in balanced angle brackets." });
+export const getEvidenceInput = obj({ ids: arr(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) });
+const citationId = str({ pattern: "^(note|entity|intake_chunk|[a-z_][a-z0-9_]*):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical note, entity, edge, or document chunk ID." });
+export const recordCitationsInput = obj({ ids: arr(citationId, { minItems: 1, maxItems: 100, description: "Up to 100 memory record IDs that support the answer." }) });
+export const recordCitationsOutput = obj({
+  available: bool({ description: "Whether citation counter persistence was available." }),
+  recorded: int({ minimum: 0, description: "Number of existing records whose citation counters were updated." }),
+});
+export const getEvidenceOutput = obj({ chunks: arr(obj({
   id: chunkId,
-  intake_id: Type.String({ description: "Intake document this chunk belongs to." }),
-  chunk_index: Type.Integer({ description: "Zero-based position of the chunk within its intake document." }),
-  total_chunks: Type.Integer({ description: "Number of chunks in the intake document." }),
-  content: Type.String({ description: "Chunk source text." }),
-  source: Type.String({ description: "Chunk origin label from capture." }),
-  hints: Type.Array(Type.String(), { description: "Optional hints supplied at capture." }),
-  state: Type.String({ description: "Chunk lifecycle state; processed chunks passed through the ingestion pipeline." }),
-  captured_at: Type.Optional(Type.String({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
-  citation_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
-  last_cited_at: Type.Optional(Type.String({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
-  access_count: Type.Optional(Type.Integer({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
-  last_accessed_at: Type.Optional(Type.String({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
-}, { additionalProperties: false }), { description: "Found chunks in input order; unknown IDs are omitted." }) });
+  intake_id: str({ description: "Intake document this chunk belongs to." }),
+  chunk_index: int({ description: "Zero-based position of the chunk within its intake document." }),
+  total_chunks: int({ description: "Number of chunks in the intake document." }),
+  content: str({ description: "Chunk source text." }),
+  source: str({ description: "Chunk origin label from capture." }),
+  hints: arr(str(), { description: "Optional hints supplied at capture." }),
+  state: str({ description: "Chunk lifecycle state; processed chunks passed through the ingestion pipeline." }),
+  captured_at: opt(str({ description: "Client-supplied capture time with UTC offset; describes recording time, not event time (RFC 3339)." })),
+  citation_count: opt(int({ minimum: 0, description: "Number of citation declarations recorded for this document chunk." })),
+  last_cited_at: opt(str({ description: "Time when a citation declaration was recorded (RFC 3339)." })),
+  access_count: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this document chunk." })),
+  last_accessed_at: opt(str({ description: "Time when the document chunk was last fetched (RFC 3339)." })),
+}), { description: "Found chunks in input order; unknown IDs are omitted." }) });
 
-export const exploreGraphInput = Type.Object({ id: nodeId, depth: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit }, { additionalProperties: false });
+export const exploreGraphInput = obj({ id: nodeId, depth: opt(int({ minimum: 0, maximum: 3, description: "Edge hops to follow." })), limit });
 export const exploreGraphOutput = graph;
 
-export const findSimilarInput = Type.Object({ id: nodeId, limit }, { additionalProperties: false });
+export const findSimilarInput = obj({ id: nodeId, limit });
 export const findSimilarOutput = graph;
 
-export const findUnlinkedCooccurrencesInput = Type.Object({ limit }, { additionalProperties: false });
-export const findUnlinkedCooccurrencesOutput = Type.Array(Type.Object({ fromId: nodeId, toId: nodeId, sharedNoteIds: Type.Array(nodeId) }));
+export const findUnlinkedCooccurrencesInput = obj({ limit });
+export const findUnlinkedCooccurrencesOutput = arr(obj({ fromId: nodeId, toId: nodeId, sharedNoteIds: arr(nodeId) }));
 
-export const mergeNodesInput = Type.Object({
-  survivorId: Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Node kept after the merge." }),
-  loserIds: Type.Array(Type.String({ pattern: "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
-  survivorFields: Type.Optional(nodeFieldsSchema),
-}, { additionalProperties: false });
-export const mergeNodesOutput = Type.Object({ survivor: nodeSchema, removedIds: Type.Array(nodeId, { description: "IDs removed by the merge." }) });
+export const mergeNodesInput = obj({
+  survivorId: str({ pattern: nodeIdPattern, description: "Node kept after the merge." }),
+  loserIds: arr(str({ pattern: nodeIdPattern, description: "Node ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Nodes folded into the survivor." }),
+  survivorFields: opt(nodeFieldsSchema),
+});
+export const mergeNodesOutput = obj({ survivor: nodeSchema, removedIds: arr(nodeId, { description: "IDs removed by the merge." }) });
 
-export const mergeEdgesInput = Type.Object({
-  survivorId: Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Edge kept after the merge." }),
-  loserIds: Type.Array(Type.String({ pattern: "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
-  context: Type.Optional(Type.String({ description: "Optional context recorded on the surviving edge." })),
-}, { additionalProperties: false });
-export const mergeEdgesOutput = Type.Object({ survivor: edgeSchema, removedIds: Type.Array(edgeId, { description: "Edge IDs removed by the merge." }) });
+export const mergeEdgesInput = obj({
+  survivorId: str({ pattern: edgeIdPattern, description: "Edge kept after the merge." }),
+  loserIds: arr(str({ pattern: edgeIdPattern, description: "Edge ID removed by the merge." }), { minItems: 1, uniqueItems: true, description: "Edges folded into the survivor." }),
+  context: opt(str({ description: "Optional context recorded on the surviving edge." })),
+});
+export const mergeEdgesOutput = obj({ survivor: edgeSchema, removedIds: arr(edgeId, { description: "Edge IDs removed by the merge." }) });
 
-export const removeEdgeInput = Type.Object({ id: edgeId }, { additionalProperties: false });
-export const removeEdgeOutput = Type.Object({ id: edgeId, removed: Type.Boolean({ description: "Whether an edge was deleted." }) });
+export const removeEdgeInput = obj({ id: edgeId });
+export const removeEdgeOutput = obj({ id: edgeId, removed: bool({ description: "Whether an edge was deleted." }) });
 
-export const renameEdgeTypeInput = Type.Object({ fromType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "Existing relationship type." }), toType: Type.String({ pattern: "^[a-z_][a-z0-9_]*$", description: "New relationship type." }) }, { additionalProperties: false });
-export const renameEdgeTypeOutput = Type.Object({ renamed: Type.Integer({ description: "Edges renamed to the new type." }), merged: Type.Integer({ description: "Edges that collapsed onto existing edges after the rename." }) });
+export const renameEdgeTypeInput = obj({ fromType: str({ pattern: edgeTypePattern, description: "Existing relationship type." }), toType: str({ pattern: edgeTypePattern, description: "New relationship type." }) });
+export const renameEdgeTypeOutput = obj({ renamed: int({ description: "Edges renamed to the new type." }), merged: int({ description: "Edges that collapsed onto existing edges after the rename." }) });

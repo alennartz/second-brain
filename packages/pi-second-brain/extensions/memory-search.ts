@@ -1,8 +1,8 @@
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "@sinclair/typebox/value";
+import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
-import { searchMemoryInput, searchMemoryOutput } from "../lib/schemas.ts";
+import { searchMemoryInput, searchMemoryOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -15,10 +15,10 @@ export default function (pi: ExtensionAPI) {
     outputSchema: searchMemoryOutput,
     annotations: { readOnlyHint: true },
     prepareArguments: prepareToolArguments,
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof searchMemoryInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.searchMemory(params);
-      if (!Value.Check(searchMemoryOutput, structuredContent)) throw new Error("Invalid memory_search output");
+      if (!check(searchMemoryOutput, structuredContent)) throw new Error("Invalid memory_search output");
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

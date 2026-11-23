@@ -1,8 +1,8 @@
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "@sinclair/typebox/value";
+import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
-import { mergeNodesInput, mergeNodesOutput } from "../lib/schemas.ts";
+import { mergeNodesInput, mergeNodesOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
   registerBridgeSettings(pi);
@@ -17,10 +17,10 @@ export default function (pi: ExtensionAPI) {
     outputSchema: mergeNodesOutput,
     executionMode: "sequential",
     prepareArguments: prepareToolArguments,
-    async execute(_toolCallId, params, signal) {
+    async execute(_toolCallId, params: Static<typeof mergeNodesInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.mergeNodes(params);
-      if (!Value.Check(mergeNodesOutput, structuredContent)) throw new Error("Invalid memory_merge_nodes output");
+      if (!check(mergeNodesOutput, structuredContent)) throw new Error("Invalid memory_merge_nodes output");
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

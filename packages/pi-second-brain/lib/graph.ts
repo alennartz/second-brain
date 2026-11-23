@@ -1,12 +1,10 @@
-import { Value } from "@sinclair/typebox/value";
 import { maxTimestamp } from "../../../src/core/timestamps.ts";
-import type { TSchema } from "@sinclair/typebox";
-import {
-  exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput,
+import type { Schema } from "@earendil-works/pi-schema";
+import { check, exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput,
   recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput,
   type StoreNodeInput,
 } from "./schemas.ts";
-import type { EdgeId, EdgeRecord, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
+import type { EdgeId, EdgeRecord, NewNode, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
 import type { MutationContext, Storage, StorageTransaction } from "../../../src/storage/storage.ts";
 import { recordAccessBestEffort } from "../../../src/storage/access.ts";
 
@@ -46,8 +44,8 @@ export type KnowledgeFunctions = {
   renameEdgeType(input: { fromType: string; toType: string }): Promise<RenameEdgeTypeResult>;
 };
 
-function assertValid(schema: TSchema, name: string, input: unknown): void {
-  if (!Value.Check(schema, input)) throw new Error(`Invalid ${name} input`);
+function assertValid(schema: Schema, name: string, input: unknown): void {
+  if (!check(schema, input)) throw new Error(`Invalid ${name} input`);
 }
 function bounded(value: number | undefined, fallback: number, max = 100): number {
   if (value === undefined) return fallback;
@@ -80,8 +78,12 @@ function projectNode(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord, edges: readonly EdgeRecord[]): NodeView {
-  const { content, source, ...rest } = node;
-  return { ...rest, ...embedEdges(node.id, edges) } as unknown as NodeView;
+  // Search results are summary-only: the note text stays in storage until an explicit read.
+  const { id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
+  return {
+    ...Object.fromEntries(Object.entries({ id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)),
+    ...embedEdges(node.id, edges),
+  } as unknown as NodeView;
 }
 /** One frame for every graph read: nodes carry their edges, and the edge table carries their attributes. */
 function graphView(nodes: readonly NodeRecord[], edges: readonly EdgeRecord[]): GraphResult {
@@ -118,8 +120,12 @@ async function requireEdge(tx: StorageTransaction, id: EdgeId): Promise<EdgeReco
 
 export async function storeNode(storage: Storage, input: StoreNodeInput, context?: KnowledgeContext): Promise<NodeView> {
   assertValid(storeNodeInput, "storeNode", input);
-  validateFields({ id: input.kind + ":new" }, Object.fromEntries(Object.entries(input).filter(([key]) => key !== "kind")));
-  return projectNode(await storage.withTransaction(tx => tx.createNode(input, context)), []);
+  const { kind, ...fields } = input;
+  validateFields({ id: kind + ":new" }, fields);
+  const node: NewNode = kind === "entity"
+    ? { kind, name: fields.name!, type: fields.type!, ...(fields.description === undefined ? {} : { description: fields.description }) }
+    : { kind, content: fields.content!, ...(fields.source === undefined ? {} : { source: fields.source }), ...(fields.summary === undefined ? {} : { summary: fields.summary }) };
+  return projectNode(await storage.withTransaction(tx => tx.createNode(node, context)), []);
 }
 
 export async function storeEdge(storage: Storage, input: StoreEdgeInput, context?: KnowledgeContext): Promise<EdgeWriteResult> {

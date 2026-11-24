@@ -157,7 +157,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         },
         beginShutdown() { shuttingDown = true; },
         async waitForDreamJobs() {
-          while (pendingDreamJobs.size) {await Promise.all([...pendingDreamJobs]);}
+          while (pendingDreamJobs.size) {await Promise.all(pendingDreamJobs);}
         },
         getDreamJob: async id => dreamJobs.get(id),
         recall: async request => { scheduler.touchActivity(); return recall.recall(request); },

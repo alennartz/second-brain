@@ -538,9 +538,9 @@ describe("Storage intake boundary", () => {
       const note = await storage.createNode({ kind: "note", content: "Ada wrote the program notes.", summary: "Program history" });
       expect(await storage.completeIntakeBatch(batch!.lease_token, [note.id])).toBe(2);
       const updated = await storage.getNode(note.id);
-      expect([...updated?.evidence ?? []].sort()).toEqual([...batch!.chunks.map(chunk => chunk.id)].sort());
+      expect([...updated?.evidence ?? []].sort()).toEqual(batch!.chunks.map(chunk => chunk.id).sort());
       const evidence = await storage.getIntakeChunks(updated!.evidence!);
-      expect([...evidence.map(chunk => chunk.content)].sort()).toEqual(["Ada wrote the first program.", "Grace reviewed the second program."]);
+      expect(evidence.map(chunk => chunk.content).sort()).toEqual(["Ada wrote the first program.", "Grace reviewed the second program."]);
       expect(evidence.every(chunk => chunk.state === "processed")).toBe(true);
     });
   });

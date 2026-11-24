@@ -31,7 +31,6 @@ export default defineConfig({
 		'typescript/no-unsafe-type-assertion': 'off',
 		'typescript/require-array-sort-compare': 'off',
 		'typescript/use-unknown-in-catch-callback-variable': 'off',
-		'unicorn/consistent-function-scoping': 'off',
 	},
 	overrides: [
 		{

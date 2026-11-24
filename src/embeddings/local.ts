@@ -221,7 +221,7 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
   ]);
   signal?.throwIfAborted();
 
-  const tokenizer = new Tokenizer(JSON.parse(tokenizerRaw), JSON.parse(tokenizerConfigRaw));
+  const tokenizer = new Tokenizer(JSON.parse(tokenizerRaw) as object, JSON.parse(tokenizerConfigRaw) as object);
   const session = await ort.InferenceSession.create(join(modelDir, spec.modelFile), {
     executionProviders: ["cpu"],
     graphOptimizationLevel: "all",

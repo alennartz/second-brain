@@ -378,8 +378,10 @@ export function prepareToolArguments<T>(args: unknown): T {
   return normalizeArguments(args) as T;
 }
 
-function readProperty<T extends object>(target: T, key: PropertyKey): unknown {
-  return (target as Record<PropertyKey, unknown>)[key];
+type MethodResult<T> = T extends (...args: never) => infer R ? R : never;
+
+function readProperty<T extends object>(target: T, key: PropertyKey): T[keyof T] {
+  return target[key as keyof T];
 }
 
 export function cancellableStorage(storage: Storage, signal: AbortSignal): Storage {
@@ -388,7 +390,8 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
       get(object, key) {
         const value = readProperty(object, key);
         if (typeof value !== "function") {return value;}
-        return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(object, args); };
+        const call = value as (...args: Array<unknown>) => MethodResult<T[keyof T]>;
+        return (...args: Array<unknown>) => { signal.throwIfAborted(); return call.apply(object, args); };
       },
     });
   }
@@ -402,7 +405,8 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
       });}
       const value = readProperty(target, key);
       if (typeof value !== "function") {return value;}
-      return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(target, args); };
+      const call = value as (...args: Array<unknown>) => MethodResult<Storage[keyof Storage]>;
+      return (...args: Array<unknown>) => { signal.throwIfAborted(); return call.apply(target, args); };
     },
   });
 }

@@ -6,7 +6,7 @@ import type { RawSecondBrainConfig } from './config.ts';
 import { bindKnowledge, cancellableStorage } from './graph.ts';
 import type { KnowledgeContext, KnowledgeFunctions } from './graph.ts';
 
-type BridgeSettings = { secondBrain?: unknown };
+type BridgeSettings = Record<string, unknown>;
 
 type BridgeState = {
   storage?: Storage;
@@ -36,8 +36,14 @@ export function injectSecondBrainConfig(config: RawSecondBrainConfig): void {
   state().config = config;
 }
 
-export function registerBridgeSettings(source: { getSettings(): unknown }): void {
-  state().settings = () => source.getSettings() as BridgeSettings;
+function settingsReader(source: unknown): () => BridgeSettings {
+  if (!source || typeof source !== "object") {return () => ({});}
+  const read = (source as { getSettings?: () => BridgeSettings }).getSettings;
+  return typeof read === "function" ? () => read.call(source) : () => ({});
+}
+
+export function registerBridgeSettings(source: unknown): void {
+  state().settings = settingsReader(source);
 }
 
 export function withKnowledgeContext<T>(context: KnowledgeContext, operation: () => Promise<T>): Promise<T> {

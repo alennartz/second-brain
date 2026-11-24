@@ -64,11 +64,13 @@ export function normalizeLocalEmbeddingModel(model: string): string {
   throw new Error(`Unsupported local embedding model: ${model}`);
 }
 
+export type EmbeddingSelection = { model: string; dimensions: number };
+
 export function resolveEmbeddingSelection(options: {
   model?: string;
   dimensions?: number;
   hasExternalConfig: boolean;
-}): { model: string; dimensions: number } {
+}): EmbeddingSelection {
   const rawModel = options.model?.trim();
   const selectedModel = rawModel
     ? rawModel

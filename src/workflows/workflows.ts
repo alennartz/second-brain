@@ -161,6 +161,7 @@ export type RecallAnswer = {
 export interface RecallWorkflow {
   run(question: string, signal?: AbortSignal, hints?: ReadonlyArray<string>): Promise<RecallAnswer>;
 }
+type RecallRunState = { answer?: RecallAnswer };
 const answerSchema = Type.Object({
   answer: Type.String({ minLength: 1, description: "Final answer text for the user." }),
   nodeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited note or entity IDs returned by this session's read-tool results." })),
@@ -177,7 +178,7 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
   const systemPrompt = `${recallPrompt}\n\n${guidance}`;
   return { async run(question, signal, hints = []) {
     signal?.throwIfAborted();
-    const state: { answer?: RecallAnswer } = {};
+    const state: RecallRunState = {};
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
     // Citable IDs are records a read returned, including embedded edge stubs.
     const collectEmbeddedEdges = (value: unknown) => {

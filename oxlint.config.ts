@@ -12,8 +12,6 @@ export default defineConfig({
 		'quality/no-chained-type-assertions': 'off',
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.
 		'quality/no-conditional-empty-object-spread': 'off',
-		// Annotations narrow inferred literals and name public return shapes; plain inference widens them.
-		'quality/no-known-value-widening': 'off',
 		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.
 		'quality/no-unsafe-dictionary-type': 'off',
 		// JSON payloads carry no owned schema, so callers assert the shape they already validated.

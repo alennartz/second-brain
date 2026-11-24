@@ -74,6 +74,9 @@ export type RecallServiceOptions = {
   logger?: Logger;
   onCitationError?: (error: unknown) => void;
 };
+export interface RecallService {
+  recall(request: RecallBody): Promise<RecallResponse>;
+}
 async function resolveCitations(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
   const records = await Promise.all(ids.map(id => read(id)));
   return {
@@ -86,7 +89,7 @@ export function createRecallService(
   workflow: RecallAnswerSource,
   storage: RecallEvidenceStore,
   options: RecallServiceOptions = {},
-): { recall(request: RecallBody): Promise<RecallResponse> } {
+): RecallService {
   const clock = options.clock ?? (() => new Date());
   const onCitationError = options.onCitationError ?? errorReporter("Recall citation counters could not be saved", options.logger);
   return { async recall(request) {

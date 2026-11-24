@@ -4,6 +4,8 @@ import { startApplication } from '../src/application/runtime';
 import type { CompositionFactories } from '../src/application/runtime';
 import type { HttpApplication } from "../src/http/contracts";
 
+type ReceivedDependencies = { pipeline?: unknown; scheduler?: unknown; application?: unknown };
+
 function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {
   const events: Array<string> = [];
   const modelRuntime = {};
@@ -21,7 +23,7 @@ function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {
     start: () => { events.push("scheduler:start"); },
     stop: async () => { events.push("scheduler:stop"); },
   };
-  const received: { pipeline?: unknown; scheduler?: unknown; application?: unknown } = {};
+  const received: ReceivedDependencies = {};
   const factories: CompositionFactories = {
     createModelRuntime: () => { events.push("model:create"); return modelRuntime; },
     createEmbedder: () => { events.push("embedder:create"); return embedder; },

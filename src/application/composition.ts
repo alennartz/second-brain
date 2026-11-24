@@ -29,7 +29,7 @@ export const systemClock: WorkflowClock = {
     });
   },
 };
-function nodeWire(node: NodeRecord): Record<string, unknown> {
+function nodeWire(node: NodeRecord) {
   const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = node;
   return {
     ...fields,
@@ -43,7 +43,7 @@ function nodeWire(node: NodeRecord): Record<string, unknown> {
     ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
   };
 }
-function edgeWire(edge: EdgeRecord): Record<string, unknown> {
+function edgeWire(edge: EdgeRecord) {
   const { edgeType, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = edge;
   return {
     ...fields,

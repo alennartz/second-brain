@@ -14,7 +14,7 @@ const NOTE_CHUNK_CHARS_DEFAULT = 2000;
 const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
-function nullish(value: unknown): value is null | undefined { return value === null || value === undefined; }
+function nullish<T>(value: T | null | undefined): value is null | undefined { return value === null || value === undefined; }
 function isRecordId(value: unknown): boolean { if (!value || typeof value !== "object") {return false;} const candidate = value as { table?: { name?: unknown } }; return typeof candidate.table?.name === "string" && "id" in value; }
 function isDate(value: unknown): boolean { return Object.prototype.toString.call(value) === "[object Date]"; }
 function plain(value: any): any { if (nullish(value)) {return null;} if (isRecordId(value)) {return value.toString();} if (isDate(value)) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
@@ -149,7 +149,8 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   const updateNodeFields = async (id: string, fields: NodeFields, context?: MutationContext) => {
    const old = await get(id); if (!old) {return undefined;}
    const kind = id.split(":")[0];
-   const data: Row = { ...fields };
+   const data: Row = {};
+   Object.assign(data, fields);
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
    if (fields.citationCount !== undefined) { data.citation_count = fields.citationCount; delete data.citationCount; }
    if (fields.lastCitedAt !== undefined) { data.last_cited_at = fields.lastCitedAt; delete data.lastCitedAt; }
@@ -312,7 +313,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
    async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
    async releaseIntakeBatch(token: string, error: string, next?: string) { for (const r of await owned(token)) { const paused = r.paused === true; await merge(r.id,{ state: paused ? "paused" : "retry_wait", updated_at: new Date(now()), last_error: error, next_attempt_at: paused ? undefined : (next ? new Date(next) : new Date(now())), attempt_count: (r.attempt_count ?? 0) + 1, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); } },
-   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Row = { paused, updated_at: new Date(now()) }; if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
+   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Row = {}; Object.assign(fields, { paused, updated_at: new Date(now()) }); if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
    async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) {await remove(r.id);} return list.length; },
    async intakeQueueSnapshot() { const list = (await rows("intake_chunk")).map(chunk); const count = (state: string) => list.filter(r => r.state === state).length; const errors = new Map<string,any>(); const stuck = new Map<string,any>();
     for (const r of list) {

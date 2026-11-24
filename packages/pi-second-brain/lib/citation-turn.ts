@@ -1,9 +1,11 @@
 export type CitationWriter = (ids: ReadonlyArray<string>, at: string) => Promise<number>;
 
+type CitationTurnState = { turnIndex: number | undefined; seen: Set<string> };
+
 export function createCitationTurnRecorder() {
-  const state: { turnIndex: number | undefined; seen: Set<string> } = {
+  const state: CitationTurnState = {
     turnIndex: undefined,
-    seen: new Set(),
+    seen: new Set<string>(),
   };
   return {
     startTurn(turnIndex: number) {

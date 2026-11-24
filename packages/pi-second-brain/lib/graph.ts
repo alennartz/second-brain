@@ -361,7 +361,8 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
 
 export function normalizeArguments<T>(input: T): T {
   if (!input || typeof input !== "object" || Array.isArray(input)) {return input;}
-  const result = { ...input } as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  Object.assign(result, input);
   for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) {
     if (typeof result[key] === "string") {
       result[key] = (result[key]).trim();
@@ -372,7 +373,7 @@ export function normalizeArguments<T>(input: T): T {
       result[key] = Number(result[key]);
     }
   }
-  return result as unknown as T;
+  return result as T;
 }
 
 export function prepareToolArguments<T>(args: unknown): T {

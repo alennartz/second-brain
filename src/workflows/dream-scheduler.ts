@@ -39,12 +39,14 @@ function payload(record: DreamRecord): DreamNodeRecord {
   const { dreamAge, ...rest } = record;
   return rest;
 }
+type DreamCycleProgress = Omit<DreamCycleResult, "errors"> & { errors: Array<string> };
+
 export function createDreamScheduler(d: DreamSchedulerDependencies): DreamScheduler {
   const state = { running: false, loop: undefined as Promise<void> | undefined, cycle: undefined as Promise<DreamCycleResult> | undefined, active: undefined as AbortController | undefined, wait: undefined as AbortController | undefined, completedIdleCycles: 0, maxIdleCycles: 0, limitKnown: false, generation: 0 };
   const snapshot = () => ({ completedIdleCycles: state.completedIdleCycles, maxIdleCycles: state.maxIdleCycles, converged: state.limitKnown && state.completedIdleCycles >= state.maxIdleCycles });
   const notify = () => d.onStateChange?.(snapshot());
   async function cycle(controller: AbortController): Promise<DreamCycleResult> {
-    const result: { aborted: boolean; distillation: DreamCycleResult["distillation"]; deduplication: DreamCycleResult["deduplication"]; connection: DreamCycleResult["connection"]; errors: Array<string> } = { aborted: false, distillation: "skipped", deduplication: "skipped", connection: "skipped", errors: [] };
+    const result: DreamCycleProgress = { aborted: false, distillation: "skipped", deduplication: "skipped", connection: "skipped", errors: [] };
     try { if (await d.queue.countNodes() === 0) {return result;} }
     catch (error) { return { ...result, distillation: "failed", deduplication: "failed", errors: [String(error)] }; }
     const processed = new Set<string>();

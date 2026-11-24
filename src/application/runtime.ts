@@ -36,6 +36,7 @@ export interface ApplicationRuntime {
   application: HttpApplication;
   shutdown(): Promise<void>;
 }
+type RuntimeResources = { pipeline?: ManagedPipeline; scheduler?: ManagedScheduler; application?: HttpApplication; shutdown?: Promise<void> };
 export async function startApplication<
   TEmbedder,
   TStorage extends ManagedStorage,
@@ -46,7 +47,7 @@ export async function startApplication<
   const modelRuntime = factories.createModelRuntime();
   const embedder = factories.createEmbedder();
   const storage = factories.createStorage(embedder);
-  const state: { pipeline?: ManagedPipeline; scheduler?: ManagedScheduler; application?: HttpApplication; shutdown?: Promise<void> } = {};
+  const state: RuntimeResources = {};
   async function cleanup() {
     const errors: Array<unknown> = [];
     state.application?.beginShutdown?.();

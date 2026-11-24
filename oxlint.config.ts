@@ -7,7 +7,6 @@ export default defineConfig({
 	ignorePatterns: [...cloudflare.ignorePatterns, '.venv'],
 	rules: {
 		'@nkzw/no-instanceof': 'off',
-		'import/no-namespace': 'off',
 		// The server reports failures to stderr and ships no logger abstraction.
 		'no-console': 'off',
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.

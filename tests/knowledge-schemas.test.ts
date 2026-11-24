@@ -1,29 +1,48 @@
 import { expect, test } from "bun:test";
 import type { Schema } from "@earendil-works/pi-schema";
 import { check } from "../packages/pi-second-brain/lib/schemas";
-import * as schemas from "../packages/pi-second-brain/lib/schemas";
+import {
+  edgeSchema,
+  entityRecordSchema,
+  exploreGraphInput,
+  findSimilarInput,
+  findUnlinkedCooccurrencesInput,
+  getEvidenceOutput,
+  getNodeInput,
+  mergeEdgesInput,
+  mergeNodesInput,
+  noteRecordSchema,
+  recordCitationsInput,
+  recordCitationsOutput,
+  removeEdgeInput,
+  renameEdgeTypeInput,
+  searchMemoryInput,
+  storeEdgeInput,
+  storeNodeInput,
+  updateNodeInput,
+} from "../packages/pi-second-brain/lib/schemas";
 
 const signatures: Array<[string, Schema, Record<string, unknown>]> = [
-  ["store entity", schemas.storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
-  ["store note", schemas.storeNodeInput, { kind: "note", content: "Evidence" }],
-  ["store edge", schemas.storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],
-  ["update node", schemas.updateNodeInput, { id: "note:a", field: "content", oldText: "Old", newText: "New" }],
-  ["search", schemas.searchMemoryInput, { query: "Ada" }],
-  ["get node", schemas.getNodeInput, { id: "entity:a" }],
-  ["explore", schemas.exploreGraphInput, { id: "entity:a" }],
-  ["find similar", schemas.findSimilarInput, { id: "entity:a" }],
-  ["record citations", schemas.recordCitationsInput, { ids: ["note:a", "references:edge", "intake_chunk:raw"] }],
-  ["suggest edges", schemas.findUnlinkedCooccurrencesInput, {}],
-  ["merge nodes", schemas.mergeNodesInput, { survivorId: "entity:a", loserIds: ["entity:b"] }],
-  ["merge edges", schemas.mergeEdgesInput, { survivorId: "references:a", loserIds: ["references:b"] }],
-  ["remove edge", schemas.removeEdgeInput, { id: "references:a" }],
-  ["rename edge type", schemas.renameEdgeTypeInput, { fromType: "mentions", toType: "references" }],
+  ["store entity", storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
+  ["store note", storeNodeInput, { kind: "note", content: "Evidence" }],
+  ["store edge", storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],
+  ["update node", updateNodeInput, { id: "note:a", field: "content", oldText: "Old", newText: "New" }],
+  ["search", searchMemoryInput, { query: "Ada" }],
+  ["get node", getNodeInput, { id: "entity:a" }],
+  ["explore", exploreGraphInput, { id: "entity:a" }],
+  ["find similar", findSimilarInput, { id: "entity:a" }],
+  ["record citations", recordCitationsInput, { ids: ["note:a", "references:edge", "intake_chunk:raw"] }],
+  ["suggest edges", findUnlinkedCooccurrencesInput, {}],
+  ["merge nodes", mergeNodesInput, { survivorId: "entity:a", loserIds: ["entity:b"] }],
+  ["merge edges", mergeEdgesInput, { survivorId: "references:a", loserIds: ["references:b"] }],
+  ["remove edge", removeEdgeInput, { id: "references:a" }],
+  ["rename edge type", renameEdgeTypeInput, { fromType: "mentions", toType: "references" }],
 ];
 
 test("citation output declares persistence availability and updated-record count", () => {
-  expect(check(schemas.recordCitationsOutput, { available: true, recorded: 2 })).toBe(true);
-  expect(check(schemas.recordCitationsOutput, { available: false, recorded: 0 })).toBe(true);
-  expect(check(schemas.recordCitationsOutput, { status: "recorded", recorded: -1 })).toBe(false);
+  expect(check(recordCitationsOutput, { available: true, recorded: 2 })).toBe(true);
+  expect(check(recordCitationsOutput, { available: false, recorded: 0 })).toBe(true);
+  expect(check(recordCitationsOutput, { status: "recorded", recorded: -1 })).toBe(false);
 });
 
 for (const [name, schema, args] of signatures) {
@@ -34,26 +53,26 @@ for (const [name, schema, args] of signatures) {
 }
 
 test("suggest edges rejects an unsupported node scope", () => {
-  expect(check(schemas.findUnlinkedCooccurrencesInput, { limit: 10 })).toBe(true);
-  expect(check(schemas.findUnlinkedCooccurrencesInput, { id: "entity:a" })).toBe(false);
+  expect(check(findUnlinkedCooccurrencesInput, { limit: 10 })).toBe(true);
+  expect(check(findUnlinkedCooccurrencesInput, { id: "entity:a" })).toBe(false);
 });
 
 test("merge nodes rejects undeclared survivor fields", () => {
   const args = { survivorId: "entity:a", loserIds: ["entity:b"], survivorFields: { name: "Ada" } };
-  expect(check(schemas.mergeNodesInput, args)).toBe(true);
-  expect(check(schemas.mergeNodesInput, { ...args, survivorFields: { ...args.survivorFields, unexpected: "ignored" } })).toBe(false);
+  expect(check(mergeNodesInput, args)).toBe(true);
+  expect(check(mergeNodesInput, { ...args, survivorFields: { ...args.survivorFields, unexpected: "ignored" } })).toBe(false);
 });
 
 test("node records require embedded inbound and outbound edges", () => {
   const embedded = { id: "references:a", other: "note:b", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" };
-  expect(check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(check(schemas.noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(check(schemas.edgeSchema, { id: "references:a", from: "entity:a", to: "note:a", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(check(schemas.entityRecordSchema, { id: "entity:a" })).toBe(false);
-  expect(check(schemas.entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
+  expect(check(entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(check(noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(check(edgeSchema, { id: "references:a", from: "entity:a", to: "note:a", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(check(entityRecordSchema, { id: "entity:a" })).toBe(false);
+  expect(check(entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
 });
 
 test("document chunk schemas expose access metadata", () => {
   const chunk = { id: "intake_chunk:one", intake_id: "intake", chunk_index: 0, total_chunks: 1, content: "Source", source: "api", hints: [], state: "processed", access_count: 2, last_accessed_at: "2026-11-21T12:00:00.000Z" };
-  expect(check(schemas.getEvidenceOutput, { chunks: [chunk] })).toBe(true);
+  expect(check(getEvidenceOutput, { chunks: [chunk] })).toBe(true);
 });

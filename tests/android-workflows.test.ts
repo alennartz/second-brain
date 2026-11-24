@@ -219,6 +219,8 @@ describe("Android workflow application graph operations", () => {
   });
 });
 
+const fail = async (): Promise<never> => { throw new Error("offline"); };
+
 describe("Android workflow validation and failures", () => {
   for (const body of [{ query: "" }, { query: "x", limit: 0 }, { query: "x", limit: 101 }, { query: "x", limit: 1.5 }]) {
     test(`rejects invalid search ${JSON.stringify(body)}`, async () => {
@@ -238,7 +240,6 @@ describe("Android workflow validation and failures", () => {
   });
   for (const path of ["/search", "/graph/refresh"]) {
     test(`${path} transport failure never fabricates missing results`, async () => {
-      const fail = async (): Promise<never> => { throw new Error("offline"); };
       const response = await createHttpServer(application({ search: fail, refreshGraph: fail })).handle(request(path, path === "/search" ? { query: "x" } : { ids: ["entity:x"] }));
       expect(response.status).toBe(503);
       expect((await response.json()).detail).toEqual(expect.any(String));

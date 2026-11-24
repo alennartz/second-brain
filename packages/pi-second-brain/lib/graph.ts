@@ -83,14 +83,15 @@ function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>):
     ...embedEdges(node.id, edges),
   } as unknown as NodeView;
 }
+const orderEdges = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
+
 /** One frame for every graph read: nodes carry their edges, and the edge table carries their attributes. */
 function graphView(nodes: ReadonlyArray<NodeRecord>, edges: ReadonlyArray<EdgeRecord>): GraphResult {
   const byNode = groupEdges(edges);
-  const order = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
   return {
     entities: nodes.flatMap(n => n.kind === "entity" ? [projectNode(n, byNode.get(n.id) ?? [])] : []),
     notes: nodes.flatMap(n => n.kind === "note" ? [projectNoteSummary(n, byNode.get(n.id) ?? [])] : []),
-    edges: [...edges].sort(order),
+    edges: [...edges].sort(orderEdges),
   };
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {

@@ -16,6 +16,13 @@ type TraceEvent = {
   };
 };
 
+function delta(value: unknown, finish_reason: string | null = null) {
+  return {
+    id: "trace-response", object: "chat.completion.chunk", created: 1, model: "trace-model",
+    choices: [{ index: 0, delta: value, finish_reason }],
+  };
+}
+
 test("traces provider argument fragments and the resulting validation failure without changing requests", async () => {
   const directory = await mkdtemp(join(tmpdir(), "second-brain-provider-trace-"));
   const requests: Array<any> = [];
@@ -24,10 +31,6 @@ test("traces provider argument fragments and the resulting validation failure wi
     port: 0,
     async fetch(request) {
       requests.push(await request.json());
-      const delta = (value: unknown, finish_reason: string | null = null) => ({
-        id: "trace-response", object: "chat.completion.chunk", created: 1, model: "trace-model",
-        choices: [{ index: 0, delta: value, finish_reason }],
-      });
       const chunks = requests.length === 1 ? [
         delta({ role: "assistant", tool_calls: [{ index: 0, id: "trace-call", type: "function", function: { name: "lookup", arguments: "{" } }] }),
         delta({ tool_calls: [{ index: 0, function: { arguments: "}" } }] }),

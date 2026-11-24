@@ -61,6 +61,9 @@ async function withStorage<T>(
   }
 }
 
+const paragraph = (topic: string) =>
+  Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
+
 describe("Storage graph boundary", () => {
   test("opens and closes an isolated database without leaking its driver", async () => {
     await withStorage(async ({ storage }) => {
@@ -234,8 +237,6 @@ describe("Storage graph boundary", () => {
   });
 
   test("surfaces a note whose later chunk carries the only matching topic", async () => {
-    const paragraph = (topic: string) =>
-      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
     const content = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
     await withStorage(
       async ({ storage }) => {
@@ -254,8 +255,6 @@ describe("Storage graph boundary", () => {
   });
 
   test("finds similar notes through the candidate's most related chunk", async () => {
-    const paragraph = (topic: string) =>
-      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
     const mixed = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
     await withStorage(
       async ({ storage }) => {
@@ -279,8 +278,6 @@ describe("Storage graph boundary", () => {
   });
 
   test("drops stale chunks when note content changes", async () => {
-    const paragraph = (topic: string) =>
-      Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
     await withStorage(
       async ({ storage }) => {
         const created = await storage.createNode(note(`${paragraph("revenue")}\n\n${paragraph("churn")}`));

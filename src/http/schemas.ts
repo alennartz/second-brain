@@ -24,12 +24,13 @@ export interface HttpSchemas {
   healthResponse: TUnsafe<{ status: "ok" }>;
 }
 
+const identity = (name: string) => Type.Object({ [name]: Type.String({ minLength: 1 }) });
+
 export function createHttpSchemas(): HttpSchemas {
   const count = Type.Integer({ minimum: 0 });
   const dictionary = Type.Record(Type.String(), Type.Unknown());
   const dictionaries = Type.Array(dictionary);
   const nullableTime = Type.Union([Type.String(), Type.Null()]);
-  const identity = (name: string) => Type.Object({ [name]: Type.String({ minLength: 1 }) });
   return {
     ingestBody: Type.Object({ text: Type.String(), hints: Type.Optional(Type.Array(Type.String())), source: Type.Optional(Type.String()), captured_at: Type.String({ pattern: timestampPattern }) }),
     ingestHeaders: Type.Object({ "idempotency-key": Type.Optional(Type.String()) }),

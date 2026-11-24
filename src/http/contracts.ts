@@ -70,6 +70,14 @@ export type RecallServiceOptions = {
   clock?: () => Date;
   onCitationError?: (error: unknown) => void;
 };
+async function resolveCitations(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
+  const records = await Promise.all(ids.map(id => read(id)));
+  return {
+    records: records.filter((record): record is Record<string, unknown> => record !== undefined),
+    missing: records.some(record => record === undefined),
+  };
+}
+
 export function createRecallService(
   workflow: RecallAnswerSource,
   storage: RecallEvidenceStore,
@@ -89,17 +97,10 @@ export function createRecallService(
       }
     }
     if (!nodeIds.length && !edgeIds.length && !unprocessedIds.length) {return { answer: result.answer, context: null };}
-    async function resolve(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
-      const records = await Promise.all(ids.map(id => read(id)));
-      return {
-        records: records.filter((record): record is Record<string, unknown> => record !== undefined),
-        missing: records.some(record => record === undefined),
-      };
-    }
     const [nodes, edges, unprocessed] = await Promise.all([
-      resolve(nodeIds, id => storage.getNode(id)),
-      resolve(edgeIds, id => storage.getEdge(id)),
-      resolve(unprocessedIds, id => storage.getUnprocessed(id)),
+      resolveCitations(nodeIds, id => storage.getNode(id)),
+      resolveCitations(edgeIds, id => storage.getEdge(id)),
+      resolveCitations(unprocessedIds, id => storage.getUnprocessed(id)),
     ]);
     if (nodes.missing || edges.missing || unprocessed.missing) {return { answer: result.answer, context: null };}
     return { answer: result.answer, context: { nodes: nodes.records, edges: edges.records, unprocessed: unprocessed.records } };

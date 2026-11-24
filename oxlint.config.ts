@@ -22,8 +22,6 @@ export default defineConfig({
 		'typescript/await-thenable': 'off',
 		// JSON payloads carry no owned schema, so callers assert the shape they already validated.
 		'typescript/no-unsafe-type-assertion': 'off',
-		// Helpers stay beside the test or factory that reads them; three tests reuse one name.
-		'unicorn/consistent-function-scoping': 'off',
 	},
 	overrides: [
 		{

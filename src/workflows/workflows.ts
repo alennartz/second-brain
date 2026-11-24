@@ -164,6 +164,12 @@ const answerSchema = Type.Object({
   edgeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited edge IDs returned by this session's read-tool results." })),
   unprocessedIds: Type.Optional(Type.Array(Type.String(), { description: "Cited raw evidence chunk IDs returned by this session's read-tool results." })),
 }, { additionalProperties: false });
+function citedId(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") {return undefined;}
+  const id = (value as { id?: unknown }).id;
+  return typeof id === "string" ? id : undefined;
+}
+
 export function createRecallWorkflow(d: WorkflowDependencies, guidance: string): RecallWorkflow {
   const systemPrompt = `${recallPrompt}\n\n${guidance}`;
   return { async run(question, signal, hints = []) {
@@ -171,11 +177,6 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
     const state: { answer?: RecallAnswer } = {};
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
     // Citable IDs are records a read returned, including embedded edge stubs.
-    const citedId = (value: unknown): string | undefined => {
-      if (!value || typeof value !== "object") {return undefined;}
-      const id = (value as { id?: unknown }).id;
-      return typeof id === "string" ? id : undefined;
-    };
     const collectEmbeddedEdges = (value: unknown) => {
       if (!value || typeof value !== "object") {return;}
       const record = value as Record<string, unknown>;

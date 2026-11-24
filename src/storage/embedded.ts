@@ -15,7 +15,9 @@ const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
 function nullish(value: unknown): value is null | undefined { return value === null || value === undefined; }
-function plain(value: any): any { if (nullish(value)) {return null;} if (value instanceof RecordId) {return value.toString();} if (value instanceof Date) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
+function isRecordId(value: unknown): boolean { if (!value || typeof value !== "object") {return false;} const candidate = value as { table?: { name?: unknown } }; return typeof candidate.table?.name === "string" && "id" in value; }
+function isDate(value: unknown): boolean { return Object.prototype.toString.call(value) === "[object Date]"; }
+function plain(value: any): any { if (nullish(value)) {return null;} if (isRecordId(value)) {return value.toString();} if (isDate(value)) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
 function isTransactionConflict(error: unknown): boolean {
  const details = error && typeof error === "object" ? (error as { details?: unknown }).details : undefined;
  return !!details && typeof details === "object" && (details as { kind?: unknown }).kind === "TransactionConflict";

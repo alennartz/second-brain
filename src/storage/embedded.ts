@@ -2,10 +2,10 @@ import { Surreal, RecordId, StringRecordId } from "surrealdb";
 import { createNodeEngines } from "@surrealdb/node";
 import { createHash, randomUUID } from "node:crypto";
 import type { Embedder } from "../embeddings/embedder.ts";
-import type { EdgeUpdateFields, MutationContext, Storage, StorageTransaction } from "./storage.ts";
+import type { EdgeUpdateFields, MutationContext, Storage } from "./storage.ts";
 import { assertTimestamp, maxTimestamp } from "../core/timestamps.ts";
 import { InvalidInputError } from '../core/types.ts';
-import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord } from '../core/types.ts';
+import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, UnprocessedEvidence } from '../core/types.ts';
 import { schema, vectorSchema } from "./schema.ts";
 import { splitIntoChunks } from "../core/chunking.ts";
 export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }type Row = Record<string, any>;
@@ -32,12 +32,18 @@ async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise
  }
  throw new Error("Transaction conflict retry exhausted");
 }
+/** The domain kind of a node row, absent for IDs that name another table. */
+function nodeKind(id: string): NodeKind | undefined {
+ const kind = id.split(":")[0];
+ return kind === "note" || kind === "entity" ? kind : undefined;
+}
 function node(row: Row): NodeRecord {
- const { embedding, dream_age, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
+ const { embedding, dream_age, id, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
+ const kind = nodeKind(String(id));
  return {
   ...rest,
-  table: row.id.split(":")[0],
-  kind: row.id.split(":")[0],
+  id: String(id),
+  ...(kind === undefined ? {} : { table: kind, kind }),
   dreamAge: dream_age ?? 0,
   ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}),
   ...(created_at ? { createdAt: created_at } : {}),
@@ -47,7 +53,7 @@ function node(row: Row): NodeRecord {
   ...(!nullish(last_cited_at) ? { lastCitedAt: last_cited_at } : {}),
   ...(!nullish(access_count) ? { accessCount: access_count } : {}),
   ...(!nullish(last_accessed_at) ? { lastAccessedAt: last_accessed_at } : {}),
- } as NodeRecord;
+ };
 }
 function edge(row: Row): EdgeRecord {
  return {
@@ -83,23 +89,48 @@ function planNoteChunks(input: { content: string; summary?: string; source?: str
  return contents.map(content => ({ content, header, embedText: noteEmbedText(header, content) }));
 }
 function chunk(row: Row): IntakeChunkRecord {
- const { embedding, worker_id, paused, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
+ const { embedding, worker_id, paused, citation_count, last_cited_at, access_count, last_accessed_at, id, intake_id, chunk_index, total_chunks, content, source, hints, attempt_count, created_at, updated_at, state, next_attempt_at, lease_token, lease_expires_at, last_error, idempotency_key, captured_at, ...rest } = row;
  return {
   ...rest,
+  id,
+  intake_id,
+  chunk_index,
+  total_chunks,
+  content,
+  source,
+  hints,
+  attempt_count,
+  created_at,
+  updated_at,
   ...(!nullish(citation_count) ? { citation_count } : {}),
   ...(!nullish(last_cited_at) ? { last_cited_at } : {}),
   ...(!nullish(access_count) ? { access_count } : {}),
   ...(!nullish(last_accessed_at) ? { last_accessed_at } : {}),
-  state: paused ? "paused" : row.state,
-  next_attempt_at: row.next_attempt_at ?? null,
-  lease_token: row.lease_token ?? null,
-  lease_expires_at: row.lease_expires_at ?? null,
-  last_error: row.last_error ?? null,
-  idempotency_key: row.idempotency_key ?? null,
-  captured_at: row.captured_at ?? row.created_at ?? null,
- } as IntakeChunkRecord;
+  state: paused ? "paused" : state,
+  next_attempt_at: next_attempt_at ?? null,
+  lease_token: lease_token ?? null,
+  lease_expires_at: lease_expires_at ?? null,
+  last_error: last_error ?? null,
+  idempotency_key: idempotency_key ?? null,
+  captured_at: captured_at ?? created_at ?? null,
+ };
 }
-const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].flatMap(k => !nullish(r[k]) ? [[k, r[k]]] : []));
+/** An evidence chunk view: stored fields a reader needs, without queue and lease state. */
+const evidence = (r: Row): UnprocessedEvidence => ({
+ id: r.id,
+ intake_id: r.intake_id,
+ chunk_index: r.chunk_index,
+ total_chunks: r.total_chunks,
+ content: r.content,
+ source: r.source,
+ hints: r.hints,
+ ...(!nullish(r.created_at) ? { created_at: r.created_at } : {}),
+ ...(!nullish(r.captured_at) ? { captured_at: r.captured_at } : {}),
+ ...(!nullish(r.citation_count) ? { citation_count: r.citation_count } : {}),
+ ...(!nullish(r.last_cited_at) ? { last_cited_at: r.last_cited_at } : {}),
+ ...(!nullish(r.access_count) ? { access_count: r.access_count } : {}),
+ ...(!nullish(r.last_accessed_at) ? { last_accessed_at: r.last_accessed_at } : {}),
+});
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
@@ -197,16 +228,17 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   // with reciprocal rank fusion in one query, then surfaces one row per note scored by its best chunk.
   const searchNoteHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const candidates = Math.max(limit * 3, 12);
-   const results = plain(await driver.query(
+   const results: Array<Row> = plain(await driver.query(
     `LET $vs = SELECT id, note_id FROM note_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
      LET $ft = SELECT id, note_id, search::score(1) AS score FROM note_chunk WHERE content @1@ $text ORDER BY score DESC LIMIT ${candidates};
      LET $fused = search::rrf([$vs, $ft], ${candidates}, 60);
      SELECT note_id, math::max(rrf_score) AS score FROM $fused GROUP BY note_id ORDER BY score DESC LIMIT ${limit};`,
     { vector: [...vector], text },
-   )) as Array<Row>;
-   const grouped = (results[3] ?? []) as Array<Row>;
+   ));
+   const fused = results[3];
+   const fusedRows: Array<Row> = Array.isArray(fused) ? fused : [];
    const notes: Array<Row> = [];
-   for (const row of grouped) { const parent = await get(String(row.note_id)); if (parent) {notes.push({ ...parent, score: row.score });} }
+   for (const row of fusedRows) { const parent = await get(String(row.note_id)); if (parent) {notes.push({ ...parent, score: row.score });} }
    return notes;
   };
   const searchNoteLegacy = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
@@ -267,7 +299,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     if (!Number.isInteger(limit) || limit < 0) {throw new Error("Invalid search limit");}
     if (limit === 0) {return { nodes: [], unprocessed: [] };}
     const vector = await options.embedder.embed(text);
-    const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence) as any;
+    const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence);
     return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
    },
    async searchIntakeChunks(text: string, limit: number) { return (await search(["intake_chunk"],text,await options.embedder.embed(text),limit)).map(chunk); },
@@ -354,8 +386,10 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    },
   };
  };
- const transact = async <T>(callback: (tx: StorageTransaction) => Promise<T>): Promise<T> => { const tx = await db.beginTransaction(); try { const result = await callback(scope(tx)); await tx.commit(); return result; } catch (error) { await tx.cancel(); throw error; } };
  const base = scope(db);
+ type TransactionScope = typeof base;
+ // Queue and dream writes run inside a transaction, so the scope carries more methods than StorageTransaction.
+ const transact = async <T>(callback: (tx: TransactionScope) => Promise<T>): Promise<T> => { const tx = await db.beginTransaction(); try { const result = await callback(scope(tx)); await tx.commit(); return result; } catch (error) { await tx.cancel(); throw error; } };
  const queryDb = async (sql: string, vars: Row = {}): Promise<Array<Row>> => plain((await db.query(sql, vars))[0] ?? []);
  const rowsDb = async (name: string): Promise<Array<Row>> => queryDb(`SELECT * FROM ${table(name)}`);
  const mergeDb = async (id: string, fields: Row) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
@@ -379,10 +413,25 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    for (const [index, part] of planned.entries()) {await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp } });}
   }
  };
- const mutations = new Set(["createNode","updateNodeFields","deleteNode","createEdge","updateEdgeFields","deleteEdge","createIntakeChunks","claimIntakeBatch","renewIntakeBatch","completeIntakeBatch","releaseIntakeBatch","setIntakePaused","deleteIntake","incrementDreamAge"]);
- const api: any = Object.fromEntries(Object.entries(base).map(([name,method]) => [name, mutations.has(name) ? (...args: Array<any>) => transact(tx => (tx as any)[name](...args)) : method]));
- api.withTransaction = transact;
- api.init = async () => { await db.connect(`surrealkv://${options.dbPath}`); await db.use({ namespace: "brain", database: "brain" }); try { await db.query(schema); } catch (error) { if (!(error instanceof Error) || !error.message.includes("SEARCH")) {throw error;} await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER")); } await db.query(vectorSchema(options.embeddingDimensions)); await db.query("REMOVE INDEX IF EXISTS note_embedding_hnsw ON note"); await backfillLegacy(); await backfillNoteChunks(); };
- api.close = async () => { await db.close(); };
- return api as Storage;
+ // Writes run inside one transaction; reads use the shared connection.
+ return {
+  ...base,
+  withTransaction: transact,
+  createNode: (input, context) => transact(tx => tx.createNode(input, context)),
+  updateNodeFields: (id, fields, context) => transact(tx => tx.updateNodeFields(id, fields, context)),
+  deleteNode: id => transact(tx => tx.deleteNode(id)),
+  createEdge: (input, context) => transact(tx => tx.createEdge(input, context)),
+  updateEdgeFields: (id, fields) => transact(tx => tx.updateEdgeFields(id, fields)),
+  deleteEdge: id => transact(tx => tx.deleteEdge(id)),
+  createIntakeChunks: (intakeId, chunks, idempotencyKey) => transact(tx => tx.createIntakeChunks(intakeId, chunks, idempotencyKey)),
+  claimIntakeBatch: (workerId, maxChars, leaseSeconds) => transact(tx => tx.claimIntakeBatch(workerId, maxChars, leaseSeconds)),
+  renewIntakeBatch: (leaseToken, leaseSeconds) => transact(tx => tx.renewIntakeBatch(leaseToken, leaseSeconds)),
+  completeIntakeBatch: (leaseToken, noteIds) => transact(tx => tx.completeIntakeBatch(leaseToken, noteIds)),
+  releaseIntakeBatch: (leaseToken, error, nextAttemptAt) => transact(tx => tx.releaseIntakeBatch(leaseToken, error, nextAttemptAt)),
+  setIntakePaused: (intakeId, paused) => transact(tx => tx.setIntakePaused(intakeId, paused)),
+  deleteIntake: intakeId => transact(tx => tx.deleteIntake(intakeId)),
+  incrementDreamAge: nodeIds => transact(tx => tx.incrementDreamAge(nodeIds)),
+  init: async () => { await db.connect(`surrealkv://${options.dbPath}`); await db.use({ namespace: "brain", database: "brain" }); try { await db.query(schema); } catch (error) { if (!(error instanceof Error) || !error.message.includes("SEARCH")) {throw error;} await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER")); } await db.query(vectorSchema(options.embeddingDimensions)); await db.query("REMOVE INDEX IF EXISTS note_embedding_hnsw ON note"); await backfillLegacy(); await backfillNoteChunks(); },
+  close: async () => { await db.close(); },
+ } satisfies Storage;
 }

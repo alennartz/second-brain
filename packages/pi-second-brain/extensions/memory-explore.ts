@@ -15,7 +15,7 @@ export default function (pi: ExtensionAPI) {
     parameters: exploreGraphInput,
     outputSchema: exploreGraphOutput,
     annotations: { readOnlyHint: true },
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(exploreGraphInput, args),
     async execute(_toolCallId, params: Static<typeof exploreGraphInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.exploreGraph(params);

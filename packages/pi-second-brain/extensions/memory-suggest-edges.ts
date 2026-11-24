@@ -16,7 +16,7 @@ export default function (pi: ExtensionAPI) {
     parameters: findUnlinkedCooccurrencesInput,
     outputSchema: findUnlinkedCooccurrencesOutput,
     annotations: { readOnlyHint: true },
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(findUnlinkedCooccurrencesInput, args),
     async execute(_toolCallId, params: Static<typeof findUnlinkedCooccurrencesInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.findUnlinkedCooccurrences(params);

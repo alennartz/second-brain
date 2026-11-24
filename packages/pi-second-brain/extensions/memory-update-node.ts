@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
     outputSchema: updateNodeOutput,
     annotations: { destructiveHint: false },
     executionMode: "sequential",
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(updateNodeInput, args),
     async execute(_toolCallId, params: Static<typeof updateNodeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.updateNode(params);

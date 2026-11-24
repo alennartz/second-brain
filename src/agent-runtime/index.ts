@@ -6,6 +6,7 @@ import type { ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-
 import { Value } from "@sinclair/typebox/value";
 import type { WorkflowModelRef } from "../core/config";
 import type { Logger } from "../core/logger";
+import { isJson } from "../core/json.ts";
 import { createProviderTraceExtension } from "./provider-trace";
 
 export type { ThinkingLevel, WorkflowModelRef } from "../core/config";
@@ -68,6 +69,10 @@ export interface RuntimeSession {
   dispose(): Promise<void>;
 }
 export type SessionFactory = (options: SessionOptions) => Promise<RuntimeSession>;
+/** Whether `value` is a plain record rather than an array or a scalar. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 function removePiDocsSection(prompt: string): string {
   const start = prompt.indexOf("\n<docs>");
   if (start < 0) {return prompt;}
@@ -139,7 +144,9 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
             customToolCallIds.add(toolCallId);
             results.push(result);
             if (result.stop) { termination.requested = true; queueMicrotask(() => { void session.abort(); }); }
-            return { content: [{ type: "text" as const, text: JSON.stringify(result.structuredContent) }], details: result, structuredContent: result.structuredContent as never, isError: result.isError };
+            const structuredContent = result.structuredContent;
+            if (!isJson(structuredContent)) {throw new Error("Invalid tool output");}
+            return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], details: result, structuredContent, isError: result.isError };
           } catch (error) {
             customToolCallIds.add(toolCallId);
             const result = { toolName: tool.name, structuredContent: { error: String(error) }, isError: true };
@@ -158,8 +165,9 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
         const unsubscribe = session.subscribe(event => {
           execution.onEvent?.(event);
           if (event.type === "tool_execution_end" && (!customNames.has(event.toolName) || !customToolCallIds.has(event.toolCallId))) {
-            const result = event.result as { structuredContent?: unknown } | undefined;
-            results.push({ toolName: event.toolName, structuredContent: result?.structuredContent ?? result, isError: event.isError });
+            const eventResult: unknown = event.result;
+            const structuredContent = isRecord(eventResult) ? eventResult.structuredContent ?? eventResult : eventResult;
+            results.push({ toolName: event.toolName, structuredContent, isError: event.isError });
           }
         });
         try {

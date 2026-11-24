@@ -6,11 +6,30 @@ import type { HttpApplication } from "../src/http/contracts";
 
 type ReceivedDependencies = { pipeline?: unknown; scheduler?: unknown; application?: unknown };
 
+const unused = (): never => { throw new Error("HTTP method must not run"); };
+
+/** The runtime only passes the application through; no HTTP method runs in these tests. */
+function unusedApplication(): HttpApplication {
+  return {
+    enqueue: unused,
+    pipelineSnapshot: unused,
+    pause: unused,
+    resume: unused,
+    discard: unused,
+    startDream: unused,
+    getDreamJob: unused,
+    recall: unused,
+    getGraph: unused,
+    search: unused,
+    refreshGraph: unused,
+  };
+}
+
 function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {
   const events: Array<string> = [];
   const modelRuntime = {};
   const embedder = {};
-  const application = {} as HttpApplication;
+  const application = unusedApplication();
   const storage = {
     init: async () => { events.push("storage:init"); if (failure === "init") {throw new Error("init failed");} },
     close: async () => { events.push("storage:close"); },

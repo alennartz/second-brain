@@ -114,14 +114,19 @@ export interface Settings {
 
 export type SettingsEnvironment = Readonly<Record<string, string | undefined>>;
 
+const thinkingLevels: ReadonlySet<string> = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+function isThinkingLevel(value: string): value is ThinkingLevel {
+  return thinkingLevels.has(value);
+}
+
 export function parseWorkflowModelRef(value: string): WorkflowModelRef {
   const slash = value.indexOf("/");
   const colon = value.lastIndexOf(":");
-  const levels: ReadonlyArray<string> = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
-  if (slash <= 0 || colon <= slash + 1 || !levels.includes(value.slice(colon + 1)) || /\s/.test(value)) {
+  const thinkingLevel = value.slice(colon + 1);
+  if (slash <= 0 || colon <= slash + 1 || !isThinkingLevel(thinkingLevel) || /\s/.test(value)) {
     throw new Error(`Invalid workflow model reference: ${value}`);
   }
-  return { provider: value.slice(0, slash), model: value.slice(slash + 1, colon), thinkingLevel: value.slice(colon + 1) as ThinkingLevel };
+  return { provider: value.slice(0, slash), model: value.slice(slash + 1, colon), thinkingLevel };
 }
 
 export function parseSettings(environment: SettingsEnvironment): Settings {

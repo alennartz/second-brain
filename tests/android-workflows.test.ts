@@ -76,11 +76,13 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
   };
 }
 
+/** Graph operations must not generate an answer, so any model lookup fails. */
+const modelRuntime = await ModelRuntime.create({ authPath: join(tmpdir(), "second-brain-android-auth.json"), modelsPath: join(tmpdir(), "second-brain-android-models.json"), allowModelNetwork: false, refreshOnCreate: false });
+modelRuntime.getModel = () => { throw new Error("Graph operations must not generate an answer"); };
+
 function productionApplication(storage: Storage): HttpApplication {
   const embedder = new EmbedderStub(() => [1, 0, 0]);
   const settings = parseSettings({ BRAIN_INGEST_MODEL: "openai/gpt-4o:off", BRAIN_RECALL_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_ENABLED: "false" });
-  const modelRuntime = Object.create(ModelRuntime.prototype) as ModelRuntime;
-  modelRuntime.getModel = () => { throw new Error("Graph operations must not generate an answer"); };
   const factories = createProductionFactories(settings, modelRuntime, embedder, process.cwd(), process.cwd());
   const dependencies = { storage, modelRuntime };
   return factories.createApplication({ ...dependencies, pipeline: factories.createPipeline(dependencies), scheduler: factories.createScheduler(dependencies), dreamJobs: new Map() });

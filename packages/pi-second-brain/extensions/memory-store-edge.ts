@@ -3,6 +3,7 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import type { Static } from "@earendil-works/pi-schema";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
+import { isJson } from "../../../src/core/json.ts";
 import { storeEdgeInput, storeEdgeOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
@@ -17,12 +18,13 @@ export default function (pi: ExtensionAPI) {
     outputSchema: storeEdgeOutput,
     annotations: { destructiveHint: false },
     executionMode: "sequential",
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(storeEdgeInput, args),
     async execute(_toolCallId, params: Static<typeof storeEdgeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.storeEdge(params);
       if (!check(storeEdgeOutput, structuredContent)) {throw new Error("Invalid memory_store_edge output");}
-      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
+      if (!isJson(structuredContent)) {throw new Error("Invalid memory_store_edge output");}
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent, details: structuredContent };
     },
   }));
 }

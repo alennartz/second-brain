@@ -18,10 +18,12 @@ type BridgeState = {
   context?: AsyncLocalStorage<KnowledgeContext>;
 };
 
+declare global {
+  var __secondBrain: BridgeState | undefined;
+}
+/** One bridge per process, shared by every loaded copy of this module. */
 function state(): BridgeState {
-  const holder = globalThis as { __secondBrain?: BridgeState };
-  const bridge = holder.__secondBrain ??= {};
-  return bridge;
+  return globalThis.__secondBrain ??= {};
 }
 function contextStore(): AsyncLocalStorage<KnowledgeContext> {
   const bridge = state();

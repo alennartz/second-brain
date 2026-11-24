@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
     parameters: mergeNodesInput,
     outputSchema: mergeNodesOutput,
     executionMode: "sequential",
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(mergeNodesInput, args),
     async execute(_toolCallId, params: Static<typeof mergeNodesInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.mergeNodes(params);

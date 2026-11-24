@@ -1,5 +1,13 @@
 import type { DreamJob, HttpApplication } from "../http/contracts";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object";
+}
+/** Whether `value` exposes an async close, which embedders use to release model resources. */
+function isClosable(value: unknown): value is { close: () => Promise<void> } {
+  return isRecord(value) && typeof value.close === "function";
+}
+
 export interface ManagedStorage {
   init(): Promise<void>;
   close(): Promise<void>;
@@ -60,7 +68,7 @@ export async function startApplication<
     catch (error) { errors.push(error); }
     try { await storage.close(); }
     catch (error) { errors.push(error); }
-    try { await (embedder as { close?: () => Promise<void> } | undefined)?.close?.(); }
+    try { if (isClosable(embedder)) {await embedder.close();} }
     catch (error) { errors.push(error); }
     if (errors.length) {throw new AggregateError(errors, "Application shutdown failed");}
   }

@@ -1,16 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import { chooseEntityCandidate, formatAssertionEvidence, targetsForAssertion } from "../experiments/benchmark-evidence.ts";
 
-const corpus = await Bun.file(new URL("../experiments/data/16-muse-glimmer-xhigh/corpus.json", import.meta.url)).json() as {
-  SPACE_ASSERTIONS: Array<string>;
-  RENAISSANCE_ASSERTIONS: Array<string>;
-  CROSS_DOMAIN_ASSERTIONS: Array<string>;
-};
+const corpus = await Bun.file(new URL("../experiments/data/16-muse-glimmer-xhigh/corpus.json", import.meta.url)).json();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** One string list in the benchmark corpus. */
+function assertions(source: unknown, key: string): Array<string> {
+  if (!isRecord(source)) {throw new Error("Invalid benchmark corpus");}
+  const listed = source[key];
+  if (!Array.isArray(listed)) {throw new Error(`Missing corpus list: ${key}`);}
+  return listed.filter((item): item is string => typeof item === "string");
+}
 
 describe("benchmark assertion evidence", () => {
   test("maps every corpus assertion to explicit entity targets", () => {
-    const assertions = [...corpus.SPACE_ASSERTIONS, ...corpus.RENAISSANCE_ASSERTIONS, ...corpus.CROSS_DOMAIN_ASSERTIONS];
-    for (const assertion of assertions) {
+    const all = [...assertions(corpus, "SPACE_ASSERTIONS"), ...assertions(corpus, "RENAISSANCE_ASSERTIONS"), ...assertions(corpus, "CROSS_DOMAIN_ASSERTIONS")];
+    for (const assertion of all) {
       const targets = targetsForAssertion(assertion);
       expect(targets.length).toBeGreaterThan(0);
       expect(targets.every(target => target.queries.length > 0)).toBe(true);

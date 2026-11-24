@@ -26,11 +26,16 @@ type DomainFixture = {
   signals: Array<AbortSignal>;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 function readString(input: unknown, key: string): string {
-  if (typeof input !== "object" || input === null || typeof (input as Record<string, unknown>)[key] !== "string") {
+  const value = isRecord(input) ? input[key] : undefined;
+  if (typeof value !== "string") {
     throw new Error(`${key} must be a string`);
   }
-  return (input as Record<string, string>)[key];
+  return value;
 }
 
 function createDomainFixture(): DomainFixture {
@@ -51,10 +56,7 @@ function createDomainFixture(): DomainFixture {
     outputSchema: searchOutput,
     execute: async (input, signal): Promise<StructuredToolResult> => {
       signals.push(signal);
-      const query =
-        typeof input === "object" && input !== null
-          ? String((input as Record<string, unknown>).query)
-          : "undefined";
+      const query = isRecord(input) ? String(input.query) : "undefined";
       searchCalls.push(query);
       if (signal.aborted) {
         return {
@@ -183,7 +185,7 @@ describe("SDK-backed agent runtime seam", () => {
       _state: unknown,
       requestModel: { provider: string; id: string },
     ) => {
-      userCounts.push(context.messages.filter((message) => (message as { role?: unknown }).role === "user").length);
+      userCounts.push(context.messages.filter(message => isRecord(message) && message.role === "user").length);
       modelsSeen.push(`${requestModel.provider}/${requestModel.id}`);
       effortsSeen.push(options?.reasoning);
       return fauxAssistantMessage(fauxToolCall("searchMemory", { query: "ideas" }));
@@ -227,7 +229,7 @@ describe("SDK-backed agent runtime seam", () => {
     const domain = createDomainFixture();
     const userCounts: Array<number> = [];
     const response = (context: { messages: ReadonlyArray<unknown> }) => {
-      userCounts.push(context.messages.filter((message) => (message as { role?: unknown }).role === "user").length);
+      userCounts.push(context.messages.filter(message => isRecord(message) && message.role === "user").length);
       return fauxAssistantMessage(userCounts.length === 1 ? "first" : "second");
     };
     await withRuntime([response, response], async ({ runtime }) => {
@@ -387,7 +389,8 @@ describe("SDK-backed agent runtime seam", () => {
       expect(result.settled).toBe(true);
       const stored = result.toolResults.find(toolResult => toolResult.toolName === "memory_store_node");
       expect(stored?.isError).toBeFalsy();
-      const id = (stored?.structuredContent as { id?: string } | undefined)?.id;
+      const storedContent = stored?.structuredContent;
+      const id = isRecord(storedContent) && typeof storedContent.id === "string" ? storedContent.id : undefined;
       expect(id).toMatch(/^entity:/);
       expect(await storage.getNode(id!)).toMatchObject({ freshnessAt: "2026-01-02T03:00:00+02:00" });
       const citation = result.toolResults.find(toolResult => toolResult.toolName === "memory_cite");

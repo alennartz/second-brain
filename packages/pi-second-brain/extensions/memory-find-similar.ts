@@ -16,7 +16,7 @@ export default function (pi: ExtensionAPI) {
     parameters: findSimilarInput,
     outputSchema: findSimilarOutput,
     annotations: { readOnlyHint: true },
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(findSimilarInput, args),
     async execute(_toolCallId, params: Static<typeof findSimilarInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.findSimilar(params);

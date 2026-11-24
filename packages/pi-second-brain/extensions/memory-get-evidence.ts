@@ -14,7 +14,7 @@ export default function (pi: ExtensionAPI) {
     promptSnippet: "Fetch document chunks, including processed ones, by ID.",
     parameters: getEvidenceInput,
     outputSchema: getEvidenceOutput,
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(getEvidenceInput, args),
     async execute(_toolCallId, params: Static<typeof getEvidenceInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.getEvidence(params);

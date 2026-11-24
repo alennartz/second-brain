@@ -12,8 +12,6 @@ export default defineConfig({
 		'quality/no-conditional-empty-object-spread': 'off',
 		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.
 		'quality/no-unsafe-dictionary-type': 'off',
-		// JSON payloads carry no owned schema, so callers assert the shape they already validated.
-		'typescript/no-unsafe-type-assertion': 'off',
 	},
 	overrides: [
 		{

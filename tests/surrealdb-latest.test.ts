@@ -14,11 +14,15 @@ async function openRaw(dbPath: string): Promise<Surreal> {
   return db;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
 async function rows(db: Surreal, query: string): Promise<Array<Record<string, unknown>>> {
   const result = await db.query(query).collect();
   const value = result[0];
-  if (Array.isArray(value)) {return value as Array<Record<string, unknown>>;}
-  return value && typeof value === "object" ? [value as Record<string, unknown>] : [];
+  if (Array.isArray(value)) {return value.filter(isRecord);}
+  return isRecord(value) ? [value] : [];
 }
 
 describe("fresh SurrealKV storage", () => {

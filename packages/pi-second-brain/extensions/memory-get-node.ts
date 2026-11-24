@@ -14,7 +14,7 @@ export default function (pi: ExtensionAPI) {
     promptSnippet: "Fetch one node by canonical ID when the ID is known.",
     parameters: getNodeInput,
     outputSchema: getNodeOutput,
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(getNodeInput, args),
     async execute(_toolCallId, params: Static<typeof getNodeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const node = await knowledge.getNode(params);

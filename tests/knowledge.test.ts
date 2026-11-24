@@ -1,7 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { assertSettled } from "./support/assertions";
 import { bindKnowledge, cancellableStorage } from '../packages/pi-second-brain/lib/graph.ts';
-import type { KnowledgeFunctions } from '../packages/pi-second-brain/lib/graph.ts';
+import type { Cooccurrence, KnowledgeFunctions, NodeView } from '../packages/pi-second-brain/lib/graph.ts';
+import citeExtension from "../packages/pi-second-brain/extensions/memory-cite.ts";
+import exploreExtension from "../packages/pi-second-brain/extensions/memory-explore.ts";
+import findSimilarExtension from "../packages/pi-second-brain/extensions/memory-find-similar.ts";
+import getNodeExtension from "../packages/pi-second-brain/extensions/memory-get-node.ts";
+import mergeEdgesExtension from "../packages/pi-second-brain/extensions/memory-merge-edges.ts";
+import mergeNodesExtension from "../packages/pi-second-brain/extensions/memory-merge-nodes.ts";
+import removeEdgeExtension from "../packages/pi-second-brain/extensions/memory-remove-edge.ts";
+import renameEdgeTypeExtension from "../packages/pi-second-brain/extensions/memory-rename-edge-type.ts";
+import searchExtension from "../packages/pi-second-brain/extensions/memory-search.ts";
+import storeEdgeExtension from "../packages/pi-second-brain/extensions/memory-store-edge.ts";
+import storeNodeExtension from "../packages/pi-second-brain/extensions/memory-store-node.ts";
+import suggestEdgesExtension from "../packages/pi-second-brain/extensions/memory-suggest-edges.ts";
+import updateNodeExtension from "../packages/pi-second-brain/extensions/memory-update-node.ts";
 import type { Storage } from "../src/storage/storage.ts";
 import { check, exploreGraphOutput, findSimilarOutput, searchMemoryOutput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
 import { createEmbeddedStorage } from "../src/storage/embedded.ts";
@@ -24,6 +37,28 @@ async function run(body: (graph: KnowledgeFunctions, storage: Storage) => Promis
   try { await body(graph, storage); } finally { await close(); }
 }
 const entity = (name: string) => ({ kind: "entity" as const, name, type: "person" });
+/** The runtime guards validate payloads, so these calls pass shapes the compiler cannot check. Method parameters are bivariant, so the library satisfies this view. */
+type UncheckedPayloads = {
+  storeNode(input: unknown): Promise<NodeView>;
+  findUnlinkedCooccurrences(input: unknown): Promise<ReadonlyArray<Cooccurrence>>;
+};
+/** Extension factories read only the Pi hooks they register, so tests supply a partial API. */
+type ToolExtension = { register(pi: unknown): void };
+const toolExtensions = new Map<string, ToolExtension>([
+  ["memory_search", { register: searchExtension }],
+  ["memory_get_node", { register: getNodeExtension }],
+  ["memory_explore", { register: exploreExtension }],
+  ["memory_store_node", { register: storeNodeExtension }],
+  ["memory_store_edge", { register: storeEdgeExtension }],
+  ["memory_update_node", { register: updateNodeExtension }],
+  ["memory_find_similar", { register: findSimilarExtension }],
+  ["memory_suggest_edges", { register: suggestEdgesExtension }],
+  ["memory_merge_nodes", { register: mergeNodesExtension }],
+  ["memory_merge_edges", { register: mergeEdgesExtension }],
+  ["memory_remove_edge", { register: removeEdgeExtension }],
+  ["memory_rename_edge_type", { register: renameEdgeTypeExtension }],
+  ["memory_cite", { register: citeExtension }],
+]);
 describe("KnowledgeGraph", () => {
   test("stores one node and returns a canonical ID before the next call", () => run(async g => {
     const a = await g.storeNode(entity("Ada"));
@@ -90,7 +125,7 @@ describe("KnowledgeGraph", () => {
     expect(await g.getNode({ id: n.id })).toEqual(n);
   }));
   test("rejects fields from the other node kind before storage", () => run(async g => {
-    const input = { kind: "note", content: "evidence", name: "Ada" } as never;
+    const input = { kind: "note" as const, content: "evidence", name: "Ada" };
     await assertSettled(expect(g.storeNode(input)).rejects.toThrow("Field does not belong to node kind"));
   }));
   test("retains earlier committed writes after a later mutation fails", () => run(async g => {
@@ -210,7 +245,8 @@ describe("KnowledgeGraph", () => {
     expect(JSON.stringify(result)).not.toContain("embedding");
   }));
   test("rejects unsupported suggestion scope instead of ignoring it", () => run(async g => {
-    await assertSettled(expect(g.findUnlinkedCooccurrences({ id: "entity:a" } as never)).rejects.toThrow("Invalid findUnlinkedCooccurrences input"));
+    const unchecked: UncheckedPayloads = g;
+    await assertSettled(expect(unchecked.findUnlinkedCooccurrences({ id: "entity:a" })).rejects.toThrow("Invalid findUnlinkedCooccurrences input"));
   }));
   test("discovers cooccurring nodes and excludes already linked pairs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
@@ -329,7 +365,8 @@ describe("KnowledgeGraph", () => {
     }
   }));
   test("validates arguments at the library boundary", () => run(async g => {
-    await assertSettled(expect(g.storeNode({ kind: "entity", name: 12, type: "person" } as never)).rejects.toThrow());
+    const unchecked: UncheckedPayloads = g;
+    await assertSettled(expect(unchecked.storeNode({ kind: "entity", name: 12, type: "person" })).rejects.toThrow());
     const result = await g.storeNode(entity("Ada"));
     expect(check(storeNodeOutput, result)).toBe(true);
   }));
@@ -345,12 +382,11 @@ describe("KnowledgeGraph", () => {
     const readTools = ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_suggest_edges"];
     const mutationTools = ["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];
     for (const name of [...mutationTools, ...readTools]) {
-      const kebab = name.replaceAll('_', "-");
-      const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
       const captured: Array<{ name: string; executionMode?: string }> = [];
       const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}), on: () => {} };
-      const extension = (await import(file)) as { default: (pi: unknown) => Promise<void> };
-      await extension.default(pi);
+      const extension = toolExtensions.get(name);
+      if (!extension) {throw new Error(`Unknown tool: ${name}`);}
+      extension.register(pi);
       const definition = captured[0];
       expect(definition?.name).toBe(name);
       if (mutationTools.includes(name)) {expect(definition.executionMode).toBe("sequential");}

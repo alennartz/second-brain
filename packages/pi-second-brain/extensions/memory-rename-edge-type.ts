@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
     parameters: renameEdgeTypeInput,
     outputSchema: renameEdgeTypeOutput,
     executionMode: "sequential",
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(renameEdgeTypeInput, args),
     async execute(_toolCallId, params: Static<typeof renameEdgeTypeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.renameEdgeType(params);

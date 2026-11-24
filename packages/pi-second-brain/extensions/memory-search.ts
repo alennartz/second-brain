@@ -15,7 +15,7 @@ export default function (pi: ExtensionAPI) {
     parameters: searchMemoryInput,
     outputSchema: searchMemoryOutput,
     annotations: { readOnlyHint: true },
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(searchMemoryInput, args),
     async execute(_toolCallId, params: Static<typeof searchMemoryInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.searchMemory(params);

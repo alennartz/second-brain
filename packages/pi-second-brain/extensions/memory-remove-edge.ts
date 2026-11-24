@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
     parameters: removeEdgeInput,
     outputSchema: removeEdgeOutput,
     executionMode: "sequential",
-    prepareArguments: prepareToolArguments,
+    prepareArguments: args => prepareToolArguments(removeEdgeInput, args),
     async execute(_toolCallId, params: Static<typeof removeEdgeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.removeEdge(params);

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import type { Settings } from "../core/config";
 import type { Embedder } from "../embeddings/embedder";
 import type { Storage } from "../storage/storage";
-import type { NodeRecord, EdgeRecord } from "../core/types";
+import type { NodeRecord, EdgeRecord, IntakeChunkRecord } from "../core/types";
 import { createSdkAgentRuntime } from "../agent-runtime";
 import { createEmbeddedStorage } from "../storage/embedded";
 import { recordAccessBestEffort } from "../storage/access";
@@ -53,6 +53,26 @@ function edgeWire(edge: EdgeRecord) {
     ...(accessCount === undefined ? {} : { access_count: accessCount }),
     ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
     table: edge.id.split(":")[0],
+  };
+}
+/** Raw evidence as recall reads it: stored chunk fields, without queue and lease state. */
+function unprocessedWire(record: IntakeChunkRecord) {
+  const { id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at, citation_count, last_cited_at, access_count, last_accessed_at } = record;
+  return {
+    id,
+    intake_id,
+    chunk_index,
+    total_chunks,
+    content,
+    source,
+    hints,
+    ...(created_at ? { created_at } : {}),
+    ...(captured_at ? { captured_at } : {}),
+    ...(citation_count === undefined ? {} : { citation_count }),
+    ...(last_cited_at === undefined ? {} : { last_cited_at }),
+    ...(access_count === undefined ? {} : { access_count }),
+    ...(last_accessed_at === undefined ? {} : { last_accessed_at }),
+    unprocessed: true,
   };
 }
 function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "distill" | "deduplicate" | "connect"): string {
@@ -104,7 +124,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       const recall = createRecallService(createRecallWorkflow(workflowDependencies(settings.recallModel), recallGuidance), {
         getNode: async id => { const node = await storage.getNode(id); return node ? nodeWire(node) : undefined; },
         getEdge: async id => { const edge = await storage.getEdge(id); return edge ? edgeWire(edge) : undefined; },
-        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) {return undefined;} return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
+        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; return record ? unprocessedWire(record) : undefined; },
         recordCitations: (ids, at) => storage.recordCitations(ids, at),
       });
       const readGraph = async (id: string) => {

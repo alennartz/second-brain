@@ -87,9 +87,8 @@ describe("intake pipeline controls", () => {
   test.each(["pause", "resume", "discard"] as const)("%s affects only the selected intake and returns its affected count", async operation => {
     const deps = dependencies();
     const calls: Array<string> = [];
-    // Bun widens the test.each callback parameter to string, so the assertion carries the literal union.
-    // eslint-disable-next-line typescript/no-unnecessary-type-assertion
-    const method = `${operation}Intake` as "pauseIntake" | "resumeIntake" | "discardIntake";
+    const methods = { pause: "pauseIntake", resume: "resumeIntake", discard: "discardIntake" } as const;
+    const method = methods[operation];
     deps.queue[method] = async id => { calls.push(id); return 2; };
     const pipeline = createIntakePipeline(deps);
     expect(await pipeline[operation]("capture-a")).toBe(2);

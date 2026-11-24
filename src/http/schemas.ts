@@ -1,5 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import type { TString, TUnsafe } from '@sinclair/typebox';
+import type { TUnsafe } from '@sinclair/typebox';
 import type { DreamJob, GraphResponse, IntakeBody, PipelineSnapshot, RecallBody, RecallResponse, RefreshResponse, SearchResponse } from "./contracts";
 import { timestampPattern } from "../core/timestamps";
 
@@ -24,8 +24,6 @@ export interface HttpSchemas {
   healthResponse: TUnsafe<{ status: "ok" }>;
 }
 
-const identity = <K extends string>(name: K) => Type.Object({ [name]: Type.String({ minLength: 1 }) } as Record<K, TString>);
-
 export function createHttpSchemas(): HttpSchemas {
   const count = Type.Integer({ minimum: 0 });
   const dictionary = Type.Record(Type.String(), Type.Unknown());
@@ -39,17 +37,17 @@ export function createHttpSchemas(): HttpSchemas {
     recallResponse: Type.Object({ answer: Type.String(), context: Type.Union([Type.Null(), Type.Object({ nodes: dictionaries, edges: dictionaries, unprocessed: dictionaries })]) }),
     searchBody: Type.Object({ query: Type.String({ minLength: 1 }), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })) }),
     searchResponse: Type.Object({ nodes: dictionaries, unprocessed: dictionaries }),
-    graphParams: identity("record_id"),
+    graphParams: Type.Object({ record_id: Type.String({ minLength: 1 }) }),
     graphResponse: Type.Object({ node: dictionary, connections: Type.Array(Type.Object({ edge: dictionary, node: dictionary })) }),
     refreshBody: Type.Object({ ids: Type.Array(Type.String({ minLength: 1 }), { maxItems: 200 }) }),
     refreshResponse: Type.Object({ results: Type.Array(Type.Union([
       Type.Object({ id: Type.String({ minLength: 1 }), status: Type.Literal("found"), node: dictionary, connections: Type.Array(Type.Object({ edge: dictionary, node: dictionary })) }),
       Type.Object({ id: Type.String({ minLength: 1 }), status: Type.Literal("missing") }),
     ])) }),
-    intakeParams: identity("intake_id"),
-    intakeResponse: identity("intake_id"),
+    intakeParams: Type.Object({ intake_id: Type.String({ minLength: 1 }) }),
+    intakeResponse: Type.Object({ intake_id: Type.String({ minLength: 1 }) }),
     discardResponse: Type.Object({ intake_id: Type.String(), chunks_discarded: count }),
-    dreamParams: identity("job_id"),
+    dreamParams: Type.Object({ job_id: Type.String({ minLength: 1 }) }),
     dreamResponse: Type.Object({ job_id: Type.String(), status: Type.Union([Type.Literal("pending"), Type.Literal("running"), Type.Literal("complete"), Type.Literal("failed")]), error: Type.Union([Type.String(), Type.Null()]) }),
     pipelineResponse: Type.Object({ ready: count, leased: count, retry_wait: count, paused: count, processed: count, oldest_ready_at: nullableTime, oldest_retry_at: nullableTime, worker_count: count, active_leases: count, stuck_intakes: dictionaries, recent_errors: dictionaries }),
     healthResponse: Type.Object({ status: Type.Literal("ok") }),

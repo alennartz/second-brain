@@ -210,6 +210,30 @@ async function ensureCachedModelFiles(
   return modelDir;
 }
 
+/** Parses a JSON document whose schema the tokenizer library owns. */
+function parseJsonObject(text: string): object {
+  const value: unknown = JSON.parse(text);
+  if (!value || typeof value !== "object") {throw new Error("Invalid tokenizer file");}
+  return value;
+}
+
+const numericTensorTags: ReadonlySet<string> = new Set([
+  "Float32Array",
+  "Float64Array",
+  "Int8Array",
+  "Int16Array",
+  "Int32Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Uint16Array",
+  "Uint32Array",
+]);
+/** Whether an ONNX output tensor carries numbers rather than strings or big integers. */
+function isNumericData(value: unknown): value is ArrayLike<number> {
+  const tag = Object.prototype.toString.call(value);
+  return numericTensorTags.has(tag.slice("[object ".length, tag.length - 1));
+}
+
 const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threads, signal }) => {
   const modelDir = await ensureCachedModelFiles(spec, cacheDir, signal);
   signal?.throwIfAborted();
@@ -221,7 +245,7 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
   ]);
   signal?.throwIfAborted();
 
-  const tokenizer = new Tokenizer(JSON.parse(tokenizerRaw) as object, JSON.parse(tokenizerConfigRaw) as object);
+  const tokenizer = new Tokenizer(parseJsonObject(tokenizerRaw), parseJsonObject(tokenizerConfigRaw));
   const session = await ort.InferenceSession.create(join(modelDir, spec.modelFile), {
     executionProviders: ["cpu"],
     graphOptimizationLevel: "all",
@@ -256,8 +280,13 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
           for (const out of Object.values(outputs)) {out.dispose();}
           throw new Error(`Missing ONNX output tensor "${outputName}"`);
         }
+        const data = tensor.data;
+        if (!isNumericData(data)) {
+          for (const out of Object.values(outputs)) {out.dispose();}
+          throw new Error(`ONNX output tensor "${outputName}" is not numeric`);
+        }
         return {
-          data: tensor.data as ArrayLike<number>,
+          data,
           dims: tensor.dims,
           dispose() {
             for (const out of Object.values(outputs)) {out.dispose();}

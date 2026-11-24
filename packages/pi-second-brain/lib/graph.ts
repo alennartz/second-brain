@@ -1,5 +1,5 @@
 import { maxTimestamp } from "../../../src/core/timestamps.ts";
-import type { Schema } from "@earendil-works/pi-schema";
+import type { Schema, Static } from "@earendil-works/pi-schema";
 import { check, exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput, recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput } from './schemas.ts';
 import type { StoreNodeInput } from './schemas.ts';
 import type { EdgeId, EdgeRecord, NewNode, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
@@ -45,6 +45,10 @@ export type KnowledgeFunctions = {
 function assertValid(schema: Schema, name: string, input: unknown): void {
   if (!check(schema, input)) {throw new Error(`Invalid ${name} input`);}
 }
+/** Whether `value` is a plain record rather than an array or a scalar. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 function bounded(value: number | undefined, fallback: number, max = 100): number {
   if (value === undefined) {return fallback;}
   if (!Number.isInteger(value) || value < 1 || value > max) {throw new Error("Invalid result limit");}
@@ -70,18 +74,38 @@ function embedEdges(id: NodeId, edges: ReadonlyArray<EdgeRecord>): Pick<NodeView
 }
 function projectNode(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeView {
   // Source stays stored; evidence chunk IDs are surfaced for provenance and evidence retrieval.
-  const { source, ...record } = node;
-  const { id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = record;
-  return { ...Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)), ...embedEdges(id, edges) } as NodeView;
+  const { id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
+  return {
+    id,
+    ...(content === undefined ? {} : { content }),
+    ...(summary === undefined ? {} : { summary }),
+    ...(evidence === undefined ? {} : { evidence }),
+    ...(name === undefined ? {} : { name }),
+    ...(type === undefined ? {} : { type }),
+    ...(description === undefined ? {} : { description }),
+    ...(freshnessAt === undefined ? {} : { freshnessAt }),
+    ...(citationCount === undefined ? {} : { citationCount }),
+    ...(lastCitedAt === undefined ? {} : { lastCitedAt }),
+    ...(accessCount === undefined ? {} : { accessCount }),
+    ...(lastAccessedAt === undefined ? {} : { lastAccessedAt }),
+    ...embedEdges(id, edges),
+  };
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeView {
   // Search results are summary-only: the note text stays in storage until an explicit read.
   const { id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
   return {
-    ...Object.fromEntries(Object.entries({ id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)),
-    ...embedEdges(node.id, edges),
-  } as NodeView;
+    id,
+    ...(summary === undefined ? {} : { summary }),
+    ...(evidence === undefined ? {} : { evidence }),
+    ...(freshnessAt === undefined ? {} : { freshnessAt }),
+    ...(citationCount === undefined ? {} : { citationCount }),
+    ...(lastCitedAt === undefined ? {} : { lastCitedAt }),
+    ...(accessCount === undefined ? {} : { accessCount }),
+    ...(lastAccessedAt === undefined ? {} : { lastAccessedAt }),
+    ...embedEdges(id, edges),
+  };
 }
 const orderEdges = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
 
@@ -94,13 +118,20 @@ function graphView(nodes: ReadonlyArray<NodeRecord>, edges: ReadonlyArray<EdgeRe
     edges: [...edges].sort(orderEdges),
   };
 }
+type TextField = "content" | "source" | "summary" | "name" | "type" | "description";
+const noteFields: ReadonlySet<string> = new Set(["content", "source", "summary"]);
+const entityFields: ReadonlySet<string> = new Set(["name", "type", "description"]);
+function requiredFields(kind: string): ReadonlyArray<TextField> {
+  return kind === "note" ? ["content"] : ["name", "type"];
+}
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
-  const allowed = kind === "note" ? ["content", "source", "summary"] : ["name", "type", "description"];
-  if (Object.keys(fields).some(key => !allowed.includes(key))) {throw new Error(`Field does not belong to node kind: ${kind} nodes accept ${allowed.join(", ")}`);}
+  const allowed = kind === "note" ? noteFields : entityFields;
+  if (Object.keys(fields).some(key => !allowed.has(key))) {throw new Error(`Field does not belong to node kind: ${kind} nodes accept ${[...allowed].join(", ")}`);}
   const result = { ...node, ...fields };
-  for (const field of kind === "note" ? ["content"] : ["name", "type"]) {
-    if (typeof result[field as keyof NodeRecord] !== "string" || !(result[field as keyof NodeRecord] as string).trim()) {throw new Error("Required node field is blank");}
+  for (const field of requiredFields(kind)) {
+    const value = result[field];
+    if (typeof value !== "string" || !value.trim()) {throw new Error("Required node field is blank");}
   }
 }
 function requiredText(value: string | undefined): string {
@@ -205,9 +236,24 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
   const limit = bounded(input.limit, 10);
   const result = await storage.searchCandidates(input.query.trim(), limit);
   const found = result.nodes.slice(0, limit);
+  const unprocessed = result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at, citation_count, last_cited_at, access_count, last_accessed_at }) => ({
+    id,
+    intake_id,
+    chunk_index,
+    total_chunks,
+    content,
+    source,
+    hints: [...hints],
+    ...(created_at ? { created_at } : {}),
+    ...(captured_at ? { captured_at } : {}),
+    ...(citation_count === undefined ? {} : { citation_count }),
+    ...(last_cited_at === undefined ? {} : { last_cited_at }),
+    ...(access_count === undefined ? {} : { access_count }),
+    ...(last_accessed_at === undefined ? {} : { last_accessed_at }),
+  }));
   return {
     ...graphView(found, await storage.getEdgesForNodes(found.map(node => node.id))),
-    unprocessed: result.unprocessed.slice(0, limit).map(({ id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at, citation_count, last_cited_at, access_count, last_accessed_at }) => ({ id, intake_id, chunk_index, total_chunks, content, source, hints, ...(created_at ? { created_at } : {}), ...(captured_at ? { captured_at } : {}), ...(citation_count === undefined ? {} : { citation_count }), ...(last_cited_at === undefined ? {} : { last_cited_at }), ...(access_count === undefined ? {} : { access_count }), ...(last_accessed_at === undefined ? {} : { last_accessed_at }) }) as UnprocessedView),
+    unprocessed,
   };
 }
 
@@ -359,58 +405,88 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
   });
 }
 
-export function normalizeArguments<T>(input: T): T {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {return input;}
-  const result: Record<string, unknown> = {};
-  Object.assign(result, input);
+/** Trims string arguments and turns numeric strings into numbers before schema validation. */
+export function normalizeArguments(input: Readonly<Record<string, unknown>>) {
+  const result = { ...input };
   for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) {
-    if (typeof result[key] === "string") {
-      result[key] = (result[key]).trim();
-    }
+    const value = result[key];
+    if (typeof value === "string") {result[key] = value.trim();}
   }
   for (const key of ["limit", "depth"]) {
-    if (typeof result[key] === "string" && /^\d+$/.test(result[key])) {
-      result[key] = Number(result[key]);
-    }
+    const value = result[key];
+    if (typeof value === "string" && /^\d+$/.test(value)) {result[key] = Number(value);}
   }
-  return result as T;
+  return result;
 }
 
-export function prepareToolArguments<T>(args: unknown): T {
-  return normalizeArguments(args) as T;
+/** Validates raw tool arguments against the tool schema after normalization. */
+export function prepareToolArguments<S extends Schema>(schema: S, args: unknown): Static<S> {
+  if (!isRecord(args)) {throw new Error("Invalid tool arguments");}
+  const normalized = normalizeArguments(args);
+  if (!check(schema, normalized)) {throw new Error("Invalid tool arguments");}
+  return normalized;
 }
 
-type MethodResult<T> = T extends (...args: never) => infer R ? R : never;
-
-function readProperty<T extends object>(target: T, key: PropertyKey): T[keyof T] {
-  return target[key as keyof T];
-}
-
+/** Rejects a cancelled session before every storage call, and again before each transaction returns. */
 export function cancellableStorage(storage: Storage, signal: AbortSignal): Storage {
-  function scope<T extends object>(target: T): T {
-    return new Proxy(target, {
-      get(object, key) {
-        const value = readProperty(object, key);
-        if (typeof value !== "function") {return value;}
-        const call = value as (...args: Array<unknown>) => MethodResult<T[keyof T]>;
-        return (...args: Array<unknown>) => { signal.throwIfAborted(); return call.apply(object, args); };
-      },
-    });
-  }
-  return new Proxy(storage, {
-    get(target, key) {
-      if (key === "withTransaction") {return <T>(operation: (tx: StorageTransaction) => Promise<T>) => storage.withTransaction(async tx => {
-        signal.throwIfAborted();
-        const result = await operation(scope(tx));
-        signal.throwIfAborted();
-        return result;
-      });}
-      const value = readProperty(target, key);
-      if (typeof value !== "function") {return value;}
-      const call = value as (...args: Array<unknown>) => MethodResult<Storage[keyof Storage]>;
-      return (...args: Array<unknown>) => { signal.throwIfAborted(); return call.apply(target, args); };
-    },
+  const checked = <T>(operation: () => Promise<T>): Promise<T> => { signal.throwIfAborted(); return operation(); };
+  const scoped = (tx: StorageTransaction): StorageTransaction => ({
+    createNode: (input, context) => checked(() => tx.createNode(input, context)),
+    getNode: id => checked(() => tx.getNode(id)),
+    updateNodeFields: (id, fields, context) => checked(() => tx.updateNodeFields(id, fields, context)),
+    deleteNode: id => checked(() => tx.deleteNode(id)),
+    createEdge: (input, context) => checked(() => tx.createEdge(input, context)),
+    getEdge: id => checked(() => tx.getEdge(id)),
+    deleteEdge: id => checked(() => tx.deleteEdge(id)),
+    updateEdgeFields: (id, fields) => checked(() => tx.updateEdgeFields(id, fields)),
+    getIncomingEdges: id => checked(() => tx.getIncomingEdges(id)),
+    getOutgoingEdges: id => checked(() => tx.getOutgoingEdges(id)),
+    getEdgesForNodes: ids => checked(() => tx.getEdgesForNodes(ids)),
+    getEdgesByType: edgeType => checked(() => tx.getEdgesByType(edgeType)),
+    findEdges: (from, edgeType, to) => checked(() => tx.findEdges(from, edgeType, to)),
+    createIntakeChunks: (intakeId, chunks, idempotencyKey) => checked(() => tx.createIntakeChunks(intakeId, chunks, idempotencyKey)),
   });
+  return {
+    countNodes: () => checked(() => storage.countNodes()),
+    selectDreamBatch: (kind, limit) => checked(() => storage.selectDreamBatch(kind, limit)),
+    incrementDreamAge: nodeIds => checked(() => storage.incrementDreamAge(nodeIds)),
+    recordCitations: (ids, at) => checked(() => storage.recordCitations(ids, at)),
+    recordAccess: (ids, at) => checked(() => storage.recordAccess(ids, at)),
+    withTransaction: operation => checked(() => storage.withTransaction(async tx => {
+      signal.throwIfAborted();
+      const result = await operation(scoped(tx));
+      signal.throwIfAborted();
+      return result;
+    })),
+    init: () => checked(() => storage.init()),
+    close: () => checked(() => storage.close()),
+    createNode: (input, context) => checked(() => storage.createNode(input, context)),
+    getNode: id => checked(() => storage.getNode(id)),
+    updateNodeFields: (id, fields, context) => checked(() => storage.updateNodeFields(id, fields, context)),
+    deleteNode: id => checked(() => storage.deleteNode(id)),
+    createEdge: (input, context) => checked(() => storage.createEdge(input, context)),
+    getEdge: id => checked(() => storage.getEdge(id)),
+    deleteEdge: id => checked(() => storage.deleteEdge(id)),
+    updateEdgeFields: (id, fields) => checked(() => storage.updateEdgeFields(id, fields)),
+    getIncomingEdges: id => checked(() => storage.getIncomingEdges(id)),
+    getOutgoingEdges: id => checked(() => storage.getOutgoingEdges(id)),
+    getEdgesForNodes: ids => checked(() => storage.getEdgesForNodes(ids)),
+    findEdges: (from, edgeType, to) => checked(() => storage.findEdges(from, edgeType, to)),
+    searchCandidates: (query, limit) => checked(() => storage.searchCandidates(query, limit)),
+    findSimilarCandidates: (id, limit) => checked(() => storage.findSimilarCandidates(id, limit)),
+    getEdgesByType: edgeType => checked(() => storage.getEdgesByType(edgeType)),
+    findUnlinkedCooccurrenceCandidates: limit => checked(() => storage.findUnlinkedCooccurrenceCandidates(limit)),
+    createIntakeChunks: (intakeId, chunks, idempotencyKey) => checked(() => storage.createIntakeChunks(intakeId, chunks, idempotencyKey)),
+    claimIntakeBatch: (workerId, maxChars, leaseSeconds) => checked(() => storage.claimIntakeBatch(workerId, maxChars, leaseSeconds)),
+    renewIntakeBatch: (leaseToken, leaseSeconds) => checked(() => storage.renewIntakeBatch(leaseToken, leaseSeconds)),
+    completeIntakeBatch: (leaseToken, noteIds) => checked(() => storage.completeIntakeBatch(leaseToken, noteIds)),
+    releaseIntakeBatch: (leaseToken, error, nextAttemptAt) => checked(() => storage.releaseIntakeBatch(leaseToken, error, nextAttemptAt)),
+    getIntakeChunks: ids => checked(() => storage.getIntakeChunks(ids)),
+    searchIntakeChunks: (query, limit) => checked(() => storage.searchIntakeChunks(query, limit)),
+    setIntakePaused: (intakeId, paused) => checked(() => storage.setIntakePaused(intakeId, paused)),
+    deleteIntake: intakeId => checked(() => storage.deleteIntake(intakeId)),
+    intakeQueueSnapshot: () => checked(() => storage.intakeQueueSnapshot()),
+  };
 }
 
 export function bindKnowledge(storage: Storage, context?: KnowledgeContext): KnowledgeFunctions {

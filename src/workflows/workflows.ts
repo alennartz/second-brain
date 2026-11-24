@@ -56,8 +56,17 @@ function refusedCall(result: { structuredContent?: unknown }): boolean {
   return (typeof value === "string" ? value : JSON.stringify(value ?? "")).includes(refusedCallMarker);
 }
 const editableFields = new Set(["name", "type", "description", "content", "source", "summary"]);
+/** Whether `value` is a plain record rather than an array or a scalar. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  return isRecord(value) ? value : undefined;
+}
+/** The domain kind named by a node ID prefix. */
+function kindFromId(id: string | undefined): "note" | "entity" | undefined {
+  const kind = id?.split(":")[0];
+  return kind === "note" || kind === "entity" ? kind : undefined;
 }
 function argumentsRecord(value: unknown): Record<string, unknown> {
   if (typeof value === "string") {
@@ -81,7 +90,7 @@ function diagnosticError(event: AgentEvent): string {
 function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<string, unknown>): IngestMutationDiagnostic {
   const rawId = args.id ?? args.survivorId;
   const nodeId = typeof rawId === "string" && /^(note|entity):[a-zA-Z0-9_⟨⟩-]+$/.test(rawId) ? rawId : undefined;
-  const kind = args.kind === "note" || args.kind === "entity" ? args.kind : nodeId?.split(":")[0] as "note" | "entity" | undefined;
+  const kind = args.kind === "note" || args.kind === "entity" ? args.kind : kindFromId(nodeId);
   const field = typeof args.field === "string" && editableFields.has(args.field) ? args.field : undefined;
   const toolName = String(event.toolName);
   const callId = typeof event.toolCallId === "string" ? event.toolCallId : undefined;
@@ -182,11 +191,11 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
     // Citable IDs are records a read returned, including embedded edge stubs.
     const collectEmbeddedEdges = (value: unknown) => {
-      if (!value || typeof value !== "object") {return;}
-      const record = value as Record<string, unknown>;
-      for (const key of ["inbound", "outbound"]) {
-        if (Array.isArray(record[key])) {
-          for (const item of record[key] as Array<unknown>) {
+      if (!isRecord(value)) {return;}
+      for (const key of ["inbound", "outbound"] as const) {
+        const embedded = value[key];
+        if (Array.isArray(embedded)) {
+          for (const item of embedded) {
             const id = citedId(item);
             if (id !== undefined) {
               edges.add(id);
@@ -196,11 +205,11 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
       }
     };
     const collect = (value: unknown) => {
-      if (!value || typeof value !== "object") {return;}
-      const v = value as Record<string, unknown>;
+      if (!isRecord(value)) {return;}
       for (const [key, set] of [["entities", nodes], ["notes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
-        if (Array.isArray(v[key])) {
-          for (const item of v[key] as Array<unknown>) {
+        const listed = value[key];
+        if (Array.isArray(listed)) {
+          for (const item of listed) {
             const id = citedId(item);
             if (id !== undefined) {
               set.add(id);
@@ -211,15 +220,16 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
           }
         }
       }
-      if (typeof v.id === "string" && /^(note|entity):/.test(v.id)) {
-        nodes.add(v.id);
-        collectEmbeddedEdges(v);
+      const id = value.id;
+      if (typeof id === "string" && /^(note|entity):/.test(id)) {
+        nodes.add(id);
+        collectEmbeddedEdges(value);
       }
     };
     const tools: Array<WorkflowTool> = [];
     const onEvent = (event: AgentEvent) => {
-      if (event.type !== "tool_execution_end" || event.isError || !readNames.includes(event.toolName as string)) {return;}
-      collect((event.result as { structuredContent?: unknown } | undefined)?.structuredContent);
+      if (event.type !== "tool_execution_end" || event.isError || typeof event.toolName !== "string" || !readNames.includes(event.toolName)) {return;}
+      collect(record(event.result)?.structuredContent);
     };
     tools.push({ name: "answerRecall", label: "Answer Recall",
       description: "Submit the final answer and any citation IDs. The workflow validates each citation against this session's read-tool results.",
@@ -284,9 +294,9 @@ export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuid
       const touched = new Set<string>();
       for (const tool of result.toolResults) {
         if (tool.isError) {continue;}
-        const value = tool.structuredContent as { id?: string; survivor?: { id?: string } } | undefined;
-        const id = value?.survivor?.id ?? value?.id;
-        if (id && /^(note|entity):/.test(id)) {touched.add(id);}
+        const structured = record(tool.structuredContent);
+        const id = record(structured?.survivor)?.id ?? structured?.id;
+        if (typeof id === "string" && /^(note|entity):/.test(id)) {touched.add(id);}
       }
       return { aborted: result.aborted || !!signal?.aborted, errors: resultErrors(result, dreamMutationTools, refusedCall), touchedNodeIds: [...touched] };
     } catch (error) { return { aborted: !!signal?.aborted, errors: [errorText(error)] }; }

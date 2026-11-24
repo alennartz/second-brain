@@ -24,7 +24,7 @@ async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise
   try { return await operation(); }
   catch (error) {
    if (!isTransactionConflict(error) || attempt === 8) {throw error;}
-   await new Promise<void>(resolve => setTimeout(resolve, Math.min(2 ** attempt, 32)));
+   await new Promise<void>(resolve => { setTimeout(resolve, Math.min(2 ** attempt, 32)); });
   }
  }
  throw new Error("Transaction conflict retry exhausted");

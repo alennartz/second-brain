@@ -10,7 +10,6 @@ export default defineConfig({
 		'eqeqeq': 'off',
 		'import/no-namespace': 'off',
 		'no-console': 'off',
-		'no-promise-executor-return': 'off',
 		'no-unused-vars': 'off',
 		'prefer-const': 'off',
 		'quality/no-array-filter-map': 'off',

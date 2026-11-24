@@ -168,7 +168,7 @@ describe("intake pipeline acknowledgement", () => {
     deps.queue.releaseIntakeBatch = async token => { released.push(token); };
     deps.workflow.run = async (_batch, signal) => {
       entered.resolve();
-      return new Promise(resolve => signal?.addEventListener("abort", () => { cancelled = true; resolve({ clean: false, aborted: true, errors: [] }); }, { once: true }));
+      return new Promise(resolve => { signal?.addEventListener("abort", () => { cancelled = true; resolve({ clean: false, aborted: true, errors: [] }); }, { once: true }); });
     };
     const pipeline = createIntakePipeline(deps);
     await pipeline.start();

@@ -51,9 +51,11 @@ describe("intake lease reliability", () => {
     f.deps.queue.completeIntakeBatch = async token => { deleted.push(token); return 1; };
     f.deps.workflow.run = async (_batch, signal) => {
       entered.resolve();
-      return new Promise(resolve => signal?.addEventListener("abort", () => {
-        cancelled.resolve(); resolve({ clean: false, aborted: true, errors: [] });
-      }, { once: true }));
+      return new Promise(resolve => {
+        signal?.addEventListener("abort", () => {
+          cancelled.resolve(); resolve({ clean: false, aborted: true, errors: [] });
+        }, { once: true });
+      });
     };
     const pipeline = createIntakePipeline(f.deps);
     await pipeline.start();

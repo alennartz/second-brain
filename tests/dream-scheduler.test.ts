@@ -14,7 +14,7 @@ function dependencies(): DreamSchedulerDependencies {
       selectDreamBatch: async kind => kind === "entity" ? [{ id: "entity:a", dreamAge: 0 }] : [{ id: "note:b", dreamAge: 0 }],
       incrementDreamAge: async () => {},
     },
-    clock: { now: () => 0, sleep: async (_ms, signal) => new Promise<void>(resolve => signal?.addEventListener("abort", () => resolve(), { once: true })) },
+    clock: { now: () => 0, sleep: async (_ms, signal) => new Promise<void>(resolve => { signal?.addEventListener("abort", () => resolve(), { once: true }); }) },
     settings: { batchSize: 2, idleMs: 100, backoffFactor: 2, maxDelayMs: 800 },
   };
 }
@@ -113,10 +113,12 @@ describe("dream scheduler cycle", () => {
     let cancelled = false;
     deps.workflow.deduplicate = async (_ids, signal) => {
       enter();
-      return new Promise(resolve => signal?.addEventListener("abort", () => {
-        cancelled = true;
-        resolve({ aborted: true, errors: [] });
-      }, { once: true }));
+      return new Promise(resolve => {
+        signal?.addEventListener("abort", () => {
+          cancelled = true;
+          resolve({ aborted: true, errors: [] });
+        }, { once: true });
+      });
     };
     const scheduler = createDreamScheduler(deps);
     const cycle = scheduler.runCycle();
@@ -133,7 +135,7 @@ describe("dream scheduler lifecycle", () => {
     let sleeps = 0;
     deps.clock.sleep = async (_ms, signal) => {
       sleeps++;
-      return new Promise<void>(resolve => signal?.addEventListener("abort", () => resolve(), { once: true }));
+      return new Promise<void>(resolve => { signal?.addEventListener("abort", () => resolve(), { once: true }); });
     };
     const scheduler = createDreamScheduler(deps);
     scheduler.start();
@@ -180,7 +182,7 @@ describe("dream scheduler lifecycle", () => {
       delay = ms;
       signal = suppliedSignal;
       enter();
-      return new Promise<void>(resolve => suppliedSignal?.addEventListener("abort", () => resolve(), { once: true }));
+      return new Promise<void>(resolve => { suppliedSignal?.addEventListener("abort", () => resolve(), { once: true }); });
     };
     const scheduler = createDreamScheduler(deps);
     scheduler.start();

@@ -47,7 +47,7 @@ const GRAPH_PROBES: Array<{ name: string; domain: "SPACE" | "RENAISSANCE" }> = [
   ...corpus.RENAISSANCE_PROBES.map((name) => ({ name, domain: "RENAISSANCE" as const })),
 ];
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
 
 // ── Durable state ──────────────────────────────────────────────────────────
 

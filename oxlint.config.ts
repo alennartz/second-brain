@@ -17,6 +17,7 @@ export default defineConfig({
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.
 		'quality/no-conditional-empty-object-spread': 'off',
 		'quality/no-known-value-widening': 'off',
+		// Proxy get traps read keys known only at runtime, so typed property access is impossible.
 		'quality/no-reflect-get': 'off',
 		'quality/no-unknown-returns': 'off',
 		'quality/no-unsafe-dictionary-type': 'off',

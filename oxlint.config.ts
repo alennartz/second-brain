@@ -22,8 +22,9 @@ export default defineConfig({
 		// Pi settings arrive as unknown from the SDK, and no owned schema describes them.
 		'quality/no-unknown-returns': 'off',
 		'quality/no-unsafe-dictionary-type': 'off',
-		'typescript/await-thenable': 'off',
+		// The embedded adapter erases the SurrealDB driver surface, and every use sits in embedded.ts.
 		'typescript/no-explicit-any': 'off',
+		'typescript/await-thenable': 'off',
 		'typescript/no-non-null-assertion': 'off',
 		'typescript/no-unsafe-argument': 'off',
 		'typescript/no-unsafe-assignment': 'off',

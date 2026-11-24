@@ -552,7 +552,7 @@ function resolveCheapModel(): string {
     process.env.PI_JUDGE_MODEL,
     zai.cheap ?? zai.medium,
     read(join(agentDir, "model-tiers.json")).cheap,
-  ].map((ref) => (ref ?? "").trim()).filter(Boolean);
+  ].flatMap(ref => { const trimmed = (ref ?? "").trim(); return trimmed ? [trimmed] : []; });
   const ref = candidates[0];
   if (!ref) {throw new Error("No judge model configured (PI_JUDGE_MODEL or model tier files)");}
   return ref;

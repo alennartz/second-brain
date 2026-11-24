@@ -247,8 +247,9 @@ export type EntityCandidate = { id: string; name: string };
 /** Choose an entity result without allowing a note or a weak unrelated hit. */
 export function chooseEntityCandidate(query: string, nodes: ReadonlyArray<Record<string, unknown>>): EntityCandidate | undefined {
   const candidates = nodes
-    .filter(node => typeof node.id === "string" && node.id.startsWith("entity:") && typeof node.name === "string")
-    .map(node => ({ id: node.id as string, name: node.name as string, score: candidateScore(query, node.name as string) }))
+    .flatMap(node => (typeof node.id === "string" && node.id.startsWith("entity:") && typeof node.name === "string"
+      ? [{ id: node.id, name: node.name, score: candidateScore(query, node.name) }]
+      : []))
     .filter(candidate => candidate.score >= 100)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   const best = candidates[0];

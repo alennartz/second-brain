@@ -88,8 +88,8 @@ function graphView(nodes: ReadonlyArray<NodeRecord>, edges: ReadonlyArray<EdgeRe
   const byNode = groupEdges(edges);
   const order = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
   return {
-    entities: nodes.filter(n => n.kind === "entity").map(n => projectNode(n, byNode.get(n.id) ?? [])),
-    notes: nodes.filter(n => n.kind === "note").map(n => projectNoteSummary(n, byNode.get(n.id) ?? [])),
+    entities: nodes.flatMap(n => n.kind === "entity" ? [projectNode(n, byNode.get(n.id) ?? [])] : []),
+    notes: nodes.flatMap(n => n.kind === "note" ? [projectNoteSummary(n, byNode.get(n.id) ?? [])] : []),
     edges: [...edges].sort(order),
   };
 }

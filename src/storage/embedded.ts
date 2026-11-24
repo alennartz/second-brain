@@ -97,7 +97,7 @@ function chunk(row: Row): IntakeChunkRecord {
   captured_at: row.captured_at ?? row.created_at ?? null,
  } as IntakeChunkRecord;
 }
-const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].filter(k => !nullish(r[k])).map(k => [k, r[k]]));
+const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].flatMap(k => !nullish(r[k]) ? [[k, r[k]]] : []));
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}

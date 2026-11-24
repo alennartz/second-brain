@@ -13,9 +13,10 @@ export default defineConfig({
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
 		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 		'quality/no-array-filter-map': 'off',
-		'quality/no-chained-type-assertions': 'off',
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.
 		'quality/no-conditional-empty-object-spread': 'off',
+		// TypeBox and Elysia generics cannot be named by the values that build them.
+		'quality/no-chained-type-assertions': 'off',
 		'quality/no-known-value-widening': 'off',
 		// Proxy get traps read keys known only at runtime, so typed property access is impossible.
 		'quality/no-reflect-get': 'off',

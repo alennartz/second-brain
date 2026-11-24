@@ -591,28 +591,6 @@ function parseJudgeOutput(answer: string, assertionCount: number): Array<{ n: nu
   return results;
 }
 
-function formatGraphNeighborhood(graph: Array<GraphRow>): string {
-  const lines: Array<string> = [];
-  for (const g of graph) {
-    if (!g.node) {
-      const status = g.error ? `LOOKUP FAILED: ${g.error}` : "NO NODE DATA RETURNED BY PROBE";
-      lines.push(`**${g.name}** [${g.domain}] — ${status}`, "");
-      continue;
-    }
-    lines.push(`**${g.name}** [${g.domain}] (type: ${String(g.node.type ?? "")})`);
-    if (g.node.description) {lines.push(`  Description: ${String(g.node.description)}`);}
-    lines.push(`  Connections (${g.connections.length}):`);
-    for (const conn of g.connections) {
-      const edge = conn.edge as Record<string, unknown>;
-      const other = conn.node as Record<string, unknown>;
-      const direction = String(edge.fromId ?? edge.from) === g.id ? "→" : "←";
-      const otherName = String(other.name ?? String(other.content ?? "?").slice(0, 60));
-      lines.push(`    ${direction} [${String(edge.table ?? "?")}] ${otherName} (${String(other.table ?? other.kind ?? "?")})`);
-    }
-    lines.push("");
-  }
-  return lines.join("\n");
-}
 
 async function judgePhase(): Promise<void> {
   state.phase = "judge";

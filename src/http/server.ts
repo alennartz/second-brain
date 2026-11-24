@@ -3,7 +3,7 @@ import { Type } from "@sinclair/typebox";
 import { HttpApplicationError } from './contracts';
 import type { HttpApplication } from './contracts';
 import { createHttpSchemas } from './schemas';
-import type { HttpSchemas } from './schemas';
+
 import { InvalidInputError } from "../core/types";
 
 function applicationError(error: unknown): HttpApplicationError {

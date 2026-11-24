@@ -10,7 +10,8 @@ export default defineConfig({
 		'import/no-namespace': 'off',
 		// The server reports failures to stderr and ships no logger abstraction.
 		'no-console': 'off',
-		'no-unused-vars': 'off',
+		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
+		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 		'quality/no-array-filter-map': 'off',
 		'quality/no-chained-type-assertions': 'off',
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.

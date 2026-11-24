@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import type { ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-works/pi-coding-agent';
 import { Value } from "@sinclair/typebox/value";
-import type { ThinkingLevel, WorkflowModelRef } from "../core/config";
+import type { WorkflowModelRef } from "../core/config";
 import { createProviderTraceExtension } from "./provider-trace";
 
 export type { ThinkingLevel, WorkflowModelRef } from "../core/config";

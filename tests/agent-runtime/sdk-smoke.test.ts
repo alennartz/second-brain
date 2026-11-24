@@ -7,7 +7,7 @@ import type { FauxProviderHandle, FauxResponseStep } from '@earendil-works/pi-ai
 import { ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { createSdkAgentRuntime } from '../../src/agent-runtime/index.ts';
-import type { AgentEvent, AgentRunRequest, AgentRuntime, AgentTool, StructuredToolResult, WorkflowModelRef } from '../../src/agent-runtime/index.ts';
+import type { AgentRunRequest, AgentRuntime, AgentTool, StructuredToolResult, WorkflowModelRef } from '../../src/agent-runtime/index.ts';
 import { injectSecondBrainStorage, withKnowledgeContext } from "../../packages/pi-second-brain/lib/bridge.ts";
 import { createEmbeddedStorage } from "../../src/storage/embedded.ts";
 import type { Storage } from "../../src/storage/storage.ts";

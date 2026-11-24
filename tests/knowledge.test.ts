@@ -348,7 +348,7 @@ describe("KnowledgeGraph", () => {
       const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
       const captured: Array<{ name: string; executionMode?: string }> = [];
       const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}), on: () => {} };
-      const extension = await import(file);
+      const extension = (await import(file)) as { default: (pi: unknown) => Promise<void> };
       await extension.default(pi);
       const definition = captured[0];
       expect(definition?.name).toBe(name);

@@ -30,7 +30,6 @@ export default defineConfig({
 		'typescript/no-explicit-any': 'off',
 		// JSON payloads carry no owned schema, so callers assert the shape they already validated.
 		'typescript/no-unsafe-argument': 'off',
-		'typescript/no-unsafe-call': 'off',
 		'typescript/no-unsafe-member-access': 'off',
 		'typescript/no-unsafe-return': 'off',
 		'typescript/no-unsafe-type-assertion': 'off',

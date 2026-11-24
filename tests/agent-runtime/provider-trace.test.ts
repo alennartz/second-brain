@@ -6,6 +6,16 @@ import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { createSdkAgentRuntime } from "../../src/agent-runtime";
 
+type TraceEvent = {
+  type: string;
+  data: {
+    content?: Array<{ type: string; name?: string; arguments?: Record<string, unknown> }>;
+    chunk?: { choices?: Array<{ delta: { tool_calls?: Array<{ function?: { arguments?: string } }> } }> };
+    status?: number;
+    headers?: Record<string, string>;
+  };
+};
+
 test("traces provider argument fragments and the resulting validation failure without changing requests", async () => {
   const directory = await mkdtemp(join(tmpdir(), "second-brain-provider-trace-"));
   const requests: Array<any> = [];
@@ -53,15 +63,15 @@ test("traces provider argument fragments and the resulting validation failure wi
     const path = join(folder, files[0]);
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     const raw = await readFile(path, "utf8");
-    const events = raw.trim().split("\n").map(line => JSON.parse(line));
+    const events = raw.trim().split("\n").map(line => JSON.parse(line) as TraceEvent);
     expect(events.filter(event => event.type === "request").map(event => event.data)).toEqual(requests);
     const argumentsText = events.filter(event => event.type === "provider_chunk")
-      .flatMap(event => event.data.chunk.choices ?? [])
+      .flatMap(event => event.data.chunk?.choices ?? [])
       .flatMap(choice => choice.delta.tool_calls ?? [])
       .map(call => call.function?.arguments ?? "").join("");
     expect(argumentsText).toBe("{}");
-    expect(events.some(event => event.type === "parsed_assistant" && event.data.content.some((block: { type: string; name?: string; arguments: Record<string, unknown> }) => block.type === "toolCall" && block.name === "lookup" && Object.keys(block.arguments).length === 0))).toBe(true);
-    expect(events.some(event => event.type === "response" && event.data.status === 200 && event.data.headers["x-request-id"] === "trace-request")).toBe(true);
+    expect(events.some(event => event.type === "parsed_assistant" && (event.data.content?.some(block => block.type === "toolCall" && block.name === "lookup" && Object.keys(block.arguments ?? {}).length === 0) ?? false))).toBe(true);
+    expect(events.some(event => event.type === "response" && event.data.status === 200 && event.data.headers?.["x-request-id"] === "trace-request")).toBe(true);
     expect(raw).not.toContain("private-cookie");
     expect(raw).not.toContain("test-key");
   } finally {

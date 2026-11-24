@@ -122,9 +122,9 @@ describe("KnowledgeGraph", () => {
     }
     const similarNote = similar.notes[0];
     expect(similarNote).toBeDefined();
-    expect(similarNote!.content).toBeUndefined();
-    expect(similarNote!.source).toBeUndefined();
-    expect(similarNote!.summary).toBe("Ada programs");
+    expect(similarNote.content).toBeUndefined();
+    expect(similarNote.source).toBeUndefined();
+    expect(similarNote.summary).toBe("Ada programs");
     const full = await g.getNode({ id: n.id });
     expect(full?.content).toBe("Ada programs computers");
     expect(full?.source).toBeUndefined();
@@ -146,7 +146,7 @@ describe("KnowledgeGraph", () => {
     const batch = await storage.claimIntakeBatch("worker", 10_000, 60);
     await storage.completeIntakeBatch(batch!.lease_token);
     const ids = batch!.chunks.map(chunk => chunk.id);
-    const result = await g.getEvidence({ ids: [ids[1]!, "intake_chunk:missing", ids[0]!] });
+    const result = await g.getEvidence({ ids: [ids[1], "intake_chunk:missing", ids[0]] });
     expect(result.chunks.map(chunk => chunk.id)).toEqual([ids[1], ids[0]]);
     expect(result.chunks.map(chunk => chunk.state)).toEqual(["processed", "processed"]);
     expect(result.chunks[0]).toEqual(expect.objectContaining({ content: "Grace reviewed them", source: "api" }));
@@ -159,7 +159,7 @@ describe("KnowledgeGraph", () => {
     const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
     await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
     const batch = await storage.claimIntakeBatch("worker", 1000, 60);
-    const chunkId = batch!.chunks[0]!.id;
+    const chunkId = batch!.chunks[0].id;
     await storage.completeIntakeBatch(batch!.lease_token);
     const at = "2026-11-21T12:00:00.000Z";
 
@@ -177,7 +177,7 @@ describe("KnowledgeGraph", () => {
     const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
     await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Explicit source evidence" }]);
     const batch = await storage.claimIntakeBatch("worker", 1000, 60);
-    const chunkId = batch!.chunks[0]!.id;
+    const chunkId = batch!.chunks[0].id;
 
     expect(await g.getNode({ id: note.id })).toMatchObject({ id: note.id });
     expect(await storage.getNode(note.id)).toMatchObject({ accessCount: 1, lastAccessedAt: expect.any(String) });

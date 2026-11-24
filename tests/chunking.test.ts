@@ -67,8 +67,8 @@ describe("splitIntoChunks", () => {
     const chunks = splitIntoChunks(sentences(20), 400, 0.2);
     expect(chunks.length).toBeGreaterThan(1);
     for (let i = 1; i < chunks.length; i++) {
-      const previous = chunks[i - 1]!;
-      const current = chunks[i]!;
+      const previous = chunks[i - 1];
+      const current = chunks[i];
       const shared = overlapLength(previous, current);
       expect(shared).toBeGreaterThan(10);
       expect(current.includes(previous)).toBe(false);

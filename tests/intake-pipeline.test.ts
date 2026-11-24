@@ -86,7 +86,7 @@ describe("intake pipeline controls", () => {
   test.each(["pause", "resume", "discard"] as const)("%s affects only the selected intake and returns its affected count", async operation => {
     const deps = dependencies();
     const calls: Array<string> = [];
-    const method = `${operation}Intake` as "pauseIntake" | "resumeIntake" | "discardIntake";
+    const method = `${operation}Intake`;
     deps.queue[method] = async id => { calls.push(id); return 2; };
     const pipeline = createIntakePipeline(deps);
     expect(await pipeline[operation]("capture-a")).toBe(2);

@@ -43,23 +43,23 @@ describe("AgentRuntime", () => {
     expect(output.lastAssistantText).toBe("second");
     expect(prompts).toEqual(["find evidence", "retry"]);
     expect(f.sessions).toHaveLength(1);
-    expect(f.sessions[0]!.disposed).toBe(1);
+    expect(f.sessions[0].disposed).toBe(1);
   });
   test("uses selected model and only the explicit custom tools", async () => {
     const f = fixture();
-    const tool = { name: "searchMemory", description: "search", parameters: Type.Object({}), outputSchema: Type.Object({}), execute: async () => result.toolResults[0]! };
+    const tool = { name: "searchMemory", description: "search", parameters: Type.Object({}), outputSchema: Type.Object({}), execute: async () => result.toolResults[0] };
     await f.runtime.run({ ...request, customTools: [tool] });
     expect(f.options[0]).toMatchObject({ model: request.model, systemPrompt: request.systemPrompt, toolNames: [], customTools: [tool], builtInTools: [], resources: [] });
   });
   test("disposes the session after normal settlement", async () => {
     const f = fixture();
     await f.runtime.run(request);
-    expect(f.sessions[0]!.disposed).toBe(1);
+    expect(f.sessions[0].disposed).toBe(1);
   });
   test("disposes the session after a prompt error", async () => {
     const f = fixture(async () => { throw new Error("model unavailable"); });
     await expect(f.runtime.run(request)).rejects.toThrow("model unavailable");
-    expect(f.sessions[0]!.disposed).toBe(1);
+    expect(f.sessions[0].disposed).toBe(1);
   });
   test("observes prompt events without altering structured results", async () => {
     const event = { type: "tool_execution_end", toolName: "searchMemory" };
@@ -80,8 +80,8 @@ describe("AgentRuntime", () => {
     expect(received!.aborted).toBe(true);
     expect(outcome.aborted).toBe(true);
     expect(outcome.settled).toBe(true);
-    expect(f.sessions[0]!.aborted).toBeGreaterThan(0);
-    expect(f.sessions[0]!.disposed).toBe(1);
+    expect(f.sessions[0].aborted).toBeGreaterThan(0);
+    expect(f.sessions[0].disposed).toBe(1);
   });
   test("does not execute a prompt when cancellation precedes the run", async () => {
     const controller = new AbortController();

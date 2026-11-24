@@ -13,7 +13,7 @@ export function paragraphUnits(text: string): Array<string> {
   const units: Array<string> = [];
   let start = 0;
   for (const match of text.matchAll(boundary)) {
-    const end = match.index! + match[0].length;
+    const end = match.index + match[0].length;
     const unit = text.slice(start, end);
     if (unit && unit.trim()) {units.push(unit);}
     start = end;
@@ -29,9 +29,9 @@ export function sentenceUnits(text: string): Array<string> {
   let start = 0;
   let index = 0;
   while (index < text.length) {
-    if (".!?".includes(text[index]!) && index + 1 < text.length && /\s/.test(text[index + 1]!)) {
+    if (".!?".includes(text[index]) && index + 1 < text.length && /\s/.test(text[index + 1])) {
       let next = index + 1;
-      while (next < text.length && /\s/.test(text[next]!)) {next++;}
+      while (next < text.length && /\s/.test(text[next])) {next++;}
       const unit = text.slice(start, next);
       if (unit && unit.trim()) {units.push(unit);}
       start = next;
@@ -57,7 +57,7 @@ export function splitLongUnit(unit: string, max: number): Array<string> {
     const window = unit.slice(start, start + max);
     let splitAt = -1;
     for (let index = 0; index < window.length; index++) {
-      if (/\s/.test(window[index]!)) {
+      if (/\s/.test(window[index])) {
         splitAt = index;
       }
     }
@@ -87,9 +87,9 @@ function packUnits(units: ReadonlyArray<string>, max: number, overlapRatio = 0):
       const budget = Math.min(Math.floor(max * overlapRatio), Math.floor(length / 2));
       const seed: Array<string> = [];
       let seeded = 0;
-      for (let index = current.length - 1; index >= 0 && seeded + current[index]!.length <= budget; index--) {
-        seed.unshift(current[index]!);
-        seeded += current[index]!.length;
+      for (let index = current.length - 1; index >= 0 && seeded + current[index].length <= budget; index--) {
+        seed.unshift(current[index]);
+        seeded += current[index].length;
       }
       current = seed;
       length = seeded;

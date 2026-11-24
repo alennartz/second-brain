@@ -63,7 +63,7 @@ export function prepareBatchInputs(
     const ids = encoding.ids.length > options.maxTokens
       ? [
         ...encoding.ids.slice(0, options.maxTokens - 1),
-        encoding.ids.at(-1) === options.sepTokenId ? options.sepTokenId : encoding.ids[options.maxTokens - 1]!,
+        encoding.ids.at(-1) === options.sepTokenId ? options.sepTokenId : encoding.ids[options.maxTokens - 1],
       ]
       : [...encoding.ids];
     const mask = encoding.attention_mask.slice(0, ids.length);
@@ -76,11 +76,11 @@ export function prepareBatchInputs(
   const pad = BigInt(options.padTokenId);
 
   for (let b = 0; b < batchSize; b++) {
-    const row = truncated[b]!;
+    const row = truncated[b];
     const offset = b * seqLen;
     for (let t = 0; t < seqLen; t++) {
       if (t < row.ids.length) {
-        inputIds[offset + t] = BigInt(row.ids[t]!);
+        inputIds[offset + t] = BigInt(row.ids[t]);
         attentionMask[offset + t] = BigInt(row.mask[t] ?? 1);
       } else {
         inputIds[offset + t] = pad;
@@ -130,7 +130,7 @@ export function poolClsAndNormalize(
       throw new Error("Local embedding produced zero-norm vector");
     }
     for (let d = 0; d < expectedDimensions; d++) {
-      vector[d] = vector[d]! / norm;
+      vector[d] = vector[d] / norm;
     }
     vectors.push(vector);
   }
@@ -260,7 +260,7 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
           data: tensor.data as ArrayLike<number>,
           dims: tensor.dims,
           dispose() {
-            for (const out of Object.values(outputs!)) {out.dispose();}
+            for (const out of Object.values(outputs)) {out.dispose();}
           },
         };
       },

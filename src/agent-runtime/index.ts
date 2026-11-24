@@ -154,7 +154,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     return {
       async prompt(text, execution) {
         const unsubscribe = session.subscribe(event => {
-          execution.onEvent?.(event as unknown as AgentEvent);
+          execution.onEvent?.(event);
           if (event.type === "tool_execution_end" && (!customNames.has(event.toolName) || !customToolCallIds.has(event.toolCallId))) {
             const result = event.result as { structuredContent?: unknown } | undefined;
             results.push({ toolName: event.toolName, structuredContent: result?.structuredContent ?? result, isError: event.isError });

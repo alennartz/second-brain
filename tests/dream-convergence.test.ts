@@ -35,7 +35,7 @@ test("limits idle cycles to ceil(sqrt(nodes / batchSize)) and resets on activity
   expect(scheduler.snapshot().maxIdleCycles).toBe(2);
   for (let cycle = 0; cycle < 2; cycle++) {
     next = new Promise<void>(resolve => { notify = resolve; });
-    waits[cycle]!();
+    waits[cycle]();
     if (cycle === 0) {await next;}
     else {await converged;}
   }

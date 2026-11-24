@@ -128,11 +128,11 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   for (const name of await relationTables()) {found.push(...await query(`SELECT * FROM ${table(name)} WHERE in INSIDE $ids OR out INSIDE $ids`, { ids: targets }));}
   return found.filter(row => row.in && row.out);
  };
-  const create = async (name: string, fields: Row) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0]!;
+  const create = async (name: string, fields: Row) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0];
   const writeNoteChunks = async (noteId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
    const planned = planNoteChunks(input, noteChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
-   for (const [index, part] of planned.entries()) {await create("note_chunk", { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp });}
+   for (const [index, part] of planned.entries()) {await create("note_chunk", { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp });}
   };
   const deleteNoteChunks = async (noteId: string) => { await query("DELETE note_chunk WHERE note_id = $id", { id: noteId }); };
   const createNode = async (input: NewNode, context?: MutationContext) => {
@@ -171,7 +171,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const fingerprint = createHash("sha256").update(JSON.stringify(normalized.map(d => ({ content: d.content, source: d.source ?? "api", hints: d.hints ?? [], captured_at: d.captured_at })))).digest("hex");
    if (key) { const prior = (await query("SELECT * FROM $id", { id: new RecordId("intake_key", key) }))[0]; if (prior) { if (prior.fingerprint !== fingerprint) {throw new Error("Idempotency content conflict");} return prior.chunk_count; } }
    const vectors = await options.embedder.embedBatch(normalized.map(d => d.content));
-   for (const [i,d] of normalized.entries()) {await create("intake_chunk", { ...d, source: d.source ?? "api", hints: [...(d.hints ?? [])], intake_id: intakeId, embedding: [...vectors[i]!], state: "ready", attempt_count: 0, paused: false, idempotency_key: key, created_at: new Date(now()), updated_at: new Date(now()) });}
+   for (const [i,d] of normalized.entries()) {await create("intake_chunk", { ...d, source: d.source ?? "api", hints: [...(d.hints ?? [])], intake_id: intakeId, embedding: [...vectors[i]], state: "ready", attempt_count: 0, paused: false, idempotency_key: key, created_at: new Date(now()), updated_at: new Date(now()) });}
    if (key) {await query("CREATE $id CONTENT $fields", { id: new RecordId("intake_key", key), fields: { intake_id: intakeId, fingerprint, chunk_count: normalized.length } });}
    return normalized.length;
   };
@@ -232,7 +232,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const endpoints = await Promise.all([get(input.fromId), get(input.toId)]);
     const freshness = context?.freshnessAt ?? maxTimestamp(endpoints.map(endpoint => endpoint?.freshness_at)) ?? now();
     const fields = { ...(input.context !== undefined ? { context: input.context } : {}), freshness_at: freshness };
-    return edge((await query(`RELATE $from->${input.edgeType}->$to CONTENT $fields RETURN AFTER`, { from: rid(input.fromId), to: rid(input.toId), fields }))[0]!);
+    return edge((await query(`RELATE $from->${input.edgeType}->$to CONTENT $fields RETURN AFTER`, { from: rid(input.fromId), to: rid(input.toId), fields }))[0]);
    },
    async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; }, deleteEdge: remove,
    async updateEdgeFields(id: string, fields: EdgeUpdateFields & Row) {
@@ -249,7 +249,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const lastAccessedAt = maxTimestamp([old.last_accessed_at, fields.lastAccessedAt]);
     const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(citationCount != null ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}), ...(accessCount != null ? { access_count: accessCount } : {}), ...(lastAccessedAt ? { last_accessed_at: lastAccessedAt } : {}) };
     if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
-     const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0]!;
+     const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0];
      await remove(id); return edge(created);
     }
     return edge(await merge(id, content));
@@ -304,7 +304,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     ).map(node);
    },
    async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) { for (const b of refs) { if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) { pair.sharedNoteIds.push(a.in); } pairs.set(key,pair); } } } return [...pairs.values()].slice(0,limit); },
-   async getIntakeChunks(ids: ReadonlyArray<string>) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r!)); },
+   async getIntakeChunks(ids: ReadonlyArray<string>) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r)); },
    async claimIntakeBatch(worker: string, maxChars: number, leaseSeconds: number) { const records = (await rows("intake_chunk")).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.chunk_index-b.chunk_index); if (maxChars < 0) {return undefined;} const current = now(); const eligible = (r: Row) => !r.paused && (r.state === "ready" || (r.state === "retry_wait" && (!r.next_attempt_at || r.next_attempt_at <= current)) || (r.state === "leased" && r.lease_expires_at <= current)); const pending = (r: Row) => r.state !== "processed"; const intakeBlocked = (intakeId: string) => records.some(row => row.intake_id === intakeId && (row.paused === true || (row.state === "leased" && row.lease_expires_at > current))); const head = records.find(r => !intakeBlocked(r.intake_id) && eligible(r) && !records.some(p => p.intake_id === r.intake_id && p.chunk_index < r.chunk_index && pending(p) && !eligible(p))); if (!head) {return undefined;} const chosen: Array<Row> = []; let size = 0; for (const r of records.filter(r => r.intake_id === head.intake_id).sort((a,b) => a.chunk_index-b.chunk_index)) { if (!pending(r)) {continue;} if (!eligible(r) || (chosen.length && size+r.content.length > maxChars)) {break;} chosen.push(r); size += r.content.length; } const token = randomUUID(); const updated = []; for (const r of chosen) { const row = await merge(r.id, { state: "leased", worker_id: worker, lease_token: token, lease_expires_at: new Date(clock().getTime()+leaseSeconds*1000), updated_at: new Date(now()) }); if (row) {updated.push(chunk(row));} } return updated.length ? { lease_token: token, intake_id: head.intake_id, chunks: updated } : undefined; },
    async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
    async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
@@ -372,7 +372,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const planned = planNoteChunks({ content: String(row.content ?? ""), summary: row.summary, source: row.source }, noteChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
    const timestamp = new Date(now());
-   for (const [index, part] of planned.entries()) {await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp } });}
+   for (const [index, part] of planned.entries()) {await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp } });}
   }
  };
  const mutations = new Set(["createNode","updateNodeFields","deleteNode","createEdge","updateEdgeFields","deleteEdge","createIntakeChunks","claimIntakeBatch","renewIntakeBatch","completeIntakeBatch","releaseIntakeBatch","setIntakePaused","deleteIntake","incrementDreamAge"]);

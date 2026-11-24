@@ -25,7 +25,7 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
   };
   return {
     embedBatch,
-    async embed(text, signal) { return (await embedBatch([text], signal))[0]!; },
+    async embed(text, signal) { return (await embedBatch([text], signal))[0]; },
     ...(options.provider.close ? { close: () => options.provider.close!() } : {}),
   };
 }

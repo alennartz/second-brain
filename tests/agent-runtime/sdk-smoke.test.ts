@@ -330,7 +330,7 @@ describe("SDK-backed agent runtime seam", () => {
       const files = await readdir(folder);
       expect(files).toHaveLength(1);
       const sessions = await SessionManager.list(directory, folder);
-      expect(sessions[0]!.firstMessage).toBe("cancel this");
+      expect(sessions[0].firstMessage).toBe("cancel this");
       controller.abort();
       const result = await pending;
 

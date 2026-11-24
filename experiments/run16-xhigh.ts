@@ -228,7 +228,7 @@ const SNIPPETS: Array<{ text: string; domain: "SPACE" | "RENAISSANCE" }> = [
 
 async function ingestPhase(): Promise<void> {
   state.phase = "ingest";
-  const pipeline = state.pipeline as Record<string, unknown>;
+  const pipeline = state.pipeline;
   if (pipeline.ingest_started_epoch === undefined) {pipeline.ingest_started_epoch = Date.now() / 1000;}
   for (const [index, snippet] of SNIPPETS.entries()) {
     const done = state.ingest.find((r) => r.index === index && r.chunks_stored !== null);
@@ -286,7 +286,7 @@ async function ingestPhase(): Promise<void> {
 
 async function drainPhase(): Promise<void> {
   state.phase = "ingest_drain";
-  const pipeline = state.pipeline as Record<string, unknown>;
+  const pipeline = state.pipeline;
   if (pipeline.completed_epoch !== undefined) {return;}
   const started = (pipeline.drain_started_epoch as number | undefined) ?? Date.now() / 1000;
   pipeline.drain_started_epoch = started;
@@ -306,7 +306,7 @@ async function drainPhase(): Promise<void> {
       continue;
     }
     const counts = Object.fromEntries(PENDING_FIELDS.map((f) => [f, Number(snapshot[f] ?? 0)]));
-    const pending = PENDING_FIELDS.reduce((sum, f) => sum + (counts[f] as number), 0);
+    const pending = PENDING_FIELDS.reduce((sum, f) => sum + (counts[f]), 0);
     const activeLeases = Number(snapshot.active_leases ?? 0);
     pipeline.last_snapshot = snapshot;
     pipeline.pending_chunks = pending;
@@ -661,10 +661,10 @@ async function judgePhase(): Promise<void> {
 function latencyStats(values: Array<number>): Record<string, number | null> {
   if (!values.length) {return { n: 0, min: null, median: null, mean: null, p95: null, max: null, total: null };}
   const sorted = [...values].sort((a, b) => a - b);
-  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!;
+  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
   const total = values.reduce((a, b) => a + b, 0);
   return {
-    n: values.length, min: sorted[0]!, median: q(0.5), mean: Number((total / values.length).toFixed(2)),
+    n: values.length, min: sorted[0], median: q(0.5), mean: Number((total / values.length).toFixed(2)),
     p95: q(0.95), max: sorted.at(-1)!, total: Number(total.toFixed(2)),
   };
 }
@@ -732,7 +732,7 @@ function writeArtifacts(): void {
   ];
   for (const [phase, stats] of Object.entries(latency)) {
     if (typeof stats === "number") {continue;}
-    const s = stats as Record<string, number | null>;
+    const s = stats;
     lines.push(`| ${phase} | ${s.n} | ${fmt(s.min)} | ${fmt(s.median)} | ${fmt(s.mean)} | ${fmt(s.p95)} | ${fmt(s.max)} | ${fmt(s.total)} |`);
   }
   for (const [key, label] of [["space", "Space Race Relationships"], ["renaissance", "Renaissance Relationships"], ["cross_domain", "Cross-Domain Isolation"]] as const) {

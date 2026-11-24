@@ -73,8 +73,8 @@ describe("local ONNX embedding provider", () => {
     const vectors = await embedder.embedBatch(["alpha", "beta gamma delta", "epsilon"]);
     expect(loadCount).toBe(1);
     expect(batches.map(batch => batch.batchSize)).toEqual([2, 1]);
-    expect(batches[0]!.seqLen).toBe(5);
-    expect(Array.from(batches[0]!.attentionMask.slice(0, 5))).toEqual([1n, 1n, 1n, 0n, 0n]);
+    expect(batches[0].seqLen).toBe(5);
+    expect(Array.from(batches[0].attentionMask.slice(0, 5))).toEqual([1n, 1n, 1n, 0n, 0n]);
     expect(disposed).toBe(2);
     expect(vectors).toHaveLength(3);
     for (const vector of vectors) {
@@ -82,10 +82,10 @@ describe("local ONNX embedding provider", () => {
       const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
       expect(norm).toBeCloseTo(1, 5);
     }
-    expect(vectors[0]![0]).toBeCloseTo(0.6, 5);
-    expect(vectors[0]![1]).toBeCloseTo(0.8, 5);
-    expect(vectors[1]![1]).toBeCloseTo(0.6, 5);
-    expect(vectors[1]![2]).toBeCloseTo(0.8, 5);
+    expect(vectors[0][0]).toBeCloseTo(0.6, 5);
+    expect(vectors[0][1]).toBeCloseTo(0.8, 5);
+    expect(vectors[1][1]).toBeCloseTo(0.6, 5);
+    expect(vectors[1][2]).toBeCloseTo(0.8, 5);
 
     await embedder.close?.();
     expect(released).toBe(1);

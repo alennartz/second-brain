@@ -261,7 +261,7 @@ describe("Android workflow intake-key persistence", () => {
       await expect(
         storage.createIntakeChunks(
           "capture-edited",
-          [{ ...chunks[0]!, content: "An edited capture." }],
+          [{ ...chunks[0], content: "An edited capture." }],
           "mobile-key",
         ),
       ).rejects.toThrow(/idempotency/i);

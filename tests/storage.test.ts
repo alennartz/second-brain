@@ -100,7 +100,7 @@ describe("Storage graph boundary", () => {
       const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
       await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
       const batch = await storage.claimIntakeBatch("worker", 1000, 60);
-      const chunkId = batch!.chunks[0]!.id;
+      const chunkId = batch!.chunks[0].id;
       await storage.completeIntakeBatch(batch!.lease_token);
       const firstAt = "2026-11-21T12:00:00.000Z";
 
@@ -135,7 +135,7 @@ describe("Storage graph boundary", () => {
       const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
       await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw access evidence" }]);
       const batch = await storage.claimIntakeBatch("worker", 1000, 60);
-      const chunkId = batch!.chunks[0]!.id;
+      const chunkId = batch!.chunks[0].id;
       const firstAt = "2026-11-21T12:00:00.000Z";
 
       expect(await storage.recordAccess([noteRecord.id, noteRecord.id, entityRecord.id, edgeRecord.id, chunkId, "note:missing"], firstAt)).toBe(4);
@@ -515,7 +515,7 @@ describe("Storage intake boundary", () => {
       const retry = await storage.claimIntakeBatch("worker-1", 10_000, 300);
       expect(retry?.chunks.map((chunk) => chunk.chunk_index)).toEqual([0, 1]);
       expect(await storage.completeIntakeBatch(retry!.lease_token)).toBe(2);
-      const retained = await storage.getIntakeChunks([batch!.chunks[0]!.id, batch!.chunks[1]!.id]);
+      const retained = await storage.getIntakeChunks([batch!.chunks[0].id, batch!.chunks[1].id]);
       expect(retained).toHaveLength(2);
       expect(retained.every((chunk) => chunk.state === "processed")).toBe(true);
       const snapshot = await storage.intakeQueueSnapshot();
@@ -562,7 +562,7 @@ describe("Storage intake boundary", () => {
     let now = new Date("2026-01-01T00:00:00.000Z");
     await withStorage(
       async ({ storage }) => {
-        await storage.createIntakeChunks("capture-expiry", [chunks[0]!]);
+        await storage.createIntakeChunks("capture-expiry", [chunks[0]]);
         const first = await storage.claimIntakeBatch("worker-old", 10_000, 60);
         expect(first).toBeDefined();
 
@@ -593,19 +593,19 @@ describe("Storage intake boundary", () => {
 
   test("enforces idempotent replay by content fingerprint", async () => {
     await withStorage(async ({ storage, embedder }) => {
-      const first = await storage.createIntakeChunks("capture-2", [chunks[0]!], "mobile-retry");
+      const first = await storage.createIntakeChunks("capture-2", [chunks[0]], "mobile-retry");
       const callsAfterFirst = embedder.calls.length;
-      const replay = await storage.createIntakeChunks("capture-2", [chunks[0]!], "mobile-retry");
+      const replay = await storage.createIntakeChunks("capture-2", [chunks[0]], "mobile-retry");
       expect(first).toBe(1);
       expect(replay).toBe(1);
       expect(embedder.calls.length).toBe(callsAfterFirst);
       expect((await storage.intakeQueueSnapshot()).ready).toBe(1);
 
-      const changed = { ...chunks[0]!, content: "Different source content." };
+      const changed = { ...chunks[0], content: "Different source content." };
       await expect(
         storage.createIntakeChunks("capture-2", [changed], "mobile-retry"),
       ).rejects.toThrow();
-      const changedCapture = { ...chunks[0]!, captured_at: "2026-01-02T00:00:00Z" };
+      const changedCapture = { ...chunks[0], captured_at: "2026-01-02T00:00:00Z" };
       await expect(
         storage.createIntakeChunks("capture-2", [changedCapture], "mobile-retry"),
       ).rejects.toThrow();
@@ -632,8 +632,8 @@ describe("Storage intake boundary", () => {
 
   test("pauses, resumes, and discards only the selected intake", async () => {
     await withStorage(async ({ storage }) => {
-      await storage.createIntakeChunks("capture-a", [chunks[0]!]);
-      await storage.createIntakeChunks("capture-b", [chunks[1]!]);
+      await storage.createIntakeChunks("capture-a", [chunks[0]]);
+      await storage.createIntakeChunks("capture-b", [chunks[1]]);
 
       expect(await storage.setIntakePaused("capture-a", true)).toBe(1);
       expect((await storage.intakeQueueSnapshot()).paused).toBe(1);
@@ -675,8 +675,8 @@ describe("Storage transaction boundary", () => {
       await storage.createEdge({ fromId: source.id, edgeType: "references", toId: b.id });
       const candidates = await storage.findUnlinkedCooccurrenceCandidates(1);
       expect(candidates).toHaveLength(1);
-      expect([candidates[0]!.fromId, candidates[0]!.toId].sort()).toEqual([a.id, b.id].sort());
-      expect(candidates[0]!.sharedNoteIds).toEqual([source.id]);
+      expect([candidates[0].fromId, candidates[0].toId].sort()).toEqual([a.id, b.id].sort());
+      expect(candidates[0].sharedNoteIds).toEqual([source.id]);
       expect(JSON.stringify(candidates)).not.toMatch(/embedding|lease_token|RecordId/);
       await storage.createEdge({ fromId: a.id, edgeType: "relates_to", toId: b.id });
       expect(await storage.findUnlinkedCooccurrenceCandidates(1)).toEqual([]);

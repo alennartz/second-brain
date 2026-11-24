@@ -50,7 +50,7 @@ test("traces provider argument fragments and the resulting validation failure wi
     const folder = join(directory, "sessions", "recall", "provider-traces");
     const files = await readdir(folder);
     expect(files).toHaveLength(1);
-    const path = join(folder, files[0]!);
+    const path = join(folder, files[0]);
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     const raw = await readFile(path, "utf8");
     const events = raw.trim().split("\n").map(line => JSON.parse(line));

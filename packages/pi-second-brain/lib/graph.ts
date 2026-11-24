@@ -333,7 +333,7 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
     for (const edge of edges) {
       const collisions = await tx.findEdges(edge.from, input.toType, edge.to);
       if (collisions.length) {
-        const survivor = collisions[0]!;
+        const survivor = collisions[0];
         const context = [...new Set([survivor.context, edge.context].filter(Boolean))].join("\n");
         const freshnessAt = maxTimestamp([survivor.freshnessAt, edge.freshnessAt]);
         const citationCount = (survivor.citationCount ?? 0) + (edge.citationCount ?? 0);
@@ -355,11 +355,11 @@ export function normalizeArguments<T>(input: T): T {
   const result = { ...input } as Record<string, unknown>;
   for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) {
     if (typeof result[key] === "string") {
-      result[key] = (result[key] as string).trim();
+      result[key] = (result[key]).trim();
     }
   }
   for (const key of ["limit", "depth"]) {
-    if (typeof result[key] === "string" && /^\d+$/.test(result[key] as string)) {
+    if (typeof result[key] === "string" && /^\d+$/.test(result[key])) {
       result[key] = Number(result[key]);
     }
   }

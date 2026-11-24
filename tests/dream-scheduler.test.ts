@@ -162,7 +162,7 @@ describe("dream scheduler lifecycle", () => {
     await next;
     for (let index = 0; index < 4; index++) {
       next = new Promise<void>(resolve => { observed = resolve; });
-      waits[index]!.finish();
+      waits[index].finish();
       await next;
     }
     expect(waits.map(wait => wait.milliseconds)).toEqual([100, 200, 400, 800, 800]);

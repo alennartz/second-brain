@@ -29,7 +29,6 @@ export default defineConfig({
 		'typescript/no-unsafe-member-access': 'off',
 		'typescript/no-unsafe-return': 'off',
 		'typescript/no-unsafe-type-assertion': 'off',
-		'typescript/require-array-sort-compare': 'off',
 		'typescript/use-unknown-in-catch-callback-variable': 'off',
 		// Helpers stay beside the test or factory that reads them; three tests reuse one name.
 		'unicorn/consistent-function-scoping': 'off',

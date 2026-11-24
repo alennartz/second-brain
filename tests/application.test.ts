@@ -8,12 +8,12 @@ function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {
   const embedder = {};
   const application = {} as HttpApplication;
   const storage = {
-    init: async () => { events.push("storage:init"); if (failure === "init") throw new Error("init failed"); },
+    init: async () => { events.push("storage:init"); if (failure === "init") {throw new Error("init failed");} },
     close: async () => { events.push("storage:close"); },
   };
   const pipeline = {
-    start: async () => { events.push("pipeline:start"); if (failure === "pipeline-start") throw new Error("pipeline failed"); },
-    stop: async () => { events.push("pipeline:stop"); if (failure === "pipeline-stop") throw new Error("stop failed"); },
+    start: async () => { events.push("pipeline:start"); if (failure === "pipeline-start") {throw new Error("pipeline failed");} },
+    stop: async () => { events.push("pipeline:stop"); if (failure === "pipeline-stop") {throw new Error("stop failed");} },
   };
   const scheduler = {
     start: () => { events.push("scheduler:start"); },
@@ -64,7 +64,7 @@ describe("application composition", () => {
     const f = fixture("pipeline-start");
     await expect(startApplication(f.factories)).rejects.toThrow("pipeline failed");
     expect(f.events).toContain("pipeline:stop");
-    if (f.events.includes("scheduler:start")) expect(f.events).toContain("scheduler:stop");
+    if (f.events.includes("scheduler:start")) {expect(f.events).toContain("scheduler:stop");}
     expect(f.events.at(-1)).toBe("storage:close");
   });
   test("shutdown still stops the scheduler and closes storage when the pipeline fails", async () => {

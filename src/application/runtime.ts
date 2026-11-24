@@ -51,7 +51,7 @@ export async function startApplication<
     const errors: unknown[] = [];
     state.application?.beginShutdown?.();
     for (const resource of [state.pipeline, state.scheduler]) {
-      if (!resource) continue;
+      if (!resource) {continue;}
       try { await resource.stop(); }
       catch (error) { errors.push(error); }
     }
@@ -61,7 +61,7 @@ export async function startApplication<
     catch (error) { errors.push(error); }
     try { await (embedder as { close?: () => Promise<void> } | undefined)?.close?.(); }
     catch (error) { errors.push(error); }
-    if (errors.length) throw new AggregateError(errors, "Application shutdown failed");
+    if (errors.length) {throw new AggregateError(errors, "Application shutdown failed");}
   }
   try {
     await storage.init();

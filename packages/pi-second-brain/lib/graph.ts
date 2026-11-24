@@ -45,18 +45,18 @@ export type KnowledgeFunctions = {
 };
 
 function assertValid(schema: Schema, name: string, input: unknown): void {
-  if (!check(schema, input)) throw new Error(`Invalid ${name} input`);
+  if (!check(schema, input)) {throw new Error(`Invalid ${name} input`);}
 }
 function bounded(value: number | undefined, fallback: number, max = 100): number {
-  if (value === undefined) return fallback;
-  if (!Number.isInteger(value) || value < 1 || value > max) throw new Error("Invalid result limit");
+  if (value === undefined) {return fallback;}
+  if (!Number.isInteger(value) || value < 1 || value > max) {throw new Error("Invalid result limit");}
   return value;
 }
 /** Groups edges by endpoint so one storage read fills the lists of every returned node. */
 function groupEdges(edges: readonly EdgeRecord[]): Map<NodeId, EdgeRecord[]> {
   const byNode = new Map<NodeId, EdgeRecord[]>();
-  const add = (id: NodeId, edge: EdgeRecord) => { const list = byNode.get(id); if (list) list.push(edge); else byNode.set(id, [edge]); };
-  for (const edge of edges) { add(edge.from, edge); if (edge.to !== edge.from) add(edge.to, edge); }
+  const add = (id: NodeId, edge: EdgeRecord) => { const list = byNode.get(id); if (list) {list.push(edge);} else {byNode.set(id, [edge]);} };
+  for (const edge of edges) { add(edge.from, edge); if (edge.to !== edge.from) {add(edge.to, edge);} }
   return byNode;
 }
 function embedEdges(id: NodeId, edges: readonly EdgeRecord[]): Pick<NodeView, "inbound" | "outbound"> {
@@ -64,8 +64,8 @@ function embedEdges(id: NodeId, edges: readonly EdgeRecord[]): Pick<NodeView, "i
   const outbound: EmbeddedEdge[] = [];
   for (const edge of edges) {
     const fields = { ...(edge.accessCount === undefined ? {} : { accessCount: edge.accessCount }), ...(edge.lastAccessedAt === undefined ? {} : { lastAccessedAt: edge.lastAccessedAt }) };
-    if (edge.to === id) inbound.push({ id: edge.id, other: edge.from, edgeType: edge.edgeType, ...fields });
-    if (edge.from === id) outbound.push({ id: edge.id, other: edge.to, edgeType: edge.edgeType, ...fields });
+    if (edge.to === id) {inbound.push({ id: edge.id, other: edge.from, edgeType: edge.edgeType, ...fields });}
+    if (edge.from === id) {outbound.push({ id: edge.id, other: edge.to, edgeType: edge.edgeType, ...fields });}
   }
   const order = (a: EmbeddedEdge, b: EmbeddedEdge) => a.edgeType.localeCompare(b.edgeType) || a.other.localeCompare(b.other);
   return { inbound: inbound.sort(order), outbound: outbound.sort(order) };
@@ -98,23 +98,23 @@ function graphView(nodes: readonly NodeRecord[], edges: readonly EdgeRecord[]): 
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
   const allowed = kind === "note" ? ["content", "source", "summary"] : ["name", "type", "description"];
-  if (Object.keys(fields).some(key => !allowed.includes(key))) throw new Error(`Field does not belong to node kind: ${kind} nodes accept ${allowed.join(", ")}`);
+  if (Object.keys(fields).some(key => !allowed.includes(key))) {throw new Error(`Field does not belong to node kind: ${kind} nodes accept ${allowed.join(", ")}`);}
   const result = { ...node, ...fields };
   for (const field of kind === "note" ? ["content"] : ["name", "type"]) {
-    if (typeof result[field as keyof NodeRecord] !== "string" || !(result[field as keyof NodeRecord] as string).trim()) throw new Error("Required node field is blank");
+    if (typeof result[field as keyof NodeRecord] !== "string" || !(result[field as keyof NodeRecord] as string).trim()) {throw new Error("Required node field is blank");}
   }
 }
 async function requireNode(tx: StorageTransaction, id: NodeId): Promise<NodeRecord> {
   assertValid(getNodeInput, "getNode", { id });
   const node = await tx.getNode(id);
-  if (!node) throw new Error(`Missing node ${id}`);
+  if (!node) {throw new Error(`Missing node ${id}`);}
   return node;
 }
 async function requireEdge(tx: StorageTransaction, id: EdgeId): Promise<EdgeRecord> {
   assertValid(removeEdgeInput, "removeEdge", { id });
-  if (/^(note|entity|intake_chunk):/.test(id)) throw new Error("Not an edge ID");
+  if (/^(note|entity|intake_chunk):/.test(id)) {throw new Error("Not an edge ID");}
   const edge = await tx.getEdge(id);
-  if (!edge) throw new Error(`Missing edge ${id}`);
+  if (!edge) {throw new Error(`Missing edge ${id}`);}
   return edge;
 }
 
@@ -133,9 +133,9 @@ export async function storeEdge(storage: Storage, input: StoreEdgeInput, context
   return storage.withTransaction(async tx => {
     await requireNode(tx, input.fromId);
     await requireNode(tx, input.toId);
-    if (input.fromId === input.toId) return { status: "skipped", reason: "self-edge" };
+    if (input.fromId === input.toId) {return { status: "skipped", reason: "self-edge" };}
     const existing = await tx.findEdges(input.fromId, input.edgeType, input.toId);
-    if (existing.length) return { status: "skipped", reason: "duplicate", edge: existing[0] };
+    if (existing.length) {return { status: "skipped", reason: "duplicate", edge: existing[0] };}
     return { status: "created", edge: await tx.createEdge(input, context) };
   });
 }
@@ -145,7 +145,7 @@ export async function updateNode(storage: Storage, input: { id: NodeId; field: E
   return storage.withTransaction(async tx => {
     const node = await requireNode(tx, input.id);
     const text = node[input.field];
-    if (typeof text !== "string" || text.split(input.oldText).length !== 2) throw new Error("Exact edit requires one match");
+    if (typeof text !== "string" || text.split(input.oldText).length !== 2) {throw new Error("Exact edit requires one match");}
     const fields = { [input.field]: text.replace(input.oldText, () => input.newText) };
     validateFields(node, fields);
     const updated = (await tx.updateNodeFields(input.id, fields, context))!;
@@ -156,7 +156,7 @@ export async function updateNode(storage: Storage, input: { id: NodeId; field: E
 export async function getNode(storage: Storage, input: { id: NodeId }): Promise<NodeView | undefined> {
   assertValid(getNodeInput, "getNode", input);
   const node = await storage.getNode(input.id);
-  if (!node) return undefined;
+  if (!node) {return undefined;}
   const edges = await storage.getEdgesForNodes([node.id]);
   await recordAccessBestEffort(storage, [node.id, ...edges.map(edge => edge.id)], new Date().toISOString());
   return projectNode(node, edges);
@@ -194,7 +194,7 @@ export async function getEvidence(storage: Storage, input: { ids: readonly strin
 
 export async function searchMemory(storage: Storage, input: { query: string; limit?: number }): Promise<SearchResult> {
   assertValid(searchMemoryInput, "searchMemory", input);
-  if (!input.query.trim()) throw new Error("Search query must not be blank");
+  if (!input.query.trim()) {throw new Error("Search query must not be blank");}
   const limit = bounded(input.limit, 10);
   const result = await storage.searchCandidates(input.query.trim(), limit);
   const found = result.nodes.slice(0, limit);
@@ -209,7 +209,7 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
   const limit = bounded(input.limit, 50);
   const depth = input.depth ?? 1;
   const root = await storage.getNode(input.id);
-  if (!root) return { entities: [], notes: [], edges: [] };
+  if (!root) {return { entities: [], notes: [], edges: [] };}
   const nodes = new Map([[root.id, root]]);
   const edges = new Map<string, EdgeRecord>();
   let frontier = [root.id];
@@ -217,10 +217,10 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
     const next: string[] = [];
     for (const id of frontier) {
       for (const edge of [...await storage.getIncomingEdges(id), ...await storage.getOutgoingEdges(id)]) {
-        if (edges.size >= limit) break;
+        if (edges.size >= limit) {break;}
         const otherId = edge.from === id ? edge.to : edge.from;
         const other = await storage.getNode(otherId);
-        if (!other || (!nodes.has(otherId) && nodes.size >= limit)) continue;
+        if (!other || (!nodes.has(otherId) && nodes.size >= limit)) {continue;}
         edges.set(edge.id, edge);
         if (!nodes.has(otherId)) { nodes.set(otherId, other); next.push(otherId); }
       }
@@ -244,11 +244,15 @@ export async function findUnlinkedCooccurrences(storage: Storage, input: { limit
 
 export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; loserIds: readonly NodeId[]; survivorFields?: NodeFields }): Promise<MergeNodesResult> {
   assertValid(mergeNodesInput, "mergeNodes", input);
-  if (input.loserIds.includes(input.survivorId)) throw new Error("Survivor cannot be a loser");
+  if (input.loserIds.includes(input.survivorId)) {throw new Error("Survivor cannot be a loser");}
   return storage.withTransaction(async tx => {
     const survivor = await requireNode(tx, input.survivorId);
     const losers = await Promise.all(input.loserIds.map(id => requireNode(tx, id)));
-    for (const loser of losers) if (loser.id.split(":")[0] !== survivor.id.split(":")[0]) throw new Error("Cannot merge different node kinds");
+    for (const loser of losers) {
+      if (loser.id.split(":")[0] !== survivor.id.split(":")[0]) {
+        throw new Error("Cannot merge different node kinds");
+      }
+    }
     validateFields(survivor, input.survivorFields ?? {});
     const freshnessAt = maxTimestamp([survivor.freshnessAt, ...losers.map(node => node.freshnessAt)]);
     const citationCount = [survivor, ...losers].reduce((total, node) => total + (node.citationCount ?? 0), 0);
@@ -256,7 +260,11 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
     const accessCount = [survivor, ...losers].reduce((total, node) => total + (node.accessCount ?? 0), 0);
     const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, ...losers.map(node => node.lastAccessedAt)]);
     const allEdges = new Map<string, EdgeRecord>();
-    for (const id of [input.survivorId, ...input.loserIds]) for (const edge of [...await tx.getIncomingEdges(id), ...await tx.getOutgoingEdges(id)]) allEdges.set(edge.id, edge);
+    for (const id of [input.survivorId, ...input.loserIds]) {
+      for (const edge of [...await tx.getIncomingEdges(id), ...await tx.getOutgoingEdges(id)]) {
+        allEdges.set(edge.id, edge);
+      }
+    }
     const loserIds = new Set(input.loserIds);
     const relationships = new Map<string, EdgeRecord>();
     for (const edge of allEdges.values()) {
@@ -278,23 +286,23 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
         continue;
       }
       let retained = edge;
-      if (from !== edge.from || to !== edge.to) retained = (await tx.updateEdgeFields(edge.id, { in: from, out: to }))!;
+      if (from !== edge.from || to !== edge.to) {retained = (await tx.updateEdgeFields(edge.id, { in: from, out: to }))!;}
       relationships.set(key, retained);
     }
     const survivorFields = { ...(input.survivorFields ?? {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
     const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? (await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined))! : survivor;
-    for (const id of input.loserIds) await tx.deleteNode(id);
+    for (const id of input.loserIds) {await tx.deleteNode(id);}
     return { survivor: projectNode(updated, await tx.getEdgesForNodes([survivor.id])), removedIds: input.loserIds };
   });
 }
 
 export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; loserIds: readonly EdgeId[]; context?: string }): Promise<MergeEdgesResult> {
   assertValid(mergeEdgesInput, "mergeEdges", input);
-  if (input.loserIds.includes(input.survivorId)) throw new Error("Survivor cannot be a loser");
+  if (input.loserIds.includes(input.survivorId)) {throw new Error("Survivor cannot be a loser");}
   return storage.withTransaction(async tx => {
     const survivor = await requireEdge(tx, input.survivorId);
     const losers = await Promise.all(input.loserIds.map(id => requireEdge(tx, id)));
-    if (losers.some(edge => edge.from !== survivor.from || edge.to !== survivor.to)) throw new Error("Edges require the same ordered pair");
+    if (losers.some(edge => edge.from !== survivor.from || edge.to !== survivor.to)) {throw new Error("Edges require the same ordered pair");}
     const context = input.context ?? [...new Set([survivor.context, ...losers.map(e => e.context)].filter(Boolean))].join("\n");
     const freshnessAt = maxTimestamp([survivor.freshnessAt, ...losers.map(edge => edge.freshnessAt)]);
     const citationCount = [survivor, ...losers].reduce((total, edge) => total + (edge.citationCount ?? 0), 0);
@@ -303,24 +311,24 @@ export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; 
     const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, ...losers.map(edge => edge.lastAccessedAt)]);
     const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
     const updated = Object.keys(fields).length ? (await tx.updateEdgeFields(survivor.id, fields))! : survivor;
-    for (const edge of losers) await tx.deleteEdge(edge.id);
+    for (const edge of losers) {await tx.deleteEdge(edge.id);}
     return { survivor: updated, removedIds: input.loserIds };
   });
 }
 
 export async function removeEdge(storage: Storage, input: { id: EdgeId }): Promise<RemovedEdgeResult> {
   assertValid(removeEdgeInput, "removeEdge", input);
-  if (/^(note|entity|intake_chunk):/.test(input.id)) throw new Error("Not an edge ID");
+  if (/^(note|entity|intake_chunk):/.test(input.id)) {throw new Error("Not an edge ID");}
   return storage.withTransaction(async tx => {
     const edge = await tx.getEdge(input.id);
-    if (edge) await tx.deleteEdge(input.id);
+    if (edge) {await tx.deleteEdge(input.id);}
     return { id: input.id, removed: !!edge };
   });
 }
 
 export async function renameEdgeType(storage: Storage, input: { fromType: string; toType: string }): Promise<RenameEdgeTypeResult> {
   assertValid(renameEdgeTypeInput, "renameEdgeType", input);
-  if (input.fromType === input.toType) return { renamed: 0, merged: 0 };
+  if (input.fromType === input.toType) {return { renamed: 0, merged: 0 };}
   return storage.withTransaction(async tx => {
     const edges = await tx.getEdgesByType(input.fromType);
     let merged = 0;
@@ -335,20 +343,28 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
         const accessCount = (survivor.accessCount ?? 0) + (edge.accessCount ?? 0);
         const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, edge.lastAccessedAt]);
         const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
-        if (Object.keys(fields).length) await tx.updateEdgeFields(survivor.id, fields);
+        if (Object.keys(fields).length) {await tx.updateEdgeFields(survivor.id, fields);}
         await tx.deleteEdge(edge.id);
         merged++;
-      } else await tx.updateEdgeFields(edge.id, { edge_type: input.toType });
+      } else {await tx.updateEdgeFields(edge.id, { edge_type: input.toType });}
     }
     return { renamed: edges.length, merged };
   });
 }
 
 export function normalizeArguments<T>(input: T): T {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  if (!input || typeof input !== "object" || Array.isArray(input)) {return input;}
   const result = { ...input } as Record<string, unknown>;
-  for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) if (typeof result[key] === "string") result[key] = (result[key] as string).trim();
-  for (const key of ["limit", "depth"]) if (typeof result[key] === "string" && /^\d+$/.test(result[key] as string)) result[key] = Number(result[key]);
+  for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) {
+    if (typeof result[key] === "string") {
+      result[key] = (result[key] as string).trim();
+    }
+  }
+  for (const key of ["limit", "depth"]) {
+    if (typeof result[key] === "string" && /^\d+$/.test(result[key] as string)) {
+      result[key] = Number(result[key]);
+    }
+  }
   return result as unknown as T;
 }
 
@@ -361,21 +377,21 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
     return new Proxy(target, {
       get(object, key) {
         const value = Reflect.get(object, key);
-        if (typeof value !== "function") return value;
+        if (typeof value !== "function") {return value;}
         return (...args: unknown[]) => { signal.throwIfAborted(); return value.apply(object, args); };
       },
     });
   }
   return new Proxy(storage, {
     get(target, key) {
-      if (key === "withTransaction") return <T>(operation: (tx: StorageTransaction) => Promise<T>) => storage.withTransaction(async tx => {
+      if (key === "withTransaction") {return <T>(operation: (tx: StorageTransaction) => Promise<T>) => storage.withTransaction(async tx => {
         signal.throwIfAborted();
         const result = await operation(scope(tx));
         signal.throwIfAborted();
         return result;
-      });
+      });}
       const value = Reflect.get(target, key);
-      if (typeof value !== "function") return value;
+      if (typeof value !== "function") {return value;}
       return (...args: unknown[]) => { signal.throwIfAborted(); return value.apply(target, args); };
     },
   });

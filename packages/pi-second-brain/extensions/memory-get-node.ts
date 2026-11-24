@@ -18,7 +18,7 @@ export default function (pi: ExtensionAPI) {
       const knowledge = await scopedKnowledge(signal);
       const node = await knowledge.getNode(params);
       const structuredContent = node ?? null;
-      if (!check(getNodeOutput, structuredContent)) throw new Error("Invalid memory_get_node output");
+      if (!check(getNodeOutput, structuredContent)) {throw new Error("Invalid memory_get_node output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

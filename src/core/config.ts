@@ -60,7 +60,7 @@ export function isLocalEmbeddingModel(model: string): boolean {
 
 export function normalizeLocalEmbeddingModel(model: string): string {
   const normalized = model.trim();
-  if (LOCAL_MODEL_ALIASES.has(normalized)) return LOCAL_DEFAULT_EMBEDDING_MODEL;
+  if (LOCAL_MODEL_ALIASES.has(normalized)) {return LOCAL_DEFAULT_EMBEDDING_MODEL;}
   throw new Error(`Unsupported local embedding model: ${model}`);
 }
 
@@ -125,12 +125,12 @@ export function parseWorkflowModelRef(value: string): WorkflowModelRef {
 export function parseSettings(environment: SettingsEnvironment): Settings {
   const number = (key: string, fallback: number, integer = false): number => {
     const value = Number(environment[`BRAIN_${key}`] ?? fallback);
-    if (!Number.isFinite(value) || value <= 0 || (integer && !Number.isInteger(value))) throw new Error(`Invalid BRAIN_${key}`);
+    if (!Number.isFinite(value) || value <= 0 || (integer && !Number.isInteger(value))) {throw new Error(`Invalid BRAIN_${key}`);}
     return value;
   };
   const path = (key: string, fallback: string): string => {
     const value = environment[`BRAIN_${key}`] ?? fallback;
-    if (!value.trim() || /\s/.test(value)) throw new Error(`Invalid BRAIN_${key}`);
+    if (!value.trim() || /\s/.test(value)) {throw new Error(`Invalid BRAIN_${key}`);}
     return value;
   };
   const model = (key: string) => parseWorkflowModelRef(environment[`BRAIN_${key}_MODEL`] ?? "");
@@ -150,9 +150,9 @@ export function parseSettings(environment: SettingsEnvironment): Settings {
     hasExternalConfig: hasExternalEmbeddingConfig,
   });
   const enabled = environment.BRAIN_DREAM_ENABLED ?? "true";
-  if (!["true", "false", "1", "0"].includes(enabled.toLowerCase())) throw new Error("Invalid BRAIN_DREAM_ENABLED");
+  if (!["true", "false", "1", "0"].includes(enabled.toLowerCase())) {throw new Error("Invalid BRAIN_DREAM_ENABLED");}
   const providerTrace = environment.BRAIN_PROVIDER_TRACE ?? "false";
-  if (!["true", "false", "1", "0"].includes(providerTrace.toLowerCase())) throw new Error("Invalid BRAIN_PROVIDER_TRACE");
+  if (!["true", "false", "1", "0"].includes(providerTrace.toLowerCase())) {throw new Error("Invalid BRAIN_PROVIDER_TRACE");}
   return {
     ingestModel: model("INGEST"), recallModel: model("RECALL"), dreamModel: model("DREAM"),
     embeddingModel: embedding.model,

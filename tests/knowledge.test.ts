@@ -299,7 +299,11 @@ describe("KnowledgeGraph", () => {
     expect(result.edges).toContainEqual(expect.objectContaining({ id: knows.edge!.id, from: ada.id, to: grace.id, edgeType: "knows", context: "met at the fair" }));
     expect(result.edges.map(e => e.id)).toContain(boundary.edge!.id);
     const listed = new Set(result.edges.map(e => e.id));
-    for (const node of [...result.entities, ...result.notes]) for (const edge of [...node.inbound, ...node.outbound]) expect(listed.has(edge.id)).toBe(true);
+    for (const node of [...result.entities, ...result.notes]) {
+      for (const edge of [...node.inbound, ...node.outbound]) {
+        expect(listed.has(edge.id)).toBe(true);
+      }
+    }
   }));
   test("graph reads match their declared output schemas", () => run(async g => {
     const ada = await g.storeNode(entity("Ada")), grace = await g.storeNode(entity("Grace"));
@@ -347,8 +351,8 @@ describe("KnowledgeGraph", () => {
       await extension.default(pi);
       const definition = captured[0];
       expect(definition?.name).toBe(name);
-      if (mutationTools.includes(name)) expect(definition.executionMode).toBe("sequential");
-      else expect(definition.executionMode).not.toBe("sequential");
+      if (mutationTools.includes(name)) {expect(definition.executionMode).toBe("sequential");}
+      else {expect(definition.executionMode).not.toBe("sequential");}
     }
   });
   test("rejects names and non-node IDs in graph reads", () => run(async g => {

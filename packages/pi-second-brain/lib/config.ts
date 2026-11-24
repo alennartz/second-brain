@@ -69,9 +69,9 @@ export function resolveSecret(value: string, env: Record<string, string | undefi
   if (value.startsWith("$")) {
     const name = value.slice(1);
     const resolved = env[name];
-    if (!resolved) throw new Error(`Missing environment variable ${name}`);
+    if (!resolved) {throw new Error(`Missing environment variable ${name}`);}
     return resolved;
   }
-  if (value.startsWith("!")) return execSync(value.slice(1), { encoding: "utf8", timeout: 10000 }).trim();
+  if (value.startsWith("!")) {return execSync(value.slice(1), { encoding: "utf8", timeout: 10000 }).trim();}
   return value;
 }

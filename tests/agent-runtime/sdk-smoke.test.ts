@@ -369,7 +369,7 @@ describe("SDK-backed agent runtime seam", () => {
         refreshOnCreate: false,
       });
       const fauxApiKey = faux.provider.auth.apiKey;
-      if (!fauxApiKey) throw new Error("The faux provider must expose API-key authentication.");
+      if (!fauxApiKey) {throw new Error("The faux provider must expose API-key authentication.");}
       fauxApiKey.resolve = async ({ credential }) => ({ auth: { apiKey: credential?.key ?? "agent-runtime-test-key" } });
       modelRuntime.registerNativeProvider(faux.provider);
       storage = createEmbeddedStorage({ dbPath: join(dbRoot, "brain.surreal"), embeddingDimensions: 3, embedder: new EmbedderStub(() => [1, 0, 0]) });

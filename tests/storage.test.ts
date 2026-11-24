@@ -25,11 +25,11 @@ const entity = (name: string) => ({
 });
 
 function vectorsFor(text: string): readonly number[] {
-  if (text === "alpha") return [1, 0, 0];
-  if (text.includes("semantic")) return [1, 0, 0];
-  if (text.includes("lexical")) return [0, 1, 0];
-  if (text.includes("Ada")) return [1, 0, 0];
-  if (text.includes("Grace")) return [0.8, 0.6, 0];
+  if (text === "alpha") {return [1, 0, 0];}
+  if (text.includes("semantic")) {return [1, 0, 0];}
+  if (text.includes("lexical")) {return [0, 1, 0];}
+  if (text.includes("Ada")) {return [1, 0, 0];}
+  if (text.includes("Grace")) {return [0.8, 0.6, 0];}
   return [0, 0, 1];
 }
 
@@ -60,7 +60,7 @@ async function withStorage<T>(
     await storage.init();
     return await body({ storage, embedder, root });
   } finally {
-    if (storage) await storage.close();
+    if (storage) {await storage.close();}
     await rm(root, { recursive: true, force: true });
   }
 }
@@ -226,10 +226,10 @@ describe("Storage graph boundary", () => {
         expect(ids).toContain(vectorOnly.id);
       },
       (text) => {
-        if (text === "alpha" || text.includes("alpha alpha")) return [1, 0, 0];
-        if (text.includes("plain filler words")) return [0.6, 0.8, 0];
-        if (text.includes("alpha glossary")) return [0, 1, 0];
-        if (text.includes("beta")) return [0, 0, 1];
+        if (text === "alpha" || text.includes("alpha alpha")) {return [1, 0, 0];}
+        if (text.includes("plain filler words")) {return [0.6, 0.8, 0];}
+        if (text.includes("alpha glossary")) {return [0, 1, 0];}
+        if (text.includes("beta")) {return [0, 0, 1];}
         return [0.4, 0.4, 0.2];
       },
       undefined,
@@ -248,8 +248,8 @@ describe("Storage graph boundary", () => {
         expect(found.nodes.map((node) => node.id)).toContain(created.id);
       },
       (text) => {
-        if (text.includes("revenue")) return [1, 0, 0];
-        if (text.includes("churn")) return [0, 1, 0];
+        if (text.includes("revenue")) {return [1, 0, 0];}
+        if (text.includes("churn")) {return [0, 1, 0];}
         return [0.5, 0.5, 0.5];
       },
       undefined,
@@ -272,9 +272,9 @@ describe("Storage graph boundary", () => {
         expect(ids).not.toContain(uptimeNote.id);
       },
       (text) => {
-        if (text.includes("revenue")) return [1, 0, 0];
-        if (text.includes("churn")) return [0, 1, 0];
-        if (text.includes("uptime")) return [0, 0, 1];
+        if (text.includes("revenue")) {return [1, 0, 0];}
+        if (text.includes("churn")) {return [0, 1, 0];}
+        if (text.includes("uptime")) {return [0, 0, 1];}
         return [0.5, 0.5, 0.5];
       },
       undefined,
@@ -295,8 +295,8 @@ describe("Storage graph boundary", () => {
         expect(stillFound.nodes.map((node) => node.id)).toContain(created.id);
       },
       (text) => {
-        if (text.includes("revenue")) return [1, 0, 0];
-        if (text.includes("churn")) return [0, 1, 0];
+        if (text.includes("revenue")) {return [1, 0, 0];}
+        if (text.includes("churn")) {return [0, 1, 0];}
         return [0.5, 0.5, 0.5];
       },
       undefined,
@@ -334,7 +334,7 @@ describe("Storage graph boundary", () => {
         expect(await storage.getNode(created.id)).toEqual(created);
       },
       (text) => {
-        if (fail && text.includes("Rejected text")) throw new Error("embedding unavailable");
+        if (fail && text.includes("Rejected text")) {throw new Error("embedding unavailable");}
         return vectorsFor(text);
       },
     );
@@ -463,8 +463,8 @@ describe("Storage graph boundary", () => {
         );
       },
       (text) => {
-        if (text.includes("older description")) return [1, 0, 0];
-        if (text.includes("completely different")) return [0, 1, 0];
+        if (text.includes("older description")) {return [1, 0, 0];}
+        if (text.includes("completely different")) {return [0, 1, 0];}
         return [0, 0, 1];
       },
     );
@@ -628,7 +628,7 @@ describe("Storage intake boundary", () => {
         expect(await storage.createIntakeChunks("capture-recovery", [{ chunk_index: 0, total_chunks: 1, content: "Recovery", source: "api", hints: [], captured_at: "2026-01-01T00:00:00Z" }], "failed-batch")).toBe(1);
       },
       (text) => {
-        if (text.includes("Grace")) throw new Error("batch embedding failed");
+        if (text.includes("Grace")) {throw new Error("batch embedding failed");}
         return vectorsFor(text);
       },
     );

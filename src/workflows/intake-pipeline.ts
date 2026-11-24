@@ -65,15 +65,15 @@ export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipel
     const controller = new AbortController(), heartbeat = new AbortController();
     const ownership = { valid: true, error: "" };
     const abortOnShutdown = () => controller.abort();
-    if (shutdownSignal.aborted) controller.abort();
-    else shutdownSignal.addEventListener("abort", abortOnShutdown, { once: true });
+    if (shutdownSignal.aborted) {controller.abort();}
+    else {shutdownSignal.addEventListener("abort", abortOnShutdown, { once: true });}
     state.active.add(controller);
     const renew = (async () => {
       while (!heartbeat.signal.aborted) {
         try { await d.clock.sleep(d.settings.leaseRenewMs, heartbeat.signal); }
         catch (error) { if (!heartbeat.signal.aborted) { ownership.valid = false; ownership.error = String(error); controller.abort(); } break; }
-        if (heartbeat.signal.aborted) break;
-        try { if (await d.queue.renewIntakeBatch(batch.leaseToken) <= 0) throw new Error("Lease ownership lost"); }
+        if (heartbeat.signal.aborted) {break;}
+        try { if (await d.queue.renewIntakeBatch(batch.leaseToken) <= 0) {throw new Error("Lease ownership lost");} }
         catch (error) { ownership.valid = false; ownership.error = String(error); controller.abort(); break; }
       }
     })();
@@ -116,26 +116,26 @@ export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipel
         console.error("Intake pipeline worker failed", error);
       }
       try { await d.clock.sleep(d.settings.pollMs, signal); }
-      catch { if (signal.aborted) break; }
+      catch { if (signal.aborted) {break;} }
     }
   }
   return {
     async enqueue(request) {
-      if (!request.text.trim()) throw new Error("Intake text must not be blank");
+      if (!request.text.trim()) {throw new Error("Intake text must not be blank");}
       assertTimestamp(request.capturedAt);
       const contents = splitSource(request.text, d.settings.chunkMaxChars);
       const drafts = contents.map((content, chunkIndex) => ({ content, chunkIndex, totalChunks: contents.length, hints: request.hints ?? [], source: request.source ?? "api", capturedAt: request.capturedAt }));
       const result = await d.queue.stageIntake(request, drafts); d.onActivity?.(); return result;
     },
     async start() {
-      if (state.running) return;
+      if (state.running) {return;}
       state.running = true;
       state.poll = new AbortController();
       state.shutdown = new AbortController();
       state.workers = Array.from({ length: d.settings.workers }, () => worker(state.poll.signal));
     },
     async stop() {
-      if (!state.running && !state.workers.length) return;
+      if (!state.running && !state.workers.length) {return;}
       state.running = false;
       state.poll.abort();
       const workers = Promise.all(state.workers);
@@ -143,7 +143,7 @@ export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipel
       try { await Promise.race([workers, d.clock.sleep(d.settings.shutdownGraceMs, grace.signal)]); }
       finally { grace.abort(); }
       state.shutdown.abort();
-      for (const controller of state.active) controller.abort();
+      for (const controller of state.active) {controller.abort();}
       await workers; state.workers = [];
     },
     async snapshot() { return { ...await d.queue.intakeQueueSnapshot(), worker_count: state.running ? state.workers.length : 0, active_leases: state.active.size }; },

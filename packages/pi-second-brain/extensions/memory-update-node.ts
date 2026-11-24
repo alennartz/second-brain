@@ -20,7 +20,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, params: Static<typeof updateNodeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.updateNode(params);
-      if (!check(updateNodeOutput, structuredContent)) throw new Error("Invalid memory_update_node output");
+      if (!check(updateNodeOutput, structuredContent)) {throw new Error("Invalid memory_update_node output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

@@ -5,9 +5,9 @@ import { createHttpSchemas, type HttpSchemas } from "./schemas";
 import { InvalidInputError } from "../core/types";
 
 function applicationError(error: unknown): HttpApplicationError {
-  if (error instanceof HttpApplicationError) return error;
+  if (error instanceof HttpApplicationError) {return error;}
   const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof InvalidInputError) return new HttpApplicationError("invalid", message);
+  if (error instanceof InvalidInputError) {return new HttpApplicationError("invalid", message);}
   return new HttpApplicationError("unavailable", message);
 }
 function callApplication<T>(operation: () => Promise<T>): Promise<T> {
@@ -35,7 +35,7 @@ export function createHttpServer(application: HttpApplication, schemas = createH
   for (const operation of ["pause", "resume", "discard"] as const) {
     server.post(`/ingest/pipeline/:intake_id/${operation}`, async ({ params, status }) => {
       const count = await callApplication(() => application[operation](params.intake_id));
-      if (!count) return status(404, { detail: "Intake not found" });
+      if (!count) {return status(404, { detail: "Intake not found" });}
       return operation === "discard" ? { intake_id: params.intake_id, chunks_discarded: count } : { intake_id: params.intake_id };
     }, { params: schemas.intakeParams, response: { 200: operation === "discard" ? schemas.discardResponse : schemas.intakeResponse, 404: notFoundResponse } });
   }
@@ -47,14 +47,14 @@ export function createHttpServer(application: HttpApplication, schemas = createH
   }, { response: { 202: schemas.dreamResponse } });
   server.get("/dream/jobs/:job_id", async ({ params, status }) => {
     const job = await callApplication(() => application.getDreamJob(params.job_id));
-    if (!job) return status(404, { detail: "Dream job not found" });
+    if (!job) {return status(404, { detail: "Dream job not found" });}
     return job;
   }, { params: schemas.dreamParams, response: { 200: schemas.dreamResponse, 404: notFoundResponse } });
   server.post("/recall", ({ body }) => callApplication(() => application.recall(body)), { body: schemas.recallBody, response: schemas.recallResponse });
   server.post("/search", ({ body }) => callApplication(() => application.search(body)), { body: schemas.searchBody, response: schemas.searchResponse });
   server.get("/graph/:record_id", async ({ params, status }) => {
     const graph = await callApplication(() => application.getGraph(params.record_id));
-    if (!graph) return status(404, { detail: "Node not found" });
+    if (!graph) {return status(404, { detail: "Node not found" });}
     return graph;
   }, { params: schemas.graphParams, response: { 200: schemas.graphResponse, 404: notFoundResponse } });
   server.post("/graph/refresh", ({ body }) => callApplication(() => application.refreshGraph(body.ids)), { body: schemas.refreshBody, response: schemas.refreshResponse });

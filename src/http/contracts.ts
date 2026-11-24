@@ -88,7 +88,7 @@ export function createRecallService(
         onCitationError(error);
       }
     }
-    if (!nodeIds.length && !edgeIds.length && !unprocessedIds.length) return { answer: result.answer, context: null };
+    if (!nodeIds.length && !edgeIds.length && !unprocessedIds.length) {return { answer: result.answer, context: null };}
     async function resolve(ids: readonly string[], read: (id: string) => Promise<Record<string, unknown> | undefined>) {
       const records = await Promise.all(ids.map(id => read(id)));
       return {
@@ -101,7 +101,7 @@ export function createRecallService(
       resolve(edgeIds, id => storage.getEdge(id)),
       resolve(unprocessedIds, id => storage.getUnprocessed(id)),
     ]);
-    if (nodes.missing || edges.missing || unprocessed.missing) return { answer: result.answer, context: null };
+    if (nodes.missing || edges.missing || unprocessed.missing) {return { answer: result.answer, context: null };}
     return { answer: result.answer, context: { nodes: nodes.records, edges: edges.records, unprocessed: unprocessed.records } };
   } };
 }

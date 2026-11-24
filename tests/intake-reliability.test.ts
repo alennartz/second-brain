@@ -27,7 +27,7 @@ function fixture() {
     },
     workflow: { run: async () => ({ clean: true, aborted: false, errors: [] }) },
     clock: { now: () => 0, sleep: async (ms, signal) => {
-      if (signal?.aborted || ms === 0) return;
+      if (signal?.aborted || ms === 0) {return;}
       await new Promise<void>(resolve => {
         waits.push({ ms, finish: resolve });
         signal?.addEventListener("abort", () => resolve(), { once: true });
@@ -72,7 +72,7 @@ describe("intake lease reliability", () => {
     f.deps.queue.claimIntakeBatch = (() => {
       let claimed = false;
       return async () => {
-        if (claimed) return undefined;
+        if (claimed) {return undefined;}
         claimed = true;
         return { ...f.batch, attemptCount };
       };

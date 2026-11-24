@@ -19,7 +19,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, params: Static<typeof findSimilarInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.findSimilar(params);
-      if (!check(findSimilarOutput, structuredContent)) throw new Error("Invalid memory_find_similar output");
+      if (!check(findSimilarOutput, structuredContent)) {throw new Error("Invalid memory_find_similar output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

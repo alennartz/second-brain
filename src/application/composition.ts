@@ -56,7 +56,7 @@ function edgeWire(edge: EdgeRecord): Record<string, unknown> {
 function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "ingest" | "recall" | "distill" | "deduplicate" | "connect"): string {
   const path = resolve(cwd, packagePath, `skills/memory/${workflow}.md`);
   const content = readFileSync(path, "utf8").trim();
-  if (!content) throw new Error(`Empty workflow guidance: ${path}`);
+  if (!content) {throw new Error(`Empty workflow guidance: ${path}`);}
   return content;
 }
 export function createProductionFactories(settings: Settings, modelRuntime: ModelRuntime, embedder: Embedder, cwd: string, agentDir: string): CompositionFactories<Embedder, Storage, IntakePipeline, DreamScheduler, ModelRuntime> {
@@ -102,18 +102,18 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       const recall = createRecallService(createRecallWorkflow(workflowDependencies(settings.recallModel), recallGuidance), {
         getNode: async id => { const node = await storage.getNode(id); return node ? nodeWire(node) : undefined; },
         getEdge: async id => { const edge = await storage.getEdge(id); return edge ? edgeWire(edge) : undefined; },
-        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) return undefined; return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
+        getUnprocessed: async id => { const record = (await storage.getIntakeChunks([id]))[0]; if (!record) {return undefined;} return { ...Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].map(key => [key, record[key as keyof typeof record]])), unprocessed: true }; },
         recordCitations: (ids, at) => storage.recordCitations(ids, at),
       });
       const readGraph = async (id: string) => {
         const node = await storage.getNode(id);
-        if (!node) return undefined;
+        if (!node) {return undefined;}
         const edges = [...await storage.getIncomingEdges(id), ...await storage.getOutgoingEdges(id)];
         const connections = [];
         const accessIds = [node.id];
         for (const edge of edges) {
           const other = await storage.getNode(edge.from === id ? edge.to : edge.from);
-          if (!other) continue;
+          if (!other) {continue;}
           connections.push({ edge: edgeWire(edge), node: nodeWire(other) });
           accessIds.push(edge.id, other.id);
         }
@@ -121,7 +121,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
       };
       return {
         async enqueue(request) {
-          if (!request.text.trim() || request.text.length > settings.intake.maxRequestChars) throw new HttpApplicationError("invalid", "Invalid intake text length");
+          if (!request.text.trim() || request.text.length > settings.intake.maxRequestChars) {throw new HttpApplicationError("invalid", "Invalid intake text length");}
           try {
             const result = await pipeline.enqueue({ text: request.text, hints: request.hints, source: request.source, capturedAt: request.captured_at, idempotencyKey: request.idempotency_key });
             scheduler.touchActivity(); return { chunks_stored: result.chunksStored };
@@ -130,7 +130,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         pipelineSnapshot: async () => { const snapshot = await pipeline.snapshot(); return { ...snapshot, stuck_intakes: [...snapshot.stuck_intakes], recent_errors: [...snapshot.recent_errors] }; },
         pause: id => pipeline.pause(id), resume: id => pipeline.resume(id), discard: id => pipeline.discard(id),
         async startDream() {
-          if (shuttingDown) throw new HttpApplicationError("unavailable", "Application is shutting down");
+          if (shuttingDown) {throw new HttpApplicationError("unavailable", "Application is shutting down");}
           const job = { job_id: crypto.randomUUID(), status: "pending" as const, error: null };
           dreamJobs.set(job.job_id, job);
           let settle!: () => void;
@@ -155,18 +155,18 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         },
         beginShutdown() { shuttingDown = true; },
         async waitForDreamJobs() {
-          while (pendingDreamJobs.size) await Promise.all([...pendingDreamJobs]);
+          while (pendingDreamJobs.size) {await Promise.all([...pendingDreamJobs]);}
         },
         getDreamJob: async id => dreamJobs.get(id),
         recall: async request => { scheduler.touchActivity(); return recall.recall(request); },
         async getGraph(id) {
           const result = await readGraph(id);
-          if (!result) return undefined;
+          if (!result) {return undefined;}
           await recordAccessBestEffort(storage, result.accessIds, new Date().toISOString());
           return result.graph;
         },
         async search(request) {
-          if (!request.query.trim()) throw new HttpApplicationError("invalid", "Search query must not be blank");
+          if (!request.query.trim()) {throw new HttpApplicationError("invalid", "Search query must not be blank");}
           const result = await searchMemory(storage, request);
           return {
             nodes: [...result.entities, ...result.notes].map(node => ({ ...node } as Record<string, unknown>)),

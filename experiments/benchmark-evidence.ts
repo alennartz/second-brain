@@ -231,14 +231,14 @@ function normalized(value: string): string {
 function candidateScore(query: string, name: string): number {
   const q = normalized(query);
   const n = normalized(name);
-  if (!q || !n) return -1;
-  if (q === n) return 1000;
+  if (!q || !n) {return -1;}
+  if (q === n) {return 1000;}
   const qTokens = new Set(q.split(" "));
   const nTokens = new Set(n.split(" "));
   const overlap = [...qTokens].filter(token => nTokens.has(token)).length;
-  if (qTokens.size && overlap === qTokens.size) return 800 + overlap;
-  if (nTokens.size && overlap === nTokens.size) return 700 + overlap;
-  if (n.includes(q) || q.includes(n)) return 600 + overlap;
+  if (qTokens.size && overlap === qTokens.size) {return 800 + overlap;}
+  if (nTokens.size && overlap === nTokens.size) {return 700 + overlap;}
+  if (n.includes(q) || q.includes(n)) {return 600 + overlap;}
   return overlap ? 100 + overlap : -1;
 }
 
@@ -257,7 +257,7 @@ export function chooseEntityCandidate(query: string, nodes: readonly Record<stri
 
 export function targetsForAssertion(assertion: string): readonly BenchmarkTarget[] {
   const targets = ASSERTION_TARGETS[assertion];
-  if (!targets) throw new Error(`No targeted evidence mapping for assertion: ${assertion}`);
+  if (!targets) {throw new Error(`No targeted evidence mapping for assertion: ${assertion}`);}
   return targets;
 }
 
@@ -269,7 +269,7 @@ export function formatAssertionEvidence(evidence: AssertionEvidence): string {
       continue;
     }
     lines.push(`**${row.name}** [${row.domain}] (type: ${String(row.node.type ?? "")})`);
-    if (row.node.description) lines.push(`  Description: ${String(row.node.description)}`);
+    if (row.node.description) {lines.push(`  Description: ${String(row.node.description)}`);}
     lines.push(`  Connections (${row.connections.length}):`);
     for (const connection of row.connections) {
       const edge = connection.edge as Record<string, unknown>;
@@ -281,7 +281,7 @@ export function formatAssertionEvidence(evidence: AssertionEvidence): string {
     }
     lines.push("");
   }
-  if (evidence.missing.length) lines.push(`Unresolved target names: ${evidence.missing.join(", ")}`);
-  if (evidence.errors.length) lines.push(`Evidence retrieval errors: ${evidence.errors.join(" | ")}`);
+  if (evidence.missing.length) {lines.push(`Unresolved target names: ${evidence.missing.join(", ")}`);}
+  if (evidence.errors.length) {lines.push(`Evidence retrieval errors: ${evidence.errors.join(" | ")}`);}
   return lines.join("\n");
 }

@@ -19,7 +19,7 @@ test("limits idle cycles to ceil(sqrt(nodes / batchSize)) and resets on activity
       selectDreamBatch: async () => [{ id: "entity:a", dreamAge: 0 }],
       incrementDreamAge: async () => {},
     },
-    onStateChange: state => { if (state.converged) converge(); },
+    onStateChange: state => { if (state.converged) {converge();} },
     clock: {
       now: () => now,
       sleep: async (ms, signal) => new Promise<void>(resolve => {
@@ -36,8 +36,8 @@ test("limits idle cycles to ceil(sqrt(nodes / batchSize)) and resets on activity
   for (let cycle = 0; cycle < 2; cycle++) {
     next = new Promise<void>(resolve => { notify = resolve; });
     waits[cycle]!();
-    if (cycle === 0) await next;
-    else await converged;
+    if (cycle === 0) {await next;}
+    else {await converged;}
   }
   expect(scheduler.snapshot()).toMatchObject({ completedIdleCycles: 2, converged: true });
   scheduler.touchActivity();

@@ -112,7 +112,7 @@ describe("local ONNX embedding provider", () => {
     const provider = createLocalEmbeddingProvider({
       loader: async () => {
         attempts++;
-        if (attempts === 1) throw new Error("network unavailable");
+        if (attempts === 1) {throw new Error("network unavailable");}
         return fakeLoadedModel();
       },
     });

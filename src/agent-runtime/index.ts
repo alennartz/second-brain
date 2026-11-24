@@ -67,7 +67,7 @@ export interface RuntimeSession {
 export type SessionFactory = (options: SessionOptions) => Promise<RuntimeSession>;
 function removePiDocsSection(prompt: string): string {
   const start = prompt.indexOf("\n<docs>");
-  if (start < 0) return prompt;
+  if (start < 0) {return prompt;}
   const endTag = "</docs>";
   const end = prompt.indexOf(endTag, start);
   return end < 0 ? prompt : `${prompt.slice(0, start)}${prompt.slice(end + endTag.length)}`;
@@ -76,7 +76,7 @@ function createWorkflowPromptExtension(systemPrompt: string): ExtensionFactory {
   return pi => {
     pi.on("before_agent_start", event => {
       const toolsStart = event.systemPrompt.indexOf("<tools>");
-      if (toolsStart < 0) return { systemPrompt };
+      if (toolsStart < 0) {return { systemPrompt };}
       const generatedSections = removePiDocsSection(event.systemPrompt.slice(toolsStart));
       return { systemPrompt: `${systemPrompt}\n\n${generatedSections}` };
     });
@@ -85,7 +85,7 @@ function createWorkflowPromptExtension(systemPrompt: string): ExtensionFactory {
 export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRuntime {
   return createAgentRuntime(async request => {
     const model = options.modelRuntime.getModel(request.model.provider, request.model.model);
-    if (!model) throw new Error(`Unknown model: ${request.model.provider}/${request.model.model}`);
+    if (!model) {throw new Error(`Unknown model: ${request.model.provider}/${request.model.model}`);}
     const results: StructuredToolResult[] = [];
     const termination = { requested: false };
     const customNames = new Set(request.customTools?.map(tool => tool.name) ?? []);
@@ -103,10 +103,10 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     chmodSync(sessionDir, 0o700);
     const sessionManager = SessionManager.create(options.cwd, sessionDir);
     const extensionFactories = [createWorkflowPromptExtension(request.systemPrompt)];
-    if (options.providerTrace) extensionFactories.push(createProviderTraceExtension(
+    if (options.providerTrace) {extensionFactories.push(createProviderTraceExtension(
       join(sessionDir, "provider-traces", `${sessionManager.getSessionId()}.jsonl`),
       sessionManager.getSessionId(), request.workflow,
-    ));
+    ));}
     const resourceLoader = new DefaultResourceLoader({
       cwd: options.cwd, agentDir: options.agentDir, settingsManager,
       additionalExtensionPaths: [...(options.extensionPaths ?? [])],
@@ -129,10 +129,10 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
         ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
         async execute(toolCallId, input, signal) {
           try {
-            if (signal?.aborted) throw new Error("Tool execution aborted");
-            if (!Value.Check(tool.parameters, input)) throw new Error("Invalid tool parameters");
+            if (signal?.aborted) {throw new Error("Tool execution aborted");}
+            if (!Value.Check(tool.parameters, input)) {throw new Error("Invalid tool parameters");}
             const result = await tool.execute(input, signal ?? new AbortController().signal);
-            if (!result.isError && tool.outputSchema && !Value.Check(tool.outputSchema, result.structuredContent)) throw new Error("Invalid tool output");
+            if (!result.isError && tool.outputSchema && !Value.Check(tool.outputSchema, result.structuredContent)) {throw new Error("Invalid tool output");}
             customToolCallIds.add(toolCallId);
             results.push(result);
             if (result.stop) { termination.requested = true; queueMicrotask(() => { void session.abort(); }); }
@@ -167,7 +167,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
         } finally {
           unsubscribe();
           const path = sessionManager.getSessionFile();
-          if (path && existsSync(path)) chmodSync(path, 0o600);
+          if (path && existsSync(path)) {chmodSync(path, 0o600);}
         }
       },
       abort: () => session.abort(),
@@ -176,10 +176,10 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
   });
 }
 export function createAgentRuntime(factory?: SessionFactory): AgentRuntime {
-  if (!factory) throw new Error("A session factory is required");
+  if (!factory) {throw new Error("A session factory is required");}
   return { async run(request) {
     const signal = request.signal ?? new AbortController().signal;
-    if (signal.aborted) return { settled: true, aborted: true, toolResults: [] };
+    if (signal.aborted) {return { settled: true, aborted: true, toolResults: [] };}
     const session = await factory({ workflow: request.workflow, model: request.model, systemPrompt: request.systemPrompt, toolNames: request.toolNames, customTools: [...(request.customTools ?? [])], persistence: "file", builtInTools: [], resources: [] });
     const cancellation = { pending: Promise.resolve() };
     const abort = () => { cancellation.pending = session.abort(); };
@@ -189,7 +189,7 @@ export function createAgentRuntime(factory?: SessionFactory): AgentRuntime {
       let result = await session.prompt(request.prompt, { signal, onEvent: request.onEvent });
       while (request.followUp && !signal.aborted && !result.aborted) {
         const followUp = request.followUp(result);
-        if (followUp === undefined) break;
+        if (followUp === undefined) {break;}
         result = await session.prompt(followUp, { signal, onEvent: request.onEvent });
       }
       return result;

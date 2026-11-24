@@ -24,7 +24,7 @@ export default function (pi: ExtensionAPI) {
     executionMode: "sequential",
     async execute(_toolCallId, params: Static<typeof recordCitationsInput>, signal) {
       signal?.throwIfAborted();
-      if (!check(recordCitationsInput, params)) throw new InvalidInputError("Invalid citation IDs");
+      if (!check(recordCitationsInput, params)) {throw new InvalidInputError("Invalid citation IDs");}
       try {
         const recorded = await citations.record(params.ids, new Date().toISOString(), async (ids, at) => {
           signal?.throwIfAborted();
@@ -38,7 +38,7 @@ export default function (pi: ExtensionAPI) {
           details: structuredContent,
         };
       } catch (error) {
-        if (signal?.aborted) throw error;
+        if (signal?.aborted) {throw error;}
         console.error("Memory citation counters could not be saved", error);
         const structuredContent = { available: false, recorded: 0 };
         return {

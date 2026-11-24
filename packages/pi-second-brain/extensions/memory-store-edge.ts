@@ -20,7 +20,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, params: Static<typeof storeEdgeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.storeEdge(params);
-      if (!check(storeEdgeOutput, structuredContent)) throw new Error("Invalid memory_store_edge output");
+      if (!check(storeEdgeOutput, structuredContent)) {throw new Error("Invalid memory_store_edge output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

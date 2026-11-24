@@ -6,7 +6,7 @@ describe("citation turn recorder", () => {
     const recorder = createCitationTurnRecorder();
     const counts = new Map<string, number>();
     const write = async (ids: readonly string[]) => {
-      for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+      for (const id of ids) {counts.set(id, (counts.get(id) ?? 0) + 1);}
       return ids.length;
     };
     const at = "2026-11-21T12:00:00.000Z";

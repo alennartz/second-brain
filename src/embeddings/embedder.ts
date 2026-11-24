@@ -12,10 +12,10 @@ export type EmbeddingProvider = {
   close?(): Promise<void>;
 };
 export function createEmbedder(options: { model: string; dimensions: number; provider: EmbeddingProvider }): Embedder {
-  if (!Number.isInteger(options.dimensions) || options.dimensions <= 0) throw new Error("Invalid embedding dimensions");
+  if (!Number.isInteger(options.dimensions) || options.dimensions <= 0) {throw new Error("Invalid embedding dimensions");}
   const embedBatch = async (texts: readonly string[], signal?: AbortSignal): Promise<readonly (readonly number[])[]> => {
     signal?.throwIfAborted();
-    if (!texts.length) return [];
+    if (!texts.length) {return [];}
     const vectors = await options.provider.embed({ model: options.model, dimensions: options.dimensions, texts, ...(signal ? { signal } : {}) });
     signal?.throwIfAborted();
     if (vectors.length !== texts.length || vectors.some(vector => vector.length !== options.dimensions || vector.some(value => !Number.isFinite(value)))) {

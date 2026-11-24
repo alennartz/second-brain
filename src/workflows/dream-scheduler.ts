@@ -45,7 +45,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
   const notify = () => d.onStateChange?.(snapshot());
   async function cycle(controller: AbortController): Promise<DreamCycleResult> {
     const result: { aborted: boolean; distillation: DreamCycleResult["distillation"]; deduplication: DreamCycleResult["deduplication"]; connection: DreamCycleResult["connection"]; errors: string[] } = { aborted: false, distillation: "skipped", deduplication: "skipped", connection: "skipped", errors: [] };
-    try { if (await d.queue.countNodes() === 0) return result; }
+    try { if (await d.queue.countNodes() === 0) {return result;} }
     catch (error) { return { ...result, distillation: "failed", deduplication: "failed", errors: [String(error)] }; }
     const processed = new Set<string>();
     const phases = [
@@ -57,18 +57,18 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
       if (controller.signal.aborted) { result.aborted = true; break; }
       try {
         const batch = await d.queue.selectDreamBatch(kind, d.settings.batchSize);
-        if (!batch.length) continue;
+        if (!batch.length) {continue;}
         const records = batch.map(payload);
-        for (const record of batch) processed.add(record.id);
+        for (const record of batch) {processed.add(record.id);}
         const outcome = await (phase === "distillation" ? d.workflow.distill(records, controller.signal) : phase === "deduplication" ? d.workflow.deduplicate(records, controller.signal) : d.workflow.connect(records, controller.signal));
         result.aborted = outcome.aborted || controller.signal.aborted;
         result.errors.push(...outcome.errors);
         result[phase] = outcome.errors.length ? "failed" : result.aborted ? "skipped" : "completed";
-        for (const id of outcome.touchedNodeIds ?? []) processed.add(id);
+        for (const id of outcome.touchedNodeIds ?? []) {processed.add(id);}
       } catch (error) { result[phase] = "failed"; result.errors.push(String(error)); result.aborted = controller.signal.aborted; }
-      if (result.aborted || (phase === "deduplication" && result.deduplication === "failed")) break;
+      if (result.aborted || (phase === "deduplication" && result.deduplication === "failed")) {break;}
     }
-    if (result.aborted) return result;
+    if (result.aborted) {return result;}
     if (processed.size) {
       try { await d.queue.incrementDreamAge([...processed].filter(id => /^(note|entity):/.test(id))); }
       catch (error) { result.errors.push(String(error)); }
@@ -76,25 +76,25 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
     return result;
   }
   function runCycle(): Promise<DreamCycleResult> {
-    if (state.cycle) return state.cycle;
-    if (state.active) return Promise.resolve({ aborted: true, distillation: "failed", deduplication: "failed", connection: "skipped", errors: ["Dream cycle is still stopping"] });
+    if (state.cycle) {return state.cycle;}
+    if (state.active) {return Promise.resolve({ aborted: true, distillation: "failed", deduplication: "failed", connection: "skipped", errors: ["Dream cycle is still stopping"] });}
     const controller = new AbortController(); state.active = controller;
     const operation = cycle(controller);
     const waits: Promise<DreamCycleResult>[] = [operation];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutMs = d.settings.cycleTimeoutMs;
-    if (timeoutMs !== undefined && timeoutMs > 0) waits.push(new Promise(resolve => {
+    if (timeoutMs !== undefined && timeoutMs > 0) {waits.push(new Promise(resolve => {
       timer = setTimeout(() => {
         resolve({ aborted: true, distillation: "failed", deduplication: "failed", connection: "skipped", errors: [`Dream cycle timed out after ${timeoutMs}ms`] });
         controller.abort();
       }, timeoutMs);
-    }));
+    }));}
     let promise!: Promise<DreamCycleResult>;
     promise = Promise.race(waits).finally(() => {
-      if (timer) clearTimeout(timer);
+      if (timer) {clearTimeout(timer);}
       state.cycle = undefined;
     });
-    void operation.then(() => { if (state.active === controller) state.active = undefined; }, () => { if (state.active === controller) state.active = undefined; });
+    void operation.then(() => { if (state.active === controller) {state.active = undefined;} }, () => { if (state.active === controller) {state.active = undefined;} });
     state.cycle = promise;
     return promise;
   }
@@ -110,7 +110,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
           continue;
         }
       }
-      if (!state.running) break;
+      if (!state.running) {break;}
       const controller = new AbortController();
       state.wait = controller;
       const generation = state.generation;
@@ -124,12 +124,12 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
           await d.clock.sleep(Math.min(d.settings.maxDelayMs, d.settings.idleMs * d.settings.backoffFactor ** state.completedIdleCycles), controller.signal);
         }
       } catch {
-        if (state.running && !controller.signal.aborted) continue;
+        if (state.running && !controller.signal.aborted) {continue;}
       } finally {
-        if (state.wait === controller) state.wait = undefined;
+        if (state.wait === controller) {state.wait = undefined;}
       }
-      if (!state.running) break;
-      if (controller.signal.aborted || generation !== state.generation) continue;
+      if (!state.running) {break;}
+      if (controller.signal.aborted || generation !== state.generation) {continue;}
       let result: DreamCycleResult;
       try { result = await runCycle(); }
       catch { continue; }
@@ -138,7 +138,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
   }
   return {
     runCycle, snapshot,
-    start() { if (state.running) return; state.running = true; state.loop = loop(); },
+    start() { if (state.running) {return;} state.running = true; state.loop = loop(); },
     async stop() { state.running = false; state.wait?.abort(); state.active?.abort(); await state.cycle; await state.loop; state.loop = undefined; },
     touchActivity() { state.generation++; state.completedIdleCycles = 0; state.limitKnown = false; state.wait?.abort(); state.active?.abort(); notify(); },
   };

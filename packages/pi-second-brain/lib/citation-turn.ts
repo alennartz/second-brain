@@ -7,7 +7,7 @@ export function createCitationTurnRecorder() {
   };
   return {
     startTurn(turnIndex: number) {
-      if (state.turnIndex === turnIndex) return;
+      if (state.turnIndex === turnIndex) {return;}
       state.turnIndex = turnIndex;
       state.seen.clear();
     },
@@ -16,9 +16,9 @@ export function createCitationTurnRecorder() {
       state.seen.clear();
     },
     async record(ids: readonly string[], at: string, write: CitationWriter): Promise<number> {
-      if (state.turnIndex === undefined) throw new Error("Citation recording requires an active assistant turn");
+      if (state.turnIndex === undefined) {throw new Error("Citation recording requires an active assistant turn");}
       const unseen = [...new Set(ids)].filter(id => !state.seen.has(id));
-      if (!unseen.length) return 0;
+      if (!unseen.length) {return 0;}
       const recorded = await write(unseen, at);
       unseen.forEach(id => state.seen.add(id));
       return recorded;

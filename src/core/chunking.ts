@@ -15,11 +15,11 @@ export function paragraphUnits(text: string): string[] {
   for (const match of text.matchAll(boundary)) {
     const end = match.index! + match[0].length;
     const unit = text.slice(start, end);
-    if (unit && unit.trim()) units.push(unit);
+    if (unit && unit.trim()) {units.push(unit);}
     start = end;
   }
   const last = text.slice(start);
-  if (last && last.trim()) units.push(last);
+  if (last && last.trim()) {units.push(last);}
   return units;
 }
 
@@ -31,9 +31,9 @@ export function sentenceUnits(text: string): string[] {
   while (index < text.length) {
     if (".!?".includes(text[index]!) && index + 1 < text.length && /\s/.test(text[index + 1]!)) {
       let next = index + 1;
-      while (next < text.length && /\s/.test(text[next]!)) next++;
+      while (next < text.length && /\s/.test(text[next]!)) {next++;}
       const unit = text.slice(start, next);
-      if (unit && unit.trim()) units.push(unit);
+      if (unit && unit.trim()) {units.push(unit);}
       start = next;
       index = next;
       continue;
@@ -41,7 +41,7 @@ export function sentenceUnits(text: string): string[] {
     index++;
   }
   const last = text.slice(start);
-  if (last && last.trim()) units.push(last);
+  if (last && last.trim()) {units.push(last);}
   return units;
 }
 
@@ -56,7 +56,11 @@ export function splitLongUnit(unit: string, max: number): string[] {
     }
     const window = unit.slice(start, start + max);
     let splitAt = -1;
-    for (let index = 0; index < window.length; index++) if (/\s/.test(window[index]!)) splitAt = index;
+    for (let index = 0; index < window.length; index++) {
+      if (/\s/.test(window[index]!)) {
+        splitAt = index;
+      }
+    }
     // Keep the separator attached to the preceding piece.
     const cut = splitAt <= 0 ? max : splitAt + 1;
     pieces.push(unit.slice(start, start + cut));
@@ -66,7 +70,7 @@ export function splitLongUnit(unit: string, max: number): string[] {
 }
 
 function assertBudget(max: number): void {
-  if (!Number.isFinite(max) || max <= 0) throw new Error("chunk maximum must be positive");
+  if (!Number.isFinite(max) || max <= 0) {throw new Error("chunk maximum must be positive");}
 }
 
 /** Pack units into chunks of at most `max` characters, optionally seeding each chunk with trailing units of its predecessor. */
@@ -77,7 +81,7 @@ function packUnits(units: readonly string[], max: number, overlapRatio = 0): str
   let length = 0;
   let pending = false;
   const flush = () => {
-    if (!pending) return;
+    if (!pending) {return;}
     chunks.push(current.join(""));
     if (overlapRatio > 0) {
       const budget = Math.min(Math.floor(max * overlapRatio), Math.floor(length / 2));
@@ -96,8 +100,8 @@ function packUnits(units: readonly string[], max: number, overlapRatio = 0): str
     pending = false;
   };
   for (const piece of pieces) {
-    if (!piece || !piece.trim()) continue;
-    if (length && length + piece.length > max) flush();
+    if (!piece || !piece.trim()) {continue;}
+    if (length && length + piece.length > max) {flush();}
     current.push(piece);
     length += piece.length;
     pending = true;
@@ -120,8 +124,8 @@ function structuralUnits(stripped: string, max: number): string[] {
       continue;
     }
     for (const sentence of sentences) {
-      if (sentence.length <= max) units.push(sentence);
-      else units.push(...splitLongUnit(sentence, max));
+      if (sentence.length <= max) {units.push(sentence);}
+      else {units.push(...splitLongUnit(sentence, max));}
     }
   }
   return units;
@@ -131,7 +135,7 @@ function structuralUnits(stripped: string, max: number): string[] {
 export function splitSource(text: string, max: number): string[] {
   assertBudget(max);
   const stripped = text.trim();
-  if (!stripped) return [];
+  if (!stripped) {return [];}
   return packUnits(structuralUnits(stripped, max), max);
 }
 
@@ -143,6 +147,6 @@ export function splitSource(text: string, max: number): string[] {
 export function splitIntoChunks(text: string, max: number, overlapRatio = 0): string[] {
   assertBudget(max);
   const stripped = text.trim();
-  if (!stripped) return [];
+  if (!stripped) {return [];}
   return packUnits(structuralUnits(stripped, max), max, overlapRatio);
 }

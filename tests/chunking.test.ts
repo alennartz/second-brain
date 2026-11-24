@@ -10,7 +10,7 @@ describe("splitSource", () => {
   test("keeps every chunk within the budget", () => {
     const chunks = splitSource(sentences(40), 300);
     expect(chunks.length).toBeGreaterThan(1);
-    for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(300);
+    for (const chunk of chunks) {expect(chunk.length).toBeLessThanOrEqual(300);}
   });
 
   test("packs fitting paragraphs together and preserves the text", () => {
@@ -60,7 +60,7 @@ describe("splitIntoChunks", () => {
   test("keeps every chunk within the budget", () => {
     const chunks = splitIntoChunks(sentences(40), 300, 0.2);
     expect(chunks.length).toBeGreaterThan(1);
-    for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(300);
+    for (const chunk of chunks) {expect(chunk.length).toBeLessThanOrEqual(300);}
   });
 
   test("re-opens each chunk with trailing sentences of its predecessor", () => {
@@ -89,7 +89,7 @@ describe("splitIntoChunks", () => {
 function overlapLength(a: string, b: string): number {
   const max = Math.min(a.length, b.length);
   for (let length = max; length > 0; length--) {
-    if (a.endsWith(b.slice(0, length))) return length;
+    if (a.endsWith(b.slice(0, length))) {return length;}
   }
   return 0;
 }

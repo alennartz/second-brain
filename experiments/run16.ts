@@ -114,7 +114,7 @@ process.on("SIGINT", () => { interrupted = true; });
 process.on("SIGTERM", () => { interrupted = true; });
 
 function checkInterrupt(): void {
-  if (!interrupted) return;
+  if (!interrupted) {return;}
   save();
   console.log("interrupted: state saved; rerun to resume");
   server.stopLogs();
@@ -142,7 +142,7 @@ const server = {
     const r = runCapture(["docker", "run", "--rm", "--user", "1000:1000",
       "-v", `${REPO_DIR}:/app`, "-w", "/app", IMAGE,
       "bun", "install", "--production", "--frozen-lockfile"], 300_000);
-    if (r.status !== 0) throw new Error(`bun install failed: ${r.stderr.slice(-1000)}`);
+    if (r.status !== 0) {throw new Error(`bun install failed: ${r.stderr.slice(-1000)}`);}
   },
 
   start(): void {
@@ -168,13 +168,13 @@ const server = {
         "-w", "/app",
         IMAGE, "bun", "src/main.ts",
       ]);
-      if (r.status !== 0) throw new Error(`docker run failed: ${r.stderr.slice(-1000)}`);
+      if (r.status !== 0) {throw new Error(`docker run failed: ${r.stderr.slice(-1000)}`);}
     }
     this.startLogs();
   },
 
   startLogs(): void {
-    if (this.logPiper) return;
+    if (this.logPiper) {return;}
     this.logPiper = spawn("docker", ["logs", "-f", "--tail", "all", CONTAINER], {
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -198,15 +198,15 @@ const server = {
   },
 
   async ensure(): Promise<void> {
-    if (await this.healthy()) return;
+    if (await this.healthy()) {return;}
     console.log("server: unhealthy — restarting container");
     this.stopLogs();
-    if (this.containerExists()) runCapture(["docker", "restart", CONTAINER]);
-    else this.start();
+    if (this.containerExists()) {runCapture(["docker", "restart", CONTAINER]);}
+    else {this.start();}
     this.startLogs();
     const deadline = Date.now() + 120_000;
     while (Date.now() < deadline) {
-      if (await this.healthy()) return;
+      if (await this.healthy()) {return;}
       await sleep(1000);
     }
     throw new Error(`experiment server failed to become healthy on port ${PORT}`);
@@ -234,7 +234,7 @@ const SNIPPETS: Array<{ text: string; domain: "SPACE" | "RENAISSANCE" }> = [
 async function ingestPhase(): Promise<void> {
   state.phase = "ingest";
   const pipeline = state.pipeline as Record<string, unknown>;
-  if (pipeline.ingest_started_epoch === undefined) pipeline.ingest_started_epoch = Date.now() / 1000;
+  if (pipeline.ingest_started_epoch === undefined) {pipeline.ingest_started_epoch = Date.now() / 1000;}
   for (const [index, snippet] of SNIPPETS.entries()) {
     const done = state.ingest.find((r) => r.index === index && r.chunks_stored !== null);
     if (done) { console.log(`  [${index + 1}/${SNIPPETS.length}] already staged`); continue; }
@@ -259,7 +259,7 @@ async function ingestPhase(): Promise<void> {
           row.stage_elapsed_s = Number(((Date.now() - t0) / 1000).toFixed(2));
           console.log(`  [${index + 1}/${SNIPPETS.length}] already ingested (idempotent replay)`);
           const old0 = state.ingest.find((r) => r.index === index);
-          if (old0) Object.assign(old0, row); else state.ingest.push(row);
+          if (old0) {Object.assign(old0, row);} else {state.ingest.push(row);}
           save();
           checkInterrupt();
           continue;
@@ -278,7 +278,7 @@ async function ingestPhase(): Promise<void> {
       console.log(`  [${index + 1}/${SNIPPETS.length}] stage failed: ${err}`);
     }
     const old = state.ingest.find((r) => r.index === index);
-    if (old) Object.assign(old, row); else state.ingest.push(row);
+    if (old) {Object.assign(old, row);} else {state.ingest.push(row);}
     save();
     checkInterrupt();
   }
@@ -292,7 +292,7 @@ async function ingestPhase(): Promise<void> {
 async function drainPhase(): Promise<void> {
   state.phase = "ingest_drain";
   const pipeline = state.pipeline as Record<string, unknown>;
-  if (pipeline.completed_epoch !== undefined) return;
+  if (pipeline.completed_epoch !== undefined) {return;}
   const started = (pipeline.drain_started_epoch as number | undefined) ?? Date.now() / 1000;
   pipeline.drain_started_epoch = started;
   state.current = { phase: "ingest_drain", label: "waiting for intake queue to drain" };
@@ -303,7 +303,7 @@ async function drainPhase(): Promise<void> {
     try {
       await server.ensure();
       const resp = await fetch(`${BASE}/ingest/pipeline`, { signal: AbortSignal.timeout(30_000) });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) {throw new Error(`HTTP ${resp.status}`);}
       snapshot = (await resp.json()) as Record<string, unknown>;
     } catch (err) {
       console.log(`  pipeline status request failed: ${err}`);
@@ -330,7 +330,7 @@ async function drainPhase(): Promise<void> {
       pipeline.completed_epoch = done;
       pipeline.drain_elapsed_s = Number((done - started).toFixed(2));
       pipeline.ingest_total_elapsed_s = Number((done - (pipeline.ingest_started_epoch as number)).toFixed(2));
-      for (const row of state.ingest) if (row.status === "staged" && row.chunks_stored !== null) row.status = "complete";
+      for (const row of state.ingest) { if (row.status === "staged" && row.chunks_stored !== null) { row.status = "complete"; } }
       state.current = null;
       save();
       const staged = state.ingest.reduce((sum, r) => sum + (r.chunks_stored ?? 0), 0);
@@ -357,7 +357,7 @@ async function recallPhase(): Promise<void> {
       try {
         await server.ensure();
         const resp = await postJson("/recall", { question });
-        if (!resp.ok) throw new Error(`POST /recall returned HTTP ${resp.status}`);
+        if (!resp.ok) {throw new Error(`POST /recall returned HTTP ${resp.status}`);}
         record = (await resp.json()) as RecallRow;
         break;
       } catch (err) {
@@ -365,7 +365,7 @@ async function recallPhase(): Promise<void> {
         await sleep(10_000);
       }
     }
-    if (record === null) record = { question_index: i, question, answer: "ERROR: exhausted retries", context: null, elapsed_s: 0 };
+    if (record === null) {record = { question_index: i, question, answer: "ERROR: exhausted retries", context: null, elapsed_s: 0 };}
     const contextCounts = record.context
       ? {
           nodes: (record.context as { nodes: unknown[] }).nodes.length,
@@ -378,7 +378,7 @@ async function recallPhase(): Promise<void> {
       elapsed_s: Number(((Date.now() - t0) / 1000).toFixed(2)), context_counts: contextCounts,
     };
     const existing = state.recall.find((r) => r.question_index === i);
-    if (existing) Object.assign(existing, row); else state.recall.push(row);
+    if (existing) {Object.assign(existing, row);} else {state.recall.push(row);}
     save();
     console.log(`  [${i + 1}/${corpus.RECALL_QUESTIONS.length}] ${row.elapsed_s}s ctx=${contextCounts.nodes}n/${contextCounts.edges}e`);
     checkInterrupt();
@@ -393,7 +393,7 @@ async function findEntityId(name: string): Promise<string> {
     try {
       await server.ensure();
       const resp = await postJson("/recall", { question: `Find the entity: ${name}` });
-      if (!resp.ok) lastError = `POST /recall returned HTTP ${resp.status}`;
+      if (!resp.ok) {lastError = `POST /recall returned HTTP ${resp.status}`;}
       else {
         const data = (await resp.json()) as { context: { nodes: Array<Record<string, unknown>> } | null };
         for (const node of data.context?.nodes ?? []) {
@@ -405,7 +405,7 @@ async function findEntityId(name: string): Promise<string> {
         lastError = `POST /recall returned no cited entity matching ${JSON.stringify(name)}`;
       }
     } catch (err) { lastError = String(err); }
-    if (attempt < 3) await sleep(5000);
+    if (attempt < 3) {await sleep(5000);}
   }
   throw new Error(`Could not resolve ${JSON.stringify(name)} after 3 recall attempts: ${lastError}`);
 }
@@ -414,7 +414,7 @@ async function graphPhase(): Promise<void> {
   state.phase = "graph";
   const done = new Set(state.graph.filter((r) => !r.error).map((r) => r.name));
   for (const probe of GRAPH_PROBES) {
-    if (done.has(probe.name)) continue;
+    if (done.has(probe.name)) {continue;}
     const t0 = Date.now();
     state.current = { phase: "graph", label: probe.name };
     save();
@@ -423,7 +423,7 @@ async function graphPhase(): Promise<void> {
       const id = await findEntityId(probe.name);
       record.id = id;
       const resp = await fetch(`${BASE}/graph/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(60_000) });
-      if (!resp.ok) throw new Error(`GET /graph returned HTTP ${resp.status}`);
+      if (!resp.ok) {throw new Error(`GET /graph returned HTTP ${resp.status}`);}
       const data = (await resp.json()) as { node: Record<string, unknown>; connections: Array<Record<string, unknown>> };
       record = { ...record, node: data.node, connections: data.connections };
       console.log(`  ${probe.name} [${probe.domain}]: ${data.connections.length} connections (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
@@ -434,7 +434,7 @@ async function graphPhase(): Promise<void> {
     }
     record.elapsed_s = Number(((Date.now() - t0) / 1000).toFixed(2));
     const old = state.graph.find((r) => r.name === probe.name);
-    if (old) Object.assign(old, record); else state.graph.push(record);
+    if (old) {Object.assign(old, record);} else {state.graph.push(record);}
     state.current = null;
     save();
     checkInterrupt();
@@ -449,11 +449,11 @@ const graphRowCache = new Map<string, Promise<GraphRow>>();
 
 async function searchEntityCandidate(query: string): Promise<EntityCandidate | undefined> {
   const cached = entityCandidateCache.get(query);
-  if (cached) return cached;
+  if (cached) {return cached;}
   const pending = (async () => {
     await server.ensure();
     const response = await postJson("/search", { query, limit: 10 });
-    if (!response.ok) throw new Error(`POST /search returned HTTP ${response.status}`);
+    if (!response.ok) {throw new Error(`POST /search returned HTTP ${response.status}`);}
     const body = await response.json() as SearchResponse;
     const nodes = Array.isArray(body.nodes) ? body.nodes.filter((node): node is Record<string, unknown> => !!node && typeof node === "object" && !Array.isArray(node)) : [];
     return chooseEntityCandidate(query, nodes);
@@ -464,11 +464,11 @@ async function searchEntityCandidate(query: string): Promise<EntityCandidate | u
 
 async function fetchAssertionGraphRow(id: string, label: string, domain: string): Promise<GraphRow> {
   const cached = graphRowCache.get(id);
-  if (cached) return cached;
+  if (cached) {return cached;}
   const pending = (async () => {
     await server.ensure();
     const response = await fetch(`${BASE}/graph/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(OP_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`GET /graph returned HTTP ${response.status}`);
+    if (!response.ok) {throw new Error(`GET /graph returned HTTP ${response.status}`);}
     const data = await response.json() as { node: Record<string, unknown>; connections: Array<Record<string, unknown>> };
     return {
       name: String(data.node?.name ?? label),
@@ -487,7 +487,7 @@ async function resolveAssertionTarget(target: { label: string; queries: readonly
   for (const query of target.queries) {
     try {
       const candidate = await searchEntityCandidate(query);
-      if (candidate) return { candidate };
+      if (candidate) {return { candidate };}
     } catch (error) {
       errors.push(`${query}: ${String(error)}`);
     }
@@ -506,7 +506,7 @@ async function assertionEvidencePhase(): Promise<void> {
     for (const [index, assertion] of assertions.entries()) {
       const key = `${domain}:${index + 1}`;
       const previous = state.assertionEvidence[key];
-      if (previous?.assertion === assertion) continue;
+      if (previous?.assertion === assertion) {continue;}
       state.current = { phase: "assertion_evidence", domain, index, label: assertion };
       save();
       const targets = targetsForAssertion(assertion);
@@ -517,12 +517,12 @@ async function assertionEvidencePhase(): Promise<void> {
         const resolved = await resolveAssertionTarget(target);
         if (!resolved.candidate) {
           missing.push(target.label);
-          if (resolved.error) errors.push(resolved.error);
+          if (resolved.error) {errors.push(resolved.error);}
           continue;
         }
         try {
           const row = await fetchAssertionGraphRow(resolved.candidate.id, target.label, domain);
-          if (!rows.some(existing => existing.id === row.id)) rows.push(row);
+          if (!rows.some(existing => existing.id === row.id)) {rows.push(row);}
         } catch (error) {
           errors.push(`${target.label}: ${String(error)}`);
         }
@@ -542,7 +542,7 @@ const JUDGE_SYSTEM_PROMPT = "You are a strict benchmark judge. Use only the grap
 
 function resolveCheapModel(): string {
   const read = (p: string): Record<string, string> => {
-    if (!existsSync(p)) return {};
+    if (!existsSync(p)) {return {};}
     try {
       const parsed = JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
       return Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === "string")) as Record<string, string>;
@@ -559,7 +559,7 @@ function resolveCheapModel(): string {
     read(join(agentDir, "model-tiers.json")).cheap,
   ].map((ref) => (ref ?? "").trim()).filter(Boolean);
   const ref = candidates[0];
-  if (!ref) throw new Error("No judge model configured (PI_JUDGE_MODEL or model tier files)");
+  if (!ref) {throw new Error("No judge model configured (PI_JUDGE_MODEL or model tier files)");}
   return ref;
 }
 
@@ -575,23 +575,23 @@ function runPiJudge(prompt: string, modelRef: string, executable: string): strin
     const detail = (result.stderr || stdout || "no CLI output").slice(-2000);
     throw new Error(`Pi judge exited with status ${result.status} using ${modelRef}: ${detail}`);
   }
-  if (!stdout) throw new Error(`Pi judge returned empty output using ${modelRef}`);
+  if (!stdout) {throw new Error(`Pi judge returned empty output using ${modelRef}`);}
   return stdout;
 }
 
 function parseJudgeOutput(answer: string, assertionCount: number): Array<{ n: number; pass: boolean; reason: string }> {
   const start = answer.indexOf("[");
   const end = answer.lastIndexOf("]");
-  if (start === -1 || end <= start) throw new Error("judge response did not contain a JSON array");
+  if (start === -1 || end <= start) {throw new Error("judge response did not contain a JSON array");}
   const parsed = JSON.parse(answer.slice(start, end + 1)) as unknown;
-  if (!Array.isArray(parsed) || parsed.length !== assertionCount) throw new Error("judge response must be a JSON array with one object per assertion");
+  if (!Array.isArray(parsed) || parsed.length !== assertionCount) {throw new Error("judge response must be a JSON array with one object per assertion");}
   const results = (parsed as Array<Record<string, unknown>>).map((row) => ({
     n: Number(row.n), pass: row.pass === true,
     reason: String(row.reason ?? ""),
   }));
   const nums = new Set(results.map((r) => r.n));
   for (let i = 1; i <= assertionCount; i++) {
-    if (!nums.has(i)) throw new Error(`judge response omitted assertion numbers: missing ${i}`);
+    if (!nums.has(i)) {throw new Error(`judge response omitted assertion numbers: missing ${i}`);}
   }
   return results;
 }
@@ -605,7 +605,7 @@ function formatGraphNeighborhood(graph: GraphRow[]): string {
       continue;
     }
     lines.push(`**${g.name}** [${g.domain}] (type: ${String(g.node.type ?? "")})`);
-    if (g.node.description) lines.push(`  Description: ${String(g.node.description)}`);
+    if (g.node.description) {lines.push(`  Description: ${String(g.node.description)}`);}
     lines.push(`  Connections (${g.connections.length}):`);
     for (const conn of g.connections) {
       const edge = conn.edge as Record<string, unknown>;
@@ -632,7 +632,7 @@ async function judgePhase(): Promise<void> {
   try {
     modelRef = resolveCheapModel();
     piCli = process.env.PI_CLI_PATH ?? spawnSync("sh", ["-c", "command -v pi"], { encoding: "utf8" }).stdout.trim();
-    if (!piCli) throw new Error("Pi CLI was not found on PATH");
+    if (!piCli) {throw new Error("Pi CLI was not found on PATH");}
     state.judge_model = { tier: "cheap", model: modelRef };
     console.log(`  Judge model: Pi tier cheap (${modelRef})`);
   } catch (err) {
@@ -640,14 +640,14 @@ async function judgePhase(): Promise<void> {
     state.judge_model = { tier: "cheap", error: configError };
   }
   for (const [key, label, assertions] of sections) {
-    if (state.judge[key] !== undefined && !state.judge_errors[key]) continue;
+    if (state.judge[key] !== undefined && !state.judge_errors[key]) {continue;}
     console.log(`  Judging ${label}...`);
     delete state.judge_errors[key];
     try {
-      if (configError || !modelRef || !piCli) throw new Error(configError ?? "Pi cheap model or CLI was not resolved");
+      if (configError || !modelRef || !piCli) {throw new Error(configError ?? "Pi cheap model or CLI was not resolved");}
       const evidenceText = assertions.map((assertion, index) => {
         const evidence = state.assertionEvidence[`${key}:${index + 1}`];
-        if (!evidence) throw new Error(`Missing targeted evidence for ${key} assertion ${index + 1}`);
+        if (!evidence) {throw new Error(`Missing targeted evidence for ${key} assertion ${index + 1}`);}
         return formatAssertionEvidence(evidence);
       }).join("\n\n");
       const prompt = `Each assertion below has its own targeted graph evidence. Judge an assertion only from the evidence in that assertion's block. Do not use outside knowledge or infer an unstated connection. A relationship passes only when the supplied evidence shows a direct edge in either direction, or a path of one or two edges.\n\n## ${label} — Assertions and targeted evidence\n\n${evidenceText}\n\nReturn a JSON array with exactly one object per assertion, in assertion-number order. Each object must contain integer "n", boolean "pass", and a brief string "reason" citing the supporting edge/path or stating what is missing.`;
@@ -664,7 +664,7 @@ async function judgePhase(): Promise<void> {
 // ── Phase: report ──────────────────────────────────────────────────────────
 
 function latencyStats(values: number[]): Record<string, number | null> {
-  if (!values.length) return { n: 0, min: null, median: null, mean: null, p95: null, max: null, total: null };
+  if (!values.length) {return { n: 0, min: null, median: null, mean: null, p95: null, max: null, total: null };}
   const sorted = [...values].sort((a, b) => a - b);
   const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!;
   const total = values.reduce((a, b) => a + b, 0);
@@ -701,9 +701,9 @@ function writeArtifacts(): void {
   writeFileSync(join(DATA_DIR, "latency.json"), JSON.stringify(latency, null, 1));
 
   const scoreLine = (key: string, total: number): string => {
-    if (state.judge_errors[key]) return `**NOT SCORED** — ${state.judge_errors[key]}`;
+    if (state.judge_errors[key]) {return `**NOT SCORED** — ${state.judge_errors[key]}`;}
     const results = state.judge[key] as Array<{ n: number; pass: boolean }> | undefined;
-    if (!results) return "**NOT SCORED**";
+    if (!results) {return "**NOT SCORED**";}
     return `**${results.filter((r) => r.pass).length}/${total}**`;
   };
   const totalConnections = state.graph.reduce((sum, g) => sum + (g.node ? g.connections.length : 0), 0);
@@ -736,7 +736,7 @@ function writeArtifacts(): void {
     "|-------|---|-----|--------|------|-----|-----|-------|",
   ];
   for (const [phase, stats] of Object.entries(latency)) {
-    if (typeof stats === "number") continue;
+    if (typeof stats === "number") {continue;}
     const s = stats as Record<string, number | null>;
     lines.push(`| ${phase} | ${s.n} | ${fmt(s.min)} | ${fmt(s.median)} | ${fmt(s.mean)} | ${fmt(s.p95)} | ${fmt(s.max)} | ${fmt(s.total)} |`);
   }
@@ -747,7 +747,7 @@ function writeArtifacts(): void {
     const assertions = key === "space" ? corpus.SPACE_ASSERTIONS : key === "renaissance" ? corpus.RENAISSANCE_ASSERTIONS : corpus.CROSS_DOMAIN_ASSERTIONS;
     for (const r of results) {
       lines.push(`- ${r.pass ? "✓" : "✗"} ${assertions[r.n - 1]}`);
-      if (!r.pass) lines.push(`  - ${r.reason}`);
+      if (!r.pass) {lines.push(`  - ${r.reason}`);}
     }
   }
   lines.push("", "## Graph Probes");

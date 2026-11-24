@@ -145,7 +145,7 @@ describe("Android workflow server boundary", () => {
     const server = createHttpServer(application({ enqueue: async body => {
       const key = body.idempotency_key!;
       const original = accepted.get(key);
-      if (original !== undefined && original !== body.text) throw new HttpApplicationError("conflict", "Idempotency content conflict");
+      if (original !== undefined && original !== body.text) {throw new HttpApplicationError("conflict", "Idempotency content conflict");}
       accepted.set(key, body.text);
       return { chunks_stored: 1 };
     } }));
@@ -202,7 +202,7 @@ describe("Android workflow application graph operations", () => {
       await storage.recordAccess([node.id, other.id, edge.id], firstAt);
       const app = productionApplication(storage);
       const graph = await app.getGraph(node.id);
-      if (!graph) throw new Error("Fixture node is missing");
+      if (!graph) {throw new Error("Fixture node is missing");}
       expect(graph).toMatchObject({
         node: { access_count: 1, last_accessed_at: firstAt },
         connections: [{ edge: { access_count: 1 }, node: { access_count: 1 } }],

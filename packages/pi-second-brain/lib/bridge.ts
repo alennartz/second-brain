@@ -68,11 +68,11 @@ async function initStorage(rawConfig: RawSecondBrainConfig): Promise<Storage> {
 
 async function resolveStorage(): Promise<Storage> {
   const bridge = state();
-  if (bridge.storage) return bridge.storage;
-  if (bridge.config) return bridge.init ??= initStorage(bridge.config).then(storage => bridge.selfCreated = storage);
+  if (bridge.storage) {return bridge.storage;}
+  if (bridge.config) {return bridge.init ??= initStorage(bridge.config).then(storage => bridge.selfCreated = storage);}
   const settings = bridge.settings?.();
   const raw = (settings as { secondBrain?: unknown } | undefined)?.secondBrain;
-  if (raw) return bridge.init ??= initStorage(parseSecondBrainConfig(raw)).then(storage => bridge.selfCreated = storage);
+  if (raw) {return bridge.init ??= initStorage(parseSecondBrainConfig(raw)).then(storage => bridge.selfCreated = storage);}
   throw new Error("Second Brain tools are not configured: inject a storage instance, inject configuration, or set the secondBrain key in Pi settings");
 }
 
@@ -92,7 +92,7 @@ export async function closeBridgedStorage(): Promise<void> {
   bridge.selfCreatedEmbedder = undefined;
   bridge.init = undefined;
   try {
-    if (storage) await storage.close();
+    if (storage) {await storage.close();}
   } finally {
     await embedder?.close?.();
   }

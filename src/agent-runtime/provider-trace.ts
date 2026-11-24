@@ -9,7 +9,7 @@ export function createProviderTraceExtension(path: string, sessionId: string, wo
   return pi => {
     const state = { request: 0, sequence: 0, started: false, failed: false };
     function record(type: string, data: unknown) {
-      if (state.failed) return;
+      if (state.failed) {return;}
       try {
         if (!state.started) {
           mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -34,7 +34,7 @@ export function createProviderTraceExtension(path: string, sessionId: string, wo
       record("provider_chunk", { provider: event.provider, api: event.api, model: event.model, chunk: event.data });
     });
     pi.on("message_end", event => {
-      if (event.message.role === "assistant") record("parsed_assistant", event.message);
+      if (event.message.role === "assistant") {record("parsed_assistant", event.message);}
     });
   };
 }

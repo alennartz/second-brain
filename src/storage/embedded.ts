@@ -11,9 +11,9 @@ export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: n
 
 const NOTE_CHUNK_CHARS_DEFAULT = 2000;
 const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
-function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) throw new InvalidInputError("Invalid table"); return value; }
-function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) throw new InvalidInputError("Invalid record ID"); table(value.slice(0, split)); return new StringRecordId(value); }
-function plain(value: any): any { if (value == null) return null; if (value instanceof RecordId) return value.toString(); if (value instanceof Date) return value.toISOString(); if (Array.isArray(value)) return value.map(plain); if (typeof value === "object") { if (typeof value.toISOString === "function") return value.toISOString(); return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
+function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
+function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
+function plain(value: any): any { if (value == null) {return null;} if (value instanceof RecordId) {return value.toString();} if (value instanceof Date) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
 function isTransactionConflict(error: unknown): boolean {
  const details = error && typeof error === "object" ? (error as { details?: unknown }).details : undefined;
  return !!details && typeof details === "object" && (details as { kind?: unknown }).kind === "TransactionConflict";
@@ -22,7 +22,7 @@ async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise
  for (let attempt = 0; attempt <= 8; attempt++) {
   try { return await operation(); }
   catch (error) {
-   if (!isTransactionConflict(error) || attempt === 8) throw error;
+   if (!isTransactionConflict(error) || attempt === 8) {throw error;}
    await new Promise<void>(resolve => setTimeout(resolve, Math.min(2 ** attempt, 32)));
   }
  }
@@ -98,7 +98,7 @@ function chunk(row: Row): IntakeChunkRecord {
 const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].filter(k => r[k] != null).map(k => [k, r[k]]));
 function rankCandidates(lists: readonly (readonly Row[])[], limit: number): Row[] {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
- for (const list of lists) list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });
+ for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
  return [...records.values()].sort((a,b) => scores.get(b.id)!-scores.get(a.id)!).slice(0,limit);
 }
 export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage {
@@ -106,13 +106,13 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const clock = options.clock ?? (() => new Date());
  const now = () => clock().toISOString();
  const noteChunkChars = options.noteChunkChars ?? NOTE_CHUNK_CHARS_DEFAULT;
- if (!Number.isInteger(noteChunkChars) || noteChunkChars <= 0) throw new Error("Invalid note chunk chars");
+ if (!Number.isInteger(noteChunkChars) || noteChunkChars <= 0) {throw new Error("Invalid note chunk chars");}
  const scope = (driver: any) => {
   const query = async (sql: string, vars: Row = {}): Promise<Row[]> => plain((await driver.query(sql, vars))[0] ?? []);
   const rows = async (name: string): Promise<Row[]> => {
    table(name);
    const info: any = plain((await driver.query("INFO FOR DB"))[0]);
-   if (!(name in (info.tables ?? {}))) return [];
+   if (!(name in (info.tables ?? {}))) {return [];}
    return query(`SELECT * FROM ${name}`);
   };
   const get = async (id: string) => (await query("SELECT * FROM $id", { id: rid(id) }))[0];
@@ -121,17 +121,17 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   const remove = async (id: string) => { await query("DELETE $id", { id: rid(id) }); };
   const allEdges = async () => (await Promise.all((await relationTables()).map(rows))).flat().filter(r => r.in && r.out);
  const edgesTouching = async (ids: readonly string[]): Promise<Row[]> => {
-  if (!ids.length) return [];
+  if (!ids.length) {return [];}
   const targets = ids.map(rid);
   const found: Row[] = [];
-  for (const name of await relationTables()) found.push(...await query(`SELECT * FROM ${table(name)} WHERE in INSIDE $ids OR out INSIDE $ids`, { ids: targets }));
+  for (const name of await relationTables()) {found.push(...await query(`SELECT * FROM ${table(name)} WHERE in INSIDE $ids OR out INSIDE $ids`, { ids: targets }));}
   return found.filter(row => row.in && row.out);
  };
   const create = async (name: string, fields: Row) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0]!;
   const writeNoteChunks = async (noteId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
    const planned = planNoteChunks(input, noteChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
-   for (const [index, part] of planned.entries()) await create("note_chunk", { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp });
+   for (const [index, part] of planned.entries()) {await create("note_chunk", { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp });}
   };
   const deleteNoteChunks = async (noteId: string) => { await query("DELETE note_chunk WHERE note_id = $id", { id: noteId }); };
   const createNode = async (input: NewNode, context?: MutationContext) => {
@@ -139,11 +139,11 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const timestamp = new Date(now());
    const embedding = kind === "entity" ? [...await options.embedder.embed(embeddingText(input))] : undefined;
    const record = node(await create(kind, { ...fields, ...(kind === "note" ? { source: input.source ?? "api" } : {}), ...(embedding ? { embedding } : {}), dream_age: 0, created_at: timestamp, updated_at: timestamp, freshness_at: context?.freshnessAt ?? timestamp.toISOString() }));
-   if (kind === "note") await writeNoteChunks(record.id, input, timestamp);
+   if (kind === "note") {await writeNoteChunks(record.id, input, timestamp);}
    return record;
   };
   const updateNodeFields = async (id: string, fields: NodeFields, context?: MutationContext) => {
-   const old = await get(id); if (!old) return undefined;
+   const old = await get(id); if (!old) {return undefined;}
    const kind = id.split(":")[0];
    const data: Row = { ...fields };
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
@@ -152,9 +152,9 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    if (fields.accessCount !== undefined) { data.access_count = fields.accessCount; delete data.accessCount; }
    if (fields.lastAccessedAt !== undefined) { data.last_accessed_at = fields.lastAccessedAt; delete data.lastAccessedAt; }
    const rechunkNote = kind === "note" && (fields.content !== undefined || fields.summary !== undefined || fields.source !== undefined);
-   if (kind !== "note" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];
+   if (kind !== "note" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) {data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];}
    const freshness = maxTimestamp([old.freshness_at, context?.freshnessAt]);
-   if (freshness) data.freshness_at = freshness;
+   if (freshness) {data.freshness_at = freshness;}
    data.updated_at = new Date(now());
    const updated = node(await merge(id, data));
    if (rechunkNote) {
@@ -168,16 +168,16 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const normalized = drafts.map(d => ({ ...d, captured_at: d.captured_at ?? fallbackCapture }));
    normalized.forEach(d => assertTimestamp(d.captured_at));
    const fingerprint = createHash("sha256").update(JSON.stringify(normalized.map(d => ({ content: d.content, source: d.source ?? "api", hints: d.hints ?? [], captured_at: d.captured_at })))).digest("hex");
-   if (key) { const prior = (await query("SELECT * FROM $id", { id: new RecordId("intake_key", key) }))[0]; if (prior) { if (prior.fingerprint !== fingerprint) throw new Error("Idempotency content conflict"); return prior.chunk_count; } }
+   if (key) { const prior = (await query("SELECT * FROM $id", { id: new RecordId("intake_key", key) }))[0]; if (prior) { if (prior.fingerprint !== fingerprint) {throw new Error("Idempotency content conflict");} return prior.chunk_count; } }
    const vectors = await options.embedder.embedBatch(normalized.map(d => d.content));
-   for (const [i,d] of normalized.entries()) await create("intake_chunk", { ...d, source: d.source ?? "api", hints: [...(d.hints ?? [])], intake_id: intakeId, embedding: [...vectors[i]!], state: "ready", attempt_count: 0, paused: false, idempotency_key: key, created_at: new Date(now()), updated_at: new Date(now()) });
-   if (key) await query("CREATE $id CONTENT $fields", { id: new RecordId("intake_key", key), fields: { intake_id: intakeId, fingerprint, chunk_count: normalized.length } });
+   for (const [i,d] of normalized.entries()) {await create("intake_chunk", { ...d, source: d.source ?? "api", hints: [...(d.hints ?? [])], intake_id: intakeId, embedding: [...vectors[i]!], state: "ready", attempt_count: 0, paused: false, idempotency_key: key, created_at: new Date(now()), updated_at: new Date(now()) });}
+   if (key) {await query("CREATE $id CONTENT $fields", { id: new RecordId("intake_key", key), fields: { intake_id: intakeId, fingerprint, chunk_count: normalized.length } });}
    return normalized.length;
   };
   const owned = async (token: string) => (await rows("intake_chunk")).filter(r => r.lease_token === token && r.state === "leased" && r.lease_expires_at > now());
   const search = async (names: readonly string[], text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
-   if (!Number.isInteger(limit) || limit < 0) throw new Error("Invalid search limit");
-   if (limit === 0) return [];
+   if (!Number.isInteger(limit) || limit < 0) {throw new Error("Invalid search limit");}
+   if (limit === 0) {return [];}
    const candidates = await Promise.all(names.map(async name => {
     const field = name === "entity" ? "name" : "content";
     // Processed chunks stay stored as provenance and leave hybrid search; only unprocessed evidence is searchable.
@@ -201,21 +201,21 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    )) as Row[];
    const grouped = (results[3] ?? []) as Row[];
    const notes: Row[] = [];
-   for (const row of grouped) { const parent = await get(String(row.note_id)); if (parent) notes.push({ ...parent, score: row.score }); }
+   for (const row of grouped) { const parent = await get(String(row.note_id)); if (parent) {notes.push({ ...parent, score: row.score });} }
    return notes;
   };
   const searchNoteLegacy = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM note WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
-   for (const hit of hits) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) best.set(String(hit.note_id), hit.score); }
+   for (const hit of hits) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) {best.set(String(hit.note_id), hit.score);} }
    const semantic: Row[] = [];
-   for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) semantic.push({ ...parent, score }); }
+   for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
    return [...lexical, ...semantic];
   };
   const searchNote = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
    try { return await searchNoteHybrid(text, vector, limit); }
-   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) throw error; return searchNoteLegacy(text, vector, limit); }
+   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) {throw error;} return searchNoteLegacy(text, vector, limit); }
   };
   const searchEntity = async (text: string, vector: readonly number[], limit: number): Promise<Row[]> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM entity WHERE name @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
@@ -225,7 +225,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   return {
    createNode, updateNodeFields, createIntakeChunks,
    async getNode(id: string) { const r = await get(id); return r ? node(r) : undefined; },
-   async deleteNode(id: string) { if (id.startsWith("note:")) await deleteNoteChunks(id); await remove(id); },
+   async deleteNode(id: string) { if (id.startsWith("note:")) {await deleteNoteChunks(id);} await remove(id); },
    async createEdge(input: NewEdge, context?: MutationContext) {
     table(input.edgeType);
     const endpoints = await Promise.all([get(input.fromId), get(input.toId)]);
@@ -235,7 +235,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    },
    async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; }, deleteEdge: remove,
    async updateEdgeFields(id: string, fields: EdgeUpdateFields & Row) {
-    const old = await get(id); if (!old) return undefined;
+    const old = await get(id); if (!old) {return undefined;}
     const targetType = fields.edgeType ?? fields.edge_type ?? id.split(":")[0];
     const from = fields.fromId ?? fields.in ?? old.in;
     const to = fields.toId ?? fields.out ?? old.out;
@@ -255,23 +255,23 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    },
    async getIncomingEdges(id: string) { rid(id); return (await allEdges()).filter(r => r.out === id).map(edge); },
    async getOutgoingEdges(id: string) { rid(id); return (await allEdges()).filter(r => r.in === id).map(edge); },
-   async getEdgesForNodes(ids: readonly string[]) { for (const id of ids) rid(id); return (await edgesTouching(ids)).map(edge); },
+   async getEdgesForNodes(ids: readonly string[]) { for (const id of ids) {rid(id);} return (await edgesTouching(ids)).map(edge); },
    async getEdgesByType(type: string) { return (await rows(type)).filter(r => r.in && r.out).map(edge); },
    async findEdges(from: string, type: string, to: string) { rid(from); rid(to); return (await rows(type)).filter(r => r.in === from && r.out === to).map(edge); },
    async searchCandidates(text: string, limit: number) {
-    if (!Number.isInteger(limit) || limit < 0) throw new Error("Invalid search limit");
-    if (limit === 0) return { nodes: [], unprocessed: [] };
+    if (!Number.isInteger(limit) || limit < 0) {throw new Error("Invalid search limit");}
+    if (limit === 0) {return { nodes: [], unprocessed: [] };}
     const vector = await options.embedder.embed(text);
     const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence) as any;
     return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
    },
    async searchIntakeChunks(text: string, limit: number) { return (await search(["intake_chunk"],text,await options.embedder.embed(text),limit)).map(chunk); },
    async findSimilarCandidates(id: string, limit: number) {
-    if (!Number.isInteger(limit) || limit < 0) throw new Error("Invalid search limit");
-    if (limit === 0) return [];
-    const source = await get(id); if (!source) return [];
+    if (!Number.isInteger(limit) || limit < 0) {throw new Error("Invalid search limit");}
+    if (limit === 0) {return [];}
+    const source = await get(id); if (!source) {return [];}
     const kind = id.split(":")[0];
-    if (kind !== "note" && kind !== "entity") return [];
+    if (kind !== "note" && kind !== "entity") {return [];}
     const field = kind === "entity" ? "name" : "content";
     const lexicalTexts = [kind === "entity" ? source.name : source.content, kind === "entity" ? source.description : undefined]
       .filter((text): text is string => typeof text === "string" && !!text.trim());
@@ -293,44 +293,44 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
       { vector: [...chunk.embedding], id, limit: limit * 6 },
      )));
      const best = new Map<string, number>();
-     for (const list of lists) for (const hit of list) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) best.set(String(hit.note_id), hit.score); }
+     for (const list of lists) { for (const hit of list) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) { best.set(String(hit.note_id), hit.score); } } }
      semantic = [];
-     for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) semantic.push({ ...parent, score }); }
+     for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
     }
     return rankCandidates(
       [...lexical, semantic].map(list => list.filter(row => row.id !== id)),
       limit,
     ).map(node);
    },
-   async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) for (const b of refs) if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) pair.sharedNoteIds.push(a.in); pairs.set(key,pair); } return [...pairs.values()].slice(0,limit); },
+   async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) { for (const b of refs) { if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) { pair.sharedNoteIds.push(a.in); } pairs.set(key,pair); } } } return [...pairs.values()].slice(0,limit); },
    async getIntakeChunks(ids: readonly string[]) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r!)); },
-   async claimIntakeBatch(worker: string, maxChars: number, leaseSeconds: number) { const records = (await rows("intake_chunk")).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.chunk_index-b.chunk_index); if (maxChars < 0) return undefined; const current = now(); const eligible = (r: Row) => !r.paused && (r.state === "ready" || (r.state === "retry_wait" && (!r.next_attempt_at || r.next_attempt_at <= current)) || (r.state === "leased" && r.lease_expires_at <= current)); const pending = (r: Row) => r.state !== "processed"; const intakeBlocked = (intakeId: string) => records.some(row => row.intake_id === intakeId && (row.paused === true || (row.state === "leased" && row.lease_expires_at > current))); const head = records.find(r => !intakeBlocked(r.intake_id) && eligible(r) && !records.some(p => p.intake_id === r.intake_id && p.chunk_index < r.chunk_index && pending(p) && !eligible(p))); if (!head) return undefined; const chosen: Row[] = []; let size = 0; for (const r of records.filter(r => r.intake_id === head.intake_id).sort((a,b) => a.chunk_index-b.chunk_index)) { if (!pending(r)) continue; if (!eligible(r) || (chosen.length && size+r.content.length > maxChars)) break; chosen.push(r); size += r.content.length; } const token = randomUUID(); const updated = []; for (const r of chosen) { const row = await merge(r.id, { state: "leased", worker_id: worker, lease_token: token, lease_expires_at: new Date(clock().getTime()+leaseSeconds*1000), updated_at: new Date(now()) }); if (row) updated.push(chunk(row)); } return updated.length ? { lease_token: token, intake_id: head.intake_id, chunks: updated } : undefined; },
-   async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) }); return list.length; },
-   async completeIntakeBatch(token: string, noteIds?: readonly string[]) { const list = await owned(token); for (const r of list) await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) continue; const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
+   async claimIntakeBatch(worker: string, maxChars: number, leaseSeconds: number) { const records = (await rows("intake_chunk")).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.chunk_index-b.chunk_index); if (maxChars < 0) {return undefined;} const current = now(); const eligible = (r: Row) => !r.paused && (r.state === "ready" || (r.state === "retry_wait" && (!r.next_attempt_at || r.next_attempt_at <= current)) || (r.state === "leased" && r.lease_expires_at <= current)); const pending = (r: Row) => r.state !== "processed"; const intakeBlocked = (intakeId: string) => records.some(row => row.intake_id === intakeId && (row.paused === true || (row.state === "leased" && row.lease_expires_at > current))); const head = records.find(r => !intakeBlocked(r.intake_id) && eligible(r) && !records.some(p => p.intake_id === r.intake_id && p.chunk_index < r.chunk_index && pending(p) && !eligible(p))); if (!head) {return undefined;} const chosen: Row[] = []; let size = 0; for (const r of records.filter(r => r.intake_id === head.intake_id).sort((a,b) => a.chunk_index-b.chunk_index)) { if (!pending(r)) {continue;} if (!eligible(r) || (chosen.length && size+r.content.length > maxChars)) {break;} chosen.push(r); size += r.content.length; } const token = randomUUID(); const updated = []; for (const r of chosen) { const row = await merge(r.id, { state: "leased", worker_id: worker, lease_token: token, lease_expires_at: new Date(clock().getTime()+leaseSeconds*1000), updated_at: new Date(now()) }); if (row) {updated.push(chunk(row));} } return updated.length ? { lease_token: token, intake_id: head.intake_id, chunks: updated } : undefined; },
+   async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
+   async completeIntakeBatch(token: string, noteIds?: readonly string[]) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
    async releaseIntakeBatch(token: string, error: string, next?: string) { for (const r of await owned(token)) { const paused = r.paused === true; await merge(r.id,{ state: paused ? "paused" : "retry_wait", updated_at: new Date(now()), last_error: error, next_attempt_at: paused ? undefined : (next ? new Date(next) : new Date(now())), attempt_count: (r.attempt_count ?? 0) + 1, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); } },
-   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Row = { paused, updated_at: new Date(now()) }; if (paused && r.state !== "leased") fields.state = "paused"; if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
-   async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) await remove(r.id); return list.length; },
+   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Row = { paused, updated_at: new Date(now()) }; if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
+   async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) {await remove(r.id);} return list.length; },
    async intakeQueueSnapshot() { const list = (await rows("intake_chunk")).map(chunk); const count = (state: string) => list.filter(r => r.state === state).length; const errors = new Map<string,any>(); const stuck = new Map<string,any>();
     for (const r of list) {
-     if (r.last_error && (!errors.has(r.intake_id) || (r.updated_at ?? now()) >= errors.get(r.intake_id).at)) errors.set(r.intake_id,{ intake_id: r.intake_id, error: r.last_error, at: r.updated_at ?? now() });
+     if (r.last_error && (!errors.has(r.intake_id) || (r.updated_at ?? now()) >= errors.get(r.intake_id).at)) {errors.set(r.intake_id,{ intake_id: r.intake_id, error: r.last_error, at: r.updated_at ?? now() });}
      if (["retry_wait", "paused"].includes(r.state)) { const previous = stuck.get(r.intake_id); stuck.set(r.intake_id,{ intake_id: r.intake_id, state: r.state, attempt_count: Math.max(previous?.attempt_count ?? 0,r.attempt_count), last_error: r.last_error, since: [previous?.since, r.updated_at ?? now()].filter(Boolean).sort()[0] }); }
     }
     const oldest = (state: string, field: "created_at" | "next_attempt_at") => list.filter(r => r.state === state).map(r => r[field]).filter((v): v is string => !!v).sort()[0] ?? null;
     return { ready: count("ready"), leased: count("leased"), retry_wait: count("retry_wait"), paused: count("paused"), processed: count("processed"), oldest_ready_at: oldest("ready","created_at"), oldest_retry_at: oldest("retry_wait","next_attempt_at"), worker_count: 0, active_leases: new Set(list.filter(r => r.state === "leased" && r.lease_expires_at && r.lease_expires_at > now()).map(r => r.lease_token)).size, stuck_intakes: [...stuck.values()].sort((a,b) => a.since.localeCompare(b.since)), recent_errors: [...errors.values()].sort((a,b) => a.at.localeCompare(b.at)).slice(-20) }; },
    async countNodes() { return (await rows("note")).length+(await rows("entity")).length; },
    async selectDreamBatch(kind: "entity" | "all" | "note", limit: number) { const entities = kind === "note" ? [] : await rows("entity"); const notes = kind === "entity" ? [] : await rows("note"); return [...entities, ...notes].sort((a,b) => (a.dream_age ?? 0)-(b.dream_age ?? 0)).slice(0,limit).map(node); },
-   async incrementDreamAge(ids: readonly string[]) { for (const id of ids) { const r = await get(id); if (r) await merge(id,{dream_age: (r.dream_age ?? 0)+1}); } },
+   async incrementDreamAge(ids: readonly string[]) { for (const id of ids) { const r = await get(id); if (r) {await merge(id,{dream_age: (r.dream_age ?? 0)+1});} } },
    async recordCitations(ids: readonly string[], at: string) {
     assertTimestamp(at);
     const citableNodeTables = new Set(["note", "entity", "intake_chunk"]);
     const records = [...new Set(ids)].map(id => {
      const split = id.indexOf(":");
-     if (split < 1) throw new InvalidInputError("Invalid citation ID");
+     if (split < 1) {throw new InvalidInputError("Invalid citation ID");}
      return { id, kind: table(id.slice(0, split)) };
     });
     const edgeTables = records.some(({ kind }) => !nodeTables.has(kind)) ? new Set(await relationTables()) : new Set<string>();
     const targets = records.flatMap(({ id, kind }) => citableNodeTables.has(kind) || edgeTables.has(kind) ? [rid(id)] : []);
-    if (!targets.length) return 0;
+    if (!targets.length) {return 0;}
     return (await retryTransactionConflict(() => query("UPDATE $ids SET citation_count = (citation_count ?? 0) + 1, last_cited_at = IF (last_cited_at ?? \"\") < $at THEN $at ELSE last_cited_at END RETURN AFTER", { ids: targets, at }))).length;
    },
    async recordAccess(ids: readonly string[], at: string) {
@@ -339,12 +339,12 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const trackedNodeTables = new Set(["note", "entity", "intake_chunk"]);
     const records = [...new Set(ids)].map(id => {
      const split = id.indexOf(":");
-     if (split < 1) throw new InvalidInputError("Invalid access ID");
+     if (split < 1) {throw new InvalidInputError("Invalid access ID");}
      return { id, kind: table(id.slice(0, split)) };
     });
     const edgeTables = records.some(({ kind }) => !nodeTables.has(kind)) ? new Set(await relationTables()) : new Set<string>();
     const targets = records.flatMap(({ id, kind }) => trackedNodeTables.has(kind) || edgeTables.has(kind) ? [rid(id)] : []);
-    if (!targets.length) return 0;
+    if (!targets.length) {return 0;}
     return (await retryTransactionConflict(() => query("UPDATE $ids SET access_count = (access_count ?? 0) + 1, last_accessed_at = IF (last_accessed_at ?? \"\") < $at THEN $at ELSE last_accessed_at END RETURN AFTER", { ids: targets, at: occurredAt }))).length;
    },
   };
@@ -355,29 +355,29 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const rowsDb = async (name: string): Promise<Row[]> => queryDb(`SELECT * FROM ${table(name)}`);
  const mergeDb = async (id: string, fields: Row) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
  const backfillLegacy = async () => {
-  for (const name of ["note", "entity"]) for (const row of await rowsDb(name)) if (!row.freshness_at && row.created_at) await mergeDb(row.id, { freshness_at: row.created_at });
-  for (const row of await rowsDb("intake_chunk")) if (!row.captured_at && row.created_at) await mergeDb(row.id, { captured_at: row.created_at });
-  for (const name of ["references", "relates_to", "derived_from"]) for (const row of await rowsDb(name)) if (row.in && row.out && !row.freshness_at) {
+  for (const name of ["note", "entity"]) { for (const row of await rowsDb(name)) { if (!row.freshness_at && row.created_at) { await mergeDb(row.id, { freshness_at: row.created_at }); } } }
+  for (const row of await rowsDb("intake_chunk")) { if (!row.captured_at && row.created_at) { await mergeDb(row.id, { captured_at: row.created_at }); } }
+  for (const name of ["references", "relates_to", "derived_from"]) { for (const row of await rowsDb(name)) { if (row.in && row.out && !row.freshness_at) {
    const endpoints = await Promise.all([queryDb("SELECT * FROM $id", { id: rid(row.in) }), queryDb("SELECT * FROM $id", { id: rid(row.out) })]);
    await mergeDb(row.id, { freshness_at: maxTimestamp(endpoints.map(rows => rows[0]?.freshness_at)) ?? now() });
-  }
+  }}}
  };
  // Pre-upgrade notes carry only a whole-content vector. Give them child chunks so search reaches them.
  const backfillNoteChunks = async () => {
   for (const row of await rowsDb("note")) {
    const noteId = String(row.id);
    const owned = await queryDb("SELECT id FROM note_chunk WHERE note_id = $id", { id: noteId });
-   if (owned.length) continue;
+   if (owned.length) {continue;}
    const planned = planNoteChunks({ content: String(row.content ?? ""), summary: row.summary, source: row.source }, noteChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
    const timestamp = new Date(now());
-   for (const [index, part] of planned.entries()) await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp } });
+   for (const [index, part] of planned.entries()) {await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]!], created_at: timestamp, updated_at: timestamp } });}
   }
  };
  const mutations = new Set(["createNode","updateNodeFields","deleteNode","createEdge","updateEdgeFields","deleteEdge","createIntakeChunks","claimIntakeBatch","renewIntakeBatch","completeIntakeBatch","releaseIntakeBatch","setIntakePaused","deleteIntake","incrementDreamAge"]);
  const api: any = Object.fromEntries(Object.entries(base).map(([name,method]) => [name, mutations.has(name) ? (...args: any[]) => transact(tx => (tx as any)[name](...args)) : method]));
  api.withTransaction = transact;
- api.init = async () => { await db.connect(`surrealkv://${options.dbPath}`); await db.use({ namespace: "brain", database: "brain" }); try { await db.query(schema); } catch (error) { if (!(error instanceof Error) || !error.message.includes("SEARCH")) throw error; await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER")); } await db.query(vectorSchema(options.embeddingDimensions)); await db.query("REMOVE INDEX IF EXISTS note_embedding_hnsw ON note"); await backfillLegacy(); await backfillNoteChunks(); };
+ api.init = async () => { await db.connect(`surrealkv://${options.dbPath}`); await db.use({ namespace: "brain", database: "brain" }); try { await db.query(schema); } catch (error) { if (!(error instanceof Error) || !error.message.includes("SEARCH")) {throw error;} await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER")); } await db.query(vectorSchema(options.embeddingDimensions)); await db.query("REMOVE INDEX IF EXISTS note_embedding_hnsw ON note"); await backfillLegacy(); await backfillNoteChunks(); };
  api.close = async () => { await db.close(); };
  return api as Storage;
 }

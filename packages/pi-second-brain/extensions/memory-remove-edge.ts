@@ -20,7 +20,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, params: Static<typeof removeEdgeInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.removeEdge(params);
-      if (!check(removeEdgeOutput, structuredContent)) throw new Error("Invalid memory_remove_edge output");
+      if (!check(removeEdgeOutput, structuredContent)) {throw new Error("Invalid memory_remove_edge output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

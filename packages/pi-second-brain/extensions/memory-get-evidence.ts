@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, params: Static<typeof getEvidenceInput>, signal) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.getEvidence(params);
-      if (!check(getEvidenceOutput, structuredContent)) throw new Error("Invalid memory_get_evidence output");
+      if (!check(getEvidenceOutput, structuredContent)) {throw new Error("Invalid memory_get_evidence output");}
       return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
     },
   }));

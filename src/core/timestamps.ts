@@ -9,7 +9,7 @@ type ParsedTimestamp = {
 
 function parseTimestamp(value: string): ParsedTimestamp {
   const match = rfc3339.exec(value);
-  if (!match) throw new InvalidInputError("Timestamp must be a valid RFC 3339 value with an offset");
+  if (!match) {throw new InvalidInputError("Timestamp must be a valid RFC 3339 value with an offset");}
   const [, date, hour, minute, second, fraction = "", zone] = match;
   const base = Date.parse(`${date}T${hour}:${minute}:${second}Z`);
   if (!Number.isFinite(base) || new Date(base).toISOString().slice(0, 19) !== `${date}T${hour}:${minute}:${second}`) {
@@ -29,7 +29,7 @@ export function assertTimestamp(value: string): Timestamp {
 }
 
 export function isTimestamp(value: unknown): value is Timestamp {
-  if (typeof value !== "string") return false;
+  if (typeof value !== "string") {return false;}
   try {
     parseTimestamp(value);
     return true;
@@ -41,17 +41,17 @@ export function isTimestamp(value: unknown): value is Timestamp {
 export function compareTimestamps(left: Timestamp, right: Timestamp): number {
   const a = parseTimestamp(left);
   const b = parseTimestamp(right);
-  if (a.epochSeconds !== b.epochSeconds) return a.epochSeconds > b.epochSeconds ? 1 : -1;
+  if (a.epochSeconds !== b.epochSeconds) {return a.epochSeconds > b.epochSeconds ? 1 : -1;}
   const precision = Math.max(a.fraction.length, b.fraction.length);
   const leftFraction = BigInt((a.fraction || "0").padEnd(precision, "0"));
   const rightFraction = BigInt((b.fraction || "0").padEnd(precision, "0"));
-  if (leftFraction !== rightFraction) return leftFraction > rightFraction ? 1 : -1;
+  if (leftFraction !== rightFraction) {return leftFraction > rightFraction ? 1 : -1;}
   return 0;
 }
 
 export function maxTimestamp(values: readonly (Timestamp | null | undefined)[]): Timestamp | undefined {
   return values.filter((value): value is Timestamp => value !== null && value !== undefined).reduce<Timestamp | undefined>((current, value) => {
-    if (current === undefined) return value;
+    if (current === undefined) {return value;}
     const comparison = compareTimestamps(value, current);
     return comparison > 0 || (comparison === 0 && value > current) ? value : current;
   }, undefined);

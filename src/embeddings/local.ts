@@ -120,7 +120,7 @@ export function poolClsAndNormalize(
     let normSq = 0;
     for (let d = 0; d < expectedDimensions; d++) {
       const value = Number(data[start + d]);
-      if (!Number.isFinite(value)) throw new Error("Local embedding produced non-finite value");
+      if (!Number.isFinite(value)) {throw new Error("Local embedding produced non-finite value");}
       vector[d] = value;
       normSq += value * value;
     }
@@ -188,7 +188,7 @@ async function ensureCachedModelFiles(
   for (const relativePath of spec.files) {
     signal?.throwIfAborted();
     const targetPath = join(modelDir, relativePath);
-    if (await fileExistsNonEmpty(targetPath)) continue;
+    if (await fileExistsNonEmpty(targetPath)) {continue;}
     await mkdir(dirname(targetPath), { recursive: true });
     const url = `https://huggingface.co/${spec.repo}/resolve/${spec.revision}/${relativePath}`;
     const response = await fetch(url, { signal });
@@ -252,14 +252,14 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
         }
         const tensor = outputs[outputName];
         if (!tensor) {
-          for (const out of Object.values(outputs)) out.dispose();
+          for (const out of Object.values(outputs)) {out.dispose();}
           throw new Error(`Missing ONNX output tensor "${outputName}"`);
         }
         return {
           data: tensor.data as ArrayLike<number>,
           dims: tensor.dims,
           dispose() {
-            for (const out of Object.values(outputs!)) out.dispose();
+            for (const out of Object.values(outputs!)) {out.dispose();}
           },
         };
       },
@@ -296,7 +296,7 @@ export function createLocalEmbeddingProvider(
   };
 
   const loadModel = async (spec: LocalEmbeddingModelSpec, signal?: AbortSignal): Promise<LocalLoadedModel> => {
-    if (loaded?.key === spec.canonicalName) return loaded.model;
+    if (loaded?.key === spec.canonicalName) {return loaded.model;}
     if (!initPromise || initKey !== spec.canonicalName) {
       initKey = spec.canonicalName;
       const pending = loader(spec, { cacheDir, threads: options.threads, signal })
@@ -325,7 +325,7 @@ export function createLocalEmbeddingProvider(
       if (dimensions !== spec.dimensions) {
         throw new Error(`Local embedding model ${spec.canonicalName} produces ${spec.dimensions} dimensions, got ${dimensions}`);
       }
-      if (!texts.length) return [];
+      if (!texts.length) {return [];}
 
       const results: number[][] = [];
       for (let start = 0; start < texts.length; start += maxBatchSize) {
@@ -362,7 +362,7 @@ export function createLocalEmbeddingProvider(
       if (!active && pending) {
         active = await pending.catch(() => undefined);
       }
-      if (active) await active.session.release();
+      if (active) {await active.session.release();}
     },
   };
 }

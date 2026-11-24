@@ -89,8 +89,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
         controller.abort();
       }, timeoutMs);
     }));}
-    let promise!: Promise<DreamCycleResult>;
-    promise = Promise.race(waits).finally(() => {
+    const promise = Promise.race(waits).finally(() => {
       if (timer) {clearTimeout(timer);}
       state.cycle = undefined;
     });

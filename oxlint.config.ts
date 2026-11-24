@@ -11,7 +11,6 @@ export default defineConfig({
 		'import/no-namespace': 'off',
 		'no-console': 'off',
 		'no-unused-vars': 'off',
-		'prefer-const': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-chained-type-assertions': 'off',
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.

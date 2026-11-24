@@ -9,7 +9,7 @@ import type { HttpApplication } from '../src/http/contracts';
 import { EmbedderStub } from "../src/embeddings/embedder";
 import { createEmbeddedStorage } from "../src/storage/embedded";
 import type { Storage } from "../src/storage/storage";
-import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { parseSettings } from "../src/core/config";
 import { createProductionFactories } from "../src/application/composition";
 import { searchMemory } from "../packages/pi-second-brain/lib/graph";
@@ -79,7 +79,8 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
 function productionApplication(storage: Storage): HttpApplication {
   const embedder = new EmbedderStub(() => [1, 0, 0]);
   const settings = parseSettings({ BRAIN_INGEST_MODEL: "openai/gpt-4o:off", BRAIN_RECALL_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_ENABLED: "false" });
-  const modelRuntime = { getModel() { throw new Error("Graph operations must not generate an answer"); } } as unknown as ModelRuntime;
+  const modelRuntime = Object.create(ModelRuntime.prototype) as ModelRuntime;
+  modelRuntime.getModel = () => { throw new Error("Graph operations must not generate an answer"); };
   const factories = createProductionFactories(settings, modelRuntime, embedder, process.cwd(), process.cwd());
   const dependencies = { storage, modelRuntime };
   return factories.createApplication({ ...dependencies, pipeline: factories.createPipeline(dependencies), scheduler: factories.createScheduler(dependencies), dreamJobs: new Map() });

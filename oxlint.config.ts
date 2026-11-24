@@ -8,8 +8,6 @@ export default defineConfig({
 	rules: {
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
 		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-		// TypeBox and Elysia generics cannot be named by the values that build them.
-		'quality/no-chained-type-assertions': 'off',
 		// Optional-field spreads keep typed literals declarative. Assignment needs type widening.
 		'quality/no-conditional-empty-object-spread': 'off',
 		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.

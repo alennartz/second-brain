@@ -72,7 +72,7 @@ function projectNode(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeVi
   // Source stays stored; evidence chunk IDs are surfaced for provenance and evidence retrieval.
   const { source, ...record } = node;
   const { id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = record;
-  return { ...Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)), ...embedEdges(id, edges) } as unknown as NodeView;
+  return { ...Object.fromEntries(Object.entries({ id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)), ...embedEdges(id, edges) } as NodeView;
 }
 /** Graph reads surface note summaries; full content arrives through getNode. */
 function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeView {
@@ -81,7 +81,7 @@ function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>):
   return {
     ...Object.fromEntries(Object.entries({ id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt }).filter(([, v]) => v !== undefined)),
     ...embedEdges(node.id, edges),
-  } as unknown as NodeView;
+  } as NodeView;
 }
 const orderEdges = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
 

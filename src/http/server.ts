@@ -16,7 +16,14 @@ function callApplication<T>(operation: () => Promise<T>): Promise<T> {
   return Promise.resolve().then(operation).catch((error: unknown) => { throw applicationError(error); });
 }
 
-export function createHttpServer(application: HttpApplication, schemas = createHttpSchemas()): Elysia {
+/** The HTTP surface callers use: request handling, listening, and shutdown. */
+export interface HttpServer {
+  handle(request: Request): Promise<Response>;
+  listen(port: number): HttpServer;
+  stop(): Promise<HttpServer>;
+}
+
+export function createHttpServer(application: HttpApplication, schemas = createHttpSchemas()): HttpServer {
   const notFoundResponse = Type.Object({ detail: Type.String() });
   const server = new Elysia().onError(({ code, error, path, set }) => {
     if (error instanceof HttpApplicationError) {
@@ -60,5 +67,5 @@ export function createHttpServer(application: HttpApplication, schemas = createH
     return graph;
   }, { params: schemas.graphParams, response: { 200: schemas.graphResponse, 404: notFoundResponse } });
   server.post("/graph/refresh", ({ body }) => callApplication(() => application.refreshGraph(body.ids)), { body: schemas.refreshBody, response: schemas.refreshResponse });
-  return server as unknown as Elysia;
+  return server;
 }

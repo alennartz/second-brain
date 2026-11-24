@@ -1,5 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import type { TUnsafe } from '@sinclair/typebox';
+import type { TString, TUnsafe } from '@sinclair/typebox';
 import type { DreamJob, GraphResponse, IntakeBody, PipelineSnapshot, RecallBody, RecallResponse, RefreshResponse, SearchResponse } from "./contracts";
 import { timestampPattern } from "../core/timestamps";
 
@@ -24,7 +24,7 @@ export interface HttpSchemas {
   healthResponse: TUnsafe<{ status: "ok" }>;
 }
 
-const identity = (name: string) => Type.Object({ [name]: Type.String({ minLength: 1 }) });
+const identity = <K extends string>(name: K) => Type.Object({ [name]: Type.String({ minLength: 1 }) } as Record<K, TString>);
 
 export function createHttpSchemas(): HttpSchemas {
   const count = Type.Integer({ minimum: 0 });
@@ -53,5 +53,5 @@ export function createHttpSchemas(): HttpSchemas {
     dreamResponse: Type.Object({ job_id: Type.String(), status: Type.Union([Type.Literal("pending"), Type.Literal("running"), Type.Literal("complete"), Type.Literal("failed")]), error: Type.Union([Type.String(), Type.Null()]) }),
     pipelineResponse: Type.Object({ ready: count, leased: count, retry_wait: count, paused: count, processed: count, oldest_ready_at: nullableTime, oldest_retry_at: nullableTime, worker_count: count, active_leases: count, stuck_intakes: dictionaries, recent_errors: dictionaries }),
     healthResponse: Type.Object({ status: Type.Literal("ok") }),
-  } as unknown as HttpSchemas;
+  } satisfies HttpSchemas;
 }

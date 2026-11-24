@@ -25,6 +25,7 @@ export default defineConfig({
 		'quality/no-unsafe-dictionary-type': 'off',
 		// The embedded adapter erases the SurrealDB driver surface, and every use sits in embedded.ts.
 		'typescript/no-explicit-any': 'off',
+		// bun-types types expect().rejects as void, but the assertion must be awaited.
 		'typescript/await-thenable': 'off',
 		'typescript/no-non-null-assertion': 'off',
 		'typescript/no-unsafe-argument': 'off',

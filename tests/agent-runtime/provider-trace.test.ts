@@ -7,6 +7,8 @@ import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import type { Static } from "@sinclair/typebox";
 import { createSdkAgentRuntime } from "../../src/agent-runtime";
+import type { Json } from "../../src/core/json";
+import { isJson } from "../../src/core/json";
 
 /** The provider trace fields this test reads; trace records carry more. */
 const traceEventSchema = Type.Object({
@@ -47,12 +49,14 @@ function delta(value: unknown, finish_reason: string | null = null) {
 
 test("traces provider argument fragments and the resulting validation failure without changing requests", async () => {
   const directory = await mkdtemp(join(tmpdir(), "second-brain-provider-trace-"));
-  const requests: Array<any> = [];
+  const requests: Array<Json> = [];
   let executions = 0;
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
-      requests.push(await request.json());
+      const body: unknown = await request.json();
+      if (!isJson(body)) {throw new Error("Invalid trace request body");}
+      requests.push(body);
       const chunks = requests.length === 1 ? [
         delta({ role: "assistant", tool_calls: [{ index: 0, id: "trace-call", type: "function", function: { name: "lookup", arguments: "{" } }] }),
         delta({ tool_calls: [{ index: 0, function: { arguments: "}" } }] }),
@@ -89,7 +93,7 @@ test("traces provider argument fragments and the resulting validation failure wi
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     const raw = await readFile(path, "utf8");
     const events = raw.trim().split("\n").map(parseTraceEvent);
-    expect(events.filter(event => event.type === "request").map(event => event.data)).toEqual(requests);
+    expect(events.filter(event => event.type === "request").map(event => JSON.stringify(event.data))).toEqual(requests.map(body => JSON.stringify(body)));
     const argumentsText = events.filter(event => event.type === "provider_chunk")
       .flatMap(event => event.data?.chunk?.choices ?? [])
       .flatMap(choice => choice.delta.tool_calls ?? [])

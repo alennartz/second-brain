@@ -99,11 +99,11 @@ function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<
     intake_id: batch.intakeId,
     chunk_ids: batch.chunks.map(chunk => chunk.id),
     tool_name: toolName,
-    ...(callId ? { tool_call_id: callId } : {}),
+    ...(callId && { tool_call_id: callId }),
     argument_keys: Object.keys(args).sort(),
-    ...(kind ? { kind } : {}),
-    ...(nodeId ? { node_id: nodeId } : {}),
-    ...(field ? { field } : {}),
+    ...(kind && { kind }),
+    ...(nodeId && { node_id: nodeId }),
+    ...(field && { field }),
     payload_hash: createHash("sha256").update(payload).digest("hex"),
     error: diagnosticError(event),
   };
@@ -153,7 +153,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
       const errors = [...resultErrors(result, ingestMutationTools), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       const aborted = result.aborted || !!signal?.aborted;
       const touchedNoteIds = [...touchedNotes];
-      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors), ...(touchedNoteIds.length ? { touchedNoteIds } : {}) };
+      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors), ...(touchedNoteIds.length > 0 && { touchedNoteIds }) };
     } catch (error) {
       const errors = [errorText(error), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       return { clean: false, aborted: !!signal?.aborted, errors, ...nonRetryableOutcome(errors) };
@@ -247,9 +247,9 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
       if (nodeIds.some(id => !nodes.has(id)) || edgeIds.some(id => !edges.has(id)) || unprocessedIds.some(id => !raw.has(id))) {throw new InvalidInputError("Unknown citation");}
       const normalized: RecallAnswer = {
         answer: answer.answer,
-        ...(nodeIds.length ? { nodeIds } : {}),
-        ...(edgeIds.length ? { edgeIds } : {}),
-        ...(unprocessedIds.length ? { unprocessedIds } : {}),
+        ...(nodeIds.length > 0 && { nodeIds }),
+        ...(edgeIds.length > 0 && { edgeIds }),
+        ...(unprocessedIds.length > 0 && { unprocessedIds }),
       };
       state.answer = normalized;
       return { toolName: "answerRecall", structuredContent: normalized, stop: true };

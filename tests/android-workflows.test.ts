@@ -91,7 +91,7 @@ function productionApplication(storage: Storage): HttpApplication {
 function request(path: string, body: unknown, key?: string): Request {
   return new Request(`http://localhost${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
+    headers: { "content-type": "application/json", ...(key && { "idempotency-key": key }) },
     body: JSON.stringify(body),
   });
 }

@@ -40,8 +40,8 @@ export function createConfiguredEmbedder(options: ConfiguredEmbedderOptions): Em
   }
 
   const client = new OpenAI({
-    ...(options.apiKey !== undefined ? { apiKey: options.apiKey } : {}),
-    ...(options.baseUrl !== undefined ? { baseURL: options.baseUrl } : {}),
+    ...(options.apiKey !== undefined && { apiKey: options.apiKey }),
+    ...(options.baseUrl !== undefined && { baseURL: options.baseUrl }),
   });
   return createEmbedder({
     model: options.model,

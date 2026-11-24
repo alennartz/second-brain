@@ -131,10 +131,10 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
       tools: activeTools,
       customTools: (request.customTools ?? []).map(tool => ({
         name: tool.name, label: tool.label ?? tool.name, description: tool.description, parameters: tool.parameters,
-        ...(tool.promptSnippet ? { promptSnippet: tool.promptSnippet } : {}),
-        ...(tool.promptGuidelines ? { promptGuidelines: [...tool.promptGuidelines] } : {}),
-        ...(tool.annotations ? { annotations: tool.annotations } : {}),
-        ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+        ...(tool.promptSnippet && { promptSnippet: tool.promptSnippet }),
+        ...(tool.promptGuidelines && { promptGuidelines: [...tool.promptGuidelines] }),
+        ...(tool.annotations && { annotations: tool.annotations }),
+        ...(tool.outputSchema && { outputSchema: tool.outputSchema }),
         async execute(toolCallId, input, signal) {
           try {
             if (signal?.aborted) {throw new Error("Tool execution aborted");}
@@ -174,7 +174,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
           await session.prompt(text);
           await session.waitForIdle();
           const lastAssistantText = session.getLastAssistantText();
-          return { settled: true, aborted: execution.signal.aborted && !termination.requested, ...(lastAssistantText === undefined ? {} : { lastAssistantText }), toolResults: results };
+          return { settled: true, aborted: execution.signal.aborted && !termination.requested, ...(lastAssistantText !== undefined && { lastAssistantText }), toolResults: results };
         } finally {
           unsubscribe();
           const path = sessionManager.getSessionFile();

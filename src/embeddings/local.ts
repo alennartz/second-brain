@@ -249,7 +249,7 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
   const session = await ort.InferenceSession.create(join(modelDir, spec.modelFile), {
     executionProviders: ["cpu"],
     graphOptimizationLevel: "all",
-    ...(threads ? { intraOpNumThreads: threads } : {}),
+    ...(threads && { intraOpNumThreads: threads }),
   });
   const outputName = session.outputNames.includes("last_hidden_state")
     ? "last_hidden_state"

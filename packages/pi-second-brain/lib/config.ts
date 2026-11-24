@@ -57,11 +57,11 @@ export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
   return {
     dbPath: value.dbPath,
     embedding: {
-      ...(rawEmbedding?.baseUrl ? { baseUrl: rawEmbedding.baseUrl } : {}),
+      ...(rawEmbedding?.baseUrl && { baseUrl: rawEmbedding.baseUrl }),
       model: selected.model,
       dimensions: selected.dimensions,
-      ...(rawEmbedding?.apiKey ? { apiKey: rawEmbedding.apiKey } : {}),
-      ...(rawEmbedding?.cacheDir ? { cacheDir: expandHome(rawEmbedding.cacheDir) } : {}),
+      ...(rawEmbedding?.apiKey && { apiKey: rawEmbedding.apiKey }),
+      ...(rawEmbedding?.cacheDir && { cacheDir: expandHome(rawEmbedding.cacheDir) }),
     },
   };
 }

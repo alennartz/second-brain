@@ -33,25 +33,25 @@ function nodeWire(node: NodeRecord) {
   const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = node;
   return {
     ...fields,
-    ...(dreamAge === undefined ? {} : { dream_age: dreamAge }),
-    ...(createdAt === undefined ? {} : { created_at: createdAt }),
-    ...(updatedAt === undefined ? {} : { updated_at: updatedAt }),
-    ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }),
-    ...(citationCount === undefined ? {} : { citation_count: citationCount }),
-    ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }),
-    ...(accessCount === undefined ? {} : { access_count: accessCount }),
-    ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
+    ...(dreamAge !== undefined && { dream_age: dreamAge }),
+    ...(createdAt !== undefined && { created_at: createdAt }),
+    ...(updatedAt !== undefined && { updated_at: updatedAt }),
+    ...(freshnessAt !== undefined && { freshness_at: freshnessAt }),
+    ...(citationCount !== undefined && { citation_count: citationCount }),
+    ...(lastCitedAt !== undefined && { last_cited_at: lastCitedAt }),
+    ...(accessCount !== undefined && { access_count: accessCount }),
+    ...(lastAccessedAt !== undefined && { last_accessed_at: lastAccessedAt }),
   };
 }
 function edgeWire(edge: EdgeRecord) {
   const { edgeType, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = edge;
   return {
     ...fields,
-    ...(freshnessAt === undefined ? {} : { freshness_at: freshnessAt }),
-    ...(citationCount === undefined ? {} : { citation_count: citationCount }),
-    ...(lastCitedAt === undefined ? {} : { last_cited_at: lastCitedAt }),
-    ...(accessCount === undefined ? {} : { access_count: accessCount }),
-    ...(lastAccessedAt === undefined ? {} : { last_accessed_at: lastAccessedAt }),
+    ...(freshnessAt !== undefined && { freshness_at: freshnessAt }),
+    ...(citationCount !== undefined && { citation_count: citationCount }),
+    ...(lastCitedAt !== undefined && { last_cited_at: lastCitedAt }),
+    ...(accessCount !== undefined && { access_count: accessCount }),
+    ...(lastAccessedAt !== undefined && { last_accessed_at: lastAccessedAt }),
     table: edge.id.split(":")[0],
   };
 }
@@ -66,12 +66,12 @@ function unprocessedWire(record: IntakeChunkRecord) {
     content,
     source,
     hints,
-    ...(created_at ? { created_at } : {}),
-    ...(captured_at ? { captured_at } : {}),
-    ...(citation_count === undefined ? {} : { citation_count }),
-    ...(last_cited_at === undefined ? {} : { last_cited_at }),
-    ...(access_count === undefined ? {} : { access_count }),
-    ...(last_accessed_at === undefined ? {} : { last_accessed_at }),
+    ...(created_at && { created_at }),
+    ...(captured_at && { captured_at }),
+    ...(citation_count !== undefined && { citation_count }),
+    ...(last_cited_at !== undefined && { last_cited_at }),
+    ...(access_count !== undefined && { access_count }),
+    ...(last_accessed_at !== undefined && { last_accessed_at }),
     unprocessed: true,
   };
 }

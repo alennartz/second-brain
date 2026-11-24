@@ -48,7 +48,7 @@ async function withStorage<T>(
     dbPath: join(root, "brain.surreal"),
     embeddingDimensions: 3,
     embedder,
-    ...(clock ? { clock } : {}),
+    ...(clock && { clock }),
     ...options,
   };
   let storage: Storage | undefined;

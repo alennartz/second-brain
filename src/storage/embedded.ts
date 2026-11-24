@@ -43,16 +43,16 @@ function node(row: Row): NodeRecord {
  return {
   ...rest,
   id: String(id),
-  ...(kind === undefined ? {} : { table: kind, kind }),
+  ...(kind !== undefined && { table: kind, kind }),
   dreamAge: dream_age ?? 0,
-  ...(Array.isArray(evidence) ? { evidence: evidence.map(String) } : {}),
-  ...(created_at ? { createdAt: created_at } : {}),
-  ...(updated_at ? { updatedAt: updated_at } : {}),
-  ...(freshness_at ? { freshnessAt: freshness_at } : {}),
-  ...(!nullish(citation_count) ? { citationCount: citation_count } : {}),
-  ...(!nullish(last_cited_at) ? { lastCitedAt: last_cited_at } : {}),
-  ...(!nullish(access_count) ? { accessCount: access_count } : {}),
-  ...(!nullish(last_accessed_at) ? { lastAccessedAt: last_accessed_at } : {}),
+  ...(Array.isArray(evidence) && { evidence: evidence.map(String) }),
+  ...(created_at && { createdAt: created_at }),
+  ...(updated_at && { updatedAt: updated_at }),
+  ...(freshness_at && { freshnessAt: freshness_at }),
+  ...(!nullish(citation_count) && { citationCount: citation_count }),
+  ...(!nullish(last_cited_at) && { lastCitedAt: last_cited_at }),
+  ...(!nullish(access_count) && { accessCount: access_count }),
+  ...(!nullish(last_accessed_at) && { lastAccessedAt: last_accessed_at }),
  };
 }
 function edge(row: Row): EdgeRecord {
@@ -61,12 +61,12 @@ function edge(row: Row): EdgeRecord {
   from: row.in,
   to: row.out,
   edgeType: row.id.split(":")[0],
-  ...(!nullish(row.context) ? { context: row.context } : {}),
-  ...(!nullish(row.freshness_at) ? { freshnessAt: row.freshness_at } : {}),
-  ...(!nullish(row.citation_count) ? { citationCount: row.citation_count } : {}),
-  ...(!nullish(row.last_cited_at) ? { lastCitedAt: row.last_cited_at } : {}),
-  ...(!nullish(row.access_count) ? { accessCount: row.access_count } : {}),
-  ...(!nullish(row.last_accessed_at) ? { lastAccessedAt: row.last_accessed_at } : {}),
+  ...(!nullish(row.context) && { context: row.context }),
+  ...(!nullish(row.freshness_at) && { freshnessAt: row.freshness_at }),
+  ...(!nullish(row.citation_count) && { citationCount: row.citation_count }),
+  ...(!nullish(row.last_cited_at) && { lastCitedAt: row.last_cited_at }),
+  ...(!nullish(row.access_count) && { accessCount: row.access_count }),
+  ...(!nullish(row.last_accessed_at) && { lastAccessedAt: row.last_accessed_at }),
  };
 }
 const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
@@ -102,10 +102,10 @@ function chunk(row: Row): IntakeChunkRecord {
   attempt_count,
   created_at,
   updated_at,
-  ...(!nullish(citation_count) ? { citation_count } : {}),
-  ...(!nullish(last_cited_at) ? { last_cited_at } : {}),
-  ...(!nullish(access_count) ? { access_count } : {}),
-  ...(!nullish(last_accessed_at) ? { last_accessed_at } : {}),
+  ...(!nullish(citation_count) && { citation_count }),
+  ...(!nullish(last_cited_at) && { last_cited_at }),
+  ...(!nullish(access_count) && { access_count }),
+  ...(!nullish(last_accessed_at) && { last_accessed_at }),
   state: paused ? "paused" : state,
   next_attempt_at: next_attempt_at ?? null,
   lease_token: lease_token ?? null,
@@ -124,12 +124,12 @@ const evidence = (r: Row): UnprocessedEvidence => ({
  content: r.content,
  source: r.source,
  hints: r.hints,
- ...(!nullish(r.created_at) ? { created_at: r.created_at } : {}),
- ...(!nullish(r.captured_at) ? { captured_at: r.captured_at } : {}),
- ...(!nullish(r.citation_count) ? { citation_count: r.citation_count } : {}),
- ...(!nullish(r.last_cited_at) ? { last_cited_at: r.last_cited_at } : {}),
- ...(!nullish(r.access_count) ? { access_count: r.access_count } : {}),
- ...(!nullish(r.last_accessed_at) ? { last_accessed_at: r.last_accessed_at } : {}),
+ ...(!nullish(r.created_at) && { created_at: r.created_at }),
+ ...(!nullish(r.captured_at) && { captured_at: r.captured_at }),
+ ...(!nullish(r.citation_count) && { citation_count: r.citation_count }),
+ ...(!nullish(r.last_cited_at) && { last_cited_at: r.last_cited_at }),
+ ...(!nullish(r.access_count) && { access_count: r.access_count }),
+ ...(!nullish(r.last_accessed_at) && { last_accessed_at: r.last_accessed_at }),
 });
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
@@ -173,7 +173,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const { kind, ...fields } = input;
    const timestamp = new Date(now());
    const embedding = kind === "entity" ? [...await options.embedder.embed(embeddingText(input))] : undefined;
-   const record = node(await create(kind, { ...fields, ...(kind === "note" ? { source: input.source ?? "api" } : {}), ...(embedding ? { embedding } : {}), dream_age: 0, created_at: timestamp, updated_at: timestamp, freshness_at: context?.freshnessAt ?? timestamp.toISOString() }));
+   const record = node(await create(kind, { ...fields, ...(kind === "note" && { source: input.source ?? "api" }), ...(embedding && { embedding }), dream_age: 0, created_at: timestamp, updated_at: timestamp, freshness_at: context?.freshnessAt ?? timestamp.toISOString() }));
    if (kind === "note") {await writeNoteChunks(record.id, input, timestamp);}
    return record;
   };
@@ -267,7 +267,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     table(input.edgeType);
     const endpoints = await Promise.all([get(input.fromId), get(input.toId)]);
     const freshness = context?.freshnessAt ?? maxTimestamp(endpoints.map(endpoint => endpoint?.freshness_at)) ?? now();
-    const fields = { ...(input.context !== undefined ? { context: input.context } : {}), freshness_at: freshness };
+    const fields = { ...(input.context !== undefined && { context: input.context }), freshness_at: freshness };
     return edge((await query(`RELATE $from->${input.edgeType}->$to CONTENT $fields RETURN AFTER`, { from: rid(input.fromId), to: rid(input.toId), fields }))[0]);
    },
    async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; }, deleteEdge: remove,
@@ -283,7 +283,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const lastCitedAt = maxTimestamp([old.last_cited_at, fields.lastCitedAt]);
     const accessCount = fields.accessCount ?? old.access_count;
     const lastAccessedAt = maxTimestamp([old.last_accessed_at, fields.lastAccessedAt]);
-    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(!nullish(citationCount) ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}), ...(!nullish(accessCount) ? { access_count: accessCount } : {}), ...(lastAccessedAt ? { last_accessed_at: lastAccessedAt } : {}) };
+    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined && { context: old.context }), freshness_at: freshness, ...(!nullish(citationCount) && { citation_count: citationCount }), ...(lastCitedAt && { last_cited_at: lastCitedAt }), ...(!nullish(accessCount) && { access_count: accessCount }), ...(lastAccessedAt && { last_accessed_at: lastAccessedAt }) };
     if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
      const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0];
      await remove(id); return edge(created);

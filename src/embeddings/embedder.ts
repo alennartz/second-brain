@@ -16,7 +16,7 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
   const embedBatch = async (texts: ReadonlyArray<string>, signal?: AbortSignal): Promise<ReadonlyArray<ReadonlyArray<number>>> => {
     signal?.throwIfAborted();
     if (!texts.length) {return [];}
-    const vectors = await options.provider.embed({ model: options.model, dimensions: options.dimensions, texts, ...(signal ? { signal } : {}) });
+    const vectors = await options.provider.embed({ model: options.model, dimensions: options.dimensions, texts, ...(signal && { signal }) });
     signal?.throwIfAborted();
     if (vectors.length !== texts.length || vectors.some(vector => vector.length !== options.dimensions || vector.some(value => !Number.isFinite(value)))) {
       throw new Error("Invalid embedding vectors: count, dimensions, or finite values");
@@ -28,7 +28,7 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
   return {
     embedBatch,
     async embed(text, signal) { return (await embedBatch([text], signal))[0]; },
-    ...(close ? { close: () => close() } : {}),
+    ...(close && { close: () => close() }),
   };
 }
 

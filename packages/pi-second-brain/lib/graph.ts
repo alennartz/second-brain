@@ -3,7 +3,7 @@ import type { Schema, Static } from "@earendil-works/pi-schema";
 import { check, exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput, recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput } from './schemas.ts';
 import type { StoreNodeInput } from './schemas.ts';
 import type { EdgeId, EdgeRecord, NewNode, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
-import type { MutationContext, Storage, StorageTransaction } from "../../../src/storage/storage.ts";
+import type { EdgeUpdateFields, MutationContext, Storage, StorageTransaction } from "../../../src/storage/storage.ts";
 import { recordAccessBestEffort } from "../../../src/storage/access.ts";
 
 export type EditableNodeField = "name" | "type" | "description" | "content" | "source" | "summary";
@@ -65,7 +65,7 @@ function embedEdges(id: NodeId, edges: ReadonlyArray<EdgeRecord>): Pick<NodeView
   const inbound: Array<EmbeddedEdge> = [];
   const outbound: Array<EmbeddedEdge> = [];
   for (const edge of edges) {
-    const fields = { ...(edge.accessCount === undefined ? {} : { accessCount: edge.accessCount }), ...(edge.lastAccessedAt === undefined ? {} : { lastAccessedAt: edge.lastAccessedAt }) };
+    const fields = { ...(edge.accessCount !== undefined && { accessCount: edge.accessCount }), ...(edge.lastAccessedAt !== undefined && { lastAccessedAt: edge.lastAccessedAt }) };
     if (edge.to === id) {inbound.push({ id: edge.id, other: edge.from, edgeType: edge.edgeType, ...fields });}
     if (edge.from === id) {outbound.push({ id: edge.id, other: edge.to, edgeType: edge.edgeType, ...fields });}
   }
@@ -77,17 +77,17 @@ function projectNode(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeVi
   const { id, content, summary, evidence, name, type, description, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
   return {
     id,
-    ...(content === undefined ? {} : { content }),
-    ...(summary === undefined ? {} : { summary }),
-    ...(evidence === undefined ? {} : { evidence }),
-    ...(name === undefined ? {} : { name }),
-    ...(type === undefined ? {} : { type }),
-    ...(description === undefined ? {} : { description }),
-    ...(freshnessAt === undefined ? {} : { freshnessAt }),
-    ...(citationCount === undefined ? {} : { citationCount }),
-    ...(lastCitedAt === undefined ? {} : { lastCitedAt }),
-    ...(accessCount === undefined ? {} : { accessCount }),
-    ...(lastAccessedAt === undefined ? {} : { lastAccessedAt }),
+    ...(content !== undefined && { content }),
+    ...(summary !== undefined && { summary }),
+    ...(evidence !== undefined && { evidence }),
+    ...(name !== undefined && { name }),
+    ...(type !== undefined && { type }),
+    ...(description !== undefined && { description }),
+    ...(freshnessAt !== undefined && { freshnessAt }),
+    ...(citationCount !== undefined && { citationCount }),
+    ...(lastCitedAt !== undefined && { lastCitedAt }),
+    ...(accessCount !== undefined && { accessCount }),
+    ...(lastAccessedAt !== undefined && { lastAccessedAt }),
     ...embedEdges(id, edges),
   };
 }
@@ -97,13 +97,13 @@ function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>):
   const { id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
   return {
     id,
-    ...(summary === undefined ? {} : { summary }),
-    ...(evidence === undefined ? {} : { evidence }),
-    ...(freshnessAt === undefined ? {} : { freshnessAt }),
-    ...(citationCount === undefined ? {} : { citationCount }),
-    ...(lastCitedAt === undefined ? {} : { lastCitedAt }),
-    ...(accessCount === undefined ? {} : { accessCount }),
-    ...(lastAccessedAt === undefined ? {} : { lastAccessedAt }),
+    ...(summary !== undefined && { summary }),
+    ...(evidence !== undefined && { evidence }),
+    ...(freshnessAt !== undefined && { freshnessAt }),
+    ...(citationCount !== undefined && { citationCount }),
+    ...(lastCitedAt !== undefined && { lastCitedAt }),
+    ...(accessCount !== undefined && { accessCount }),
+    ...(lastAccessedAt !== undefined && { lastAccessedAt }),
     ...embedEdges(id, edges),
   };
 }
@@ -161,8 +161,8 @@ export async function storeNode(storage: Storage, input: StoreNodeInput, context
   const { kind, ...fields } = input;
   validateFields({ id: kind + ":new" }, fields);
   const node: NewNode = kind === "entity"
-    ? { kind, name: requiredText(fields.name), type: requiredText(fields.type), ...(fields.description === undefined ? {} : { description: fields.description }) }
-    : { kind, content: requiredText(fields.content), ...(fields.source === undefined ? {} : { source: fields.source }), ...(fields.summary === undefined ? {} : { summary: fields.summary }) };
+    ? { kind, name: requiredText(fields.name), type: requiredText(fields.type), ...(fields.description !== undefined && { description: fields.description }) }
+    : { kind, content: requiredText(fields.content), ...(fields.source !== undefined && { source: fields.source }), ...(fields.summary !== undefined && { summary: fields.summary }) };
   return projectNode(await storage.withTransaction(tx => tx.createNode(node, context)), []);
 }
 
@@ -220,11 +220,11 @@ export async function getEvidence(storage: Storage, input: { ids: ReadonlyArray<
       source: record.source,
       hints: [...record.hints],
       state: record.state,
-      ...(record.captured_at ? { captured_at: record.captured_at } : {}),
-      ...(record.citation_count === undefined ? {} : { citation_count: record.citation_count }),
-      ...(record.last_cited_at === undefined ? {} : { last_cited_at: record.last_cited_at }),
-      ...(record.access_count === undefined ? {} : { access_count: record.access_count }),
-      ...(record.last_accessed_at === undefined ? {} : { last_accessed_at: record.last_accessed_at }),
+      ...(record.captured_at && { captured_at: record.captured_at }),
+      ...(record.citation_count !== undefined && { citation_count: record.citation_count }),
+      ...(record.last_cited_at !== undefined && { last_cited_at: record.last_cited_at }),
+      ...(record.access_count !== undefined && { access_count: record.access_count }),
+      ...(record.last_accessed_at !== undefined && { last_accessed_at: record.last_accessed_at }),
     }))
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   return { chunks };
@@ -244,12 +244,12 @@ export async function searchMemory(storage: Storage, input: { query: string; lim
     content,
     source,
     hints: [...hints],
-    ...(created_at ? { created_at } : {}),
-    ...(captured_at ? { captured_at } : {}),
-    ...(citation_count === undefined ? {} : { citation_count }),
-    ...(last_cited_at === undefined ? {} : { last_cited_at }),
-    ...(access_count === undefined ? {} : { access_count }),
-    ...(last_accessed_at === undefined ? {} : { last_accessed_at }),
+    ...(created_at && { created_at }),
+    ...(captured_at && { captured_at }),
+    ...(citation_count !== undefined && { citation_count }),
+    ...(last_cited_at !== undefined && { last_cited_at }),
+    ...(access_count !== undefined && { access_count }),
+    ...(last_accessed_at !== undefined && { last_accessed_at }),
   }));
   return {
     ...graphView(found, await storage.getEdgesForNodes(found.map(node => node.id))),
@@ -333,7 +333,13 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
         const edgeLastCitedAt = maxTimestamp([previous.lastCitedAt, edge.lastCitedAt]);
         const edgeAccessCount = (previous.accessCount ?? 0) + (edge.accessCount ?? 0);
         const edgeLastAccessedAt = maxTimestamp([previous.lastAccessedAt, edge.lastAccessedAt]);
-        const fields = { ...(context ? { context } : {}), ...(edgeFreshness ? { freshnessAt: edgeFreshness } : {}), ...(edgeCitationCount ? { citationCount: edgeCitationCount } : {}), ...(edgeLastCitedAt ? { lastCitedAt: edgeLastCitedAt } : {}), ...(edgeAccessCount ? { accessCount: edgeAccessCount } : {}), ...(edgeLastAccessedAt ? { lastAccessedAt: edgeLastAccessedAt } : {}) };
+        const fields: EdgeUpdateFields = {};
+        if (context) {fields.context = context;}
+        if (edgeFreshness) {fields.freshnessAt = edgeFreshness;}
+        if (edgeCitationCount) {fields.citationCount = edgeCitationCount;}
+        if (edgeLastCitedAt) {fields.lastCitedAt = edgeLastCitedAt;}
+        if (edgeAccessCount) {fields.accessCount = edgeAccessCount;}
+        if (edgeLastAccessedAt) {fields.lastAccessedAt = edgeLastAccessedAt;}
         if (Object.keys(fields).length) { await tx.updateEdgeFields(previous.id, fields); relationships.set(key, { ...previous, ...fields }); }
         await tx.deleteEdge(edge.id);
         continue;
@@ -342,7 +348,11 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
       if (from !== edge.from || to !== edge.to) {retained = requireWritten(await tx.updateEdgeFields(edge.id, { in: from, out: to }), edge.id);}
       relationships.set(key, retained);
     }
-    const survivorFields = { ...(input.survivorFields ?? {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
+    const survivorFields: NodeFields = { ...(input.survivorFields ?? {}) };
+    if (citationCount) {survivorFields.citationCount = citationCount;}
+    if (lastCitedAt) {survivorFields.lastCitedAt = lastCitedAt;}
+    if (accessCount) {survivorFields.accessCount = accessCount;}
+    if (lastAccessedAt) {survivorFields.lastAccessedAt = lastAccessedAt;}
     const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? requireWritten(await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined), survivor.id) : survivor;
     for (const id of input.loserIds) {await tx.deleteNode(id);}
     return { survivor: projectNode(updated, await tx.getEdgesForNodes([survivor.id])), removedIds: input.loserIds };
@@ -362,7 +372,13 @@ export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; 
     const lastCitedAt = maxTimestamp([survivor.lastCitedAt, ...losers.map(edge => edge.lastCitedAt)]);
     const accessCount = [survivor, ...losers].reduce((total, edge) => total + (edge.accessCount ?? 0), 0);
     const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, ...losers.map(edge => edge.lastAccessedAt)]);
-    const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
+    const fields: EdgeUpdateFields = {};
+    if (context) {fields.context = context;}
+    if (freshnessAt) {fields.freshnessAt = freshnessAt;}
+    if (citationCount) {fields.citationCount = citationCount;}
+    if (lastCitedAt) {fields.lastCitedAt = lastCitedAt;}
+    if (accessCount) {fields.accessCount = accessCount;}
+    if (lastAccessedAt) {fields.lastAccessedAt = lastAccessedAt;}
     const updated = Object.keys(fields).length ? requireWritten(await tx.updateEdgeFields(survivor.id, fields), survivor.id) : survivor;
     for (const edge of losers) {await tx.deleteEdge(edge.id);}
     return { survivor: updated, removedIds: input.loserIds };
@@ -395,7 +411,13 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
         const lastCitedAt = maxTimestamp([survivor.lastCitedAt, edge.lastCitedAt]);
         const accessCount = (survivor.accessCount ?? 0) + (edge.accessCount ?? 0);
         const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, edge.lastAccessedAt]);
-        const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
+        const fields: EdgeUpdateFields = {};
+        if (context) {fields.context = context;}
+        if (freshnessAt) {fields.freshnessAt = freshnessAt;}
+        if (citationCount) {fields.citationCount = citationCount;}
+        if (lastCitedAt) {fields.lastCitedAt = lastCitedAt;}
+        if (accessCount) {fields.accessCount = accessCount;}
+        if (lastAccessedAt) {fields.lastAccessedAt = lastAccessedAt;}
         if (Object.keys(fields).length) {await tx.updateEdgeFields(survivor.id, fields);}
         await tx.deleteEdge(edge.id);
         merged++;

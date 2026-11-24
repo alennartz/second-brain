@@ -384,7 +384,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
       get(object, key) {
         const value = Reflect.get(object, key);
         if (typeof value !== "function") {return value;}
-        return (...args: Array<unknown>) => { signal.throwIfAborted(); return value.apply(object, args); };
+        return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(object, args); };
       },
     });
   }
@@ -398,7 +398,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
       });}
       const value: unknown = Reflect.get(target, key);
       if (typeof value !== "function") {return value;}
-      return (...args: Array<unknown>) => { signal.throwIfAborted(); return value.apply(target, args); };
+      return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(target, args); };
     },
   });
 }

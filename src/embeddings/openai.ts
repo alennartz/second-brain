@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import type OpenAI from "openai";
 import type { EmbeddingProvider } from "./embedder.ts";
 
 export function createOpenAIEmbeddingProvider(client: OpenAI): EmbeddingProvider {

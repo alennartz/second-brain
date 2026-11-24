@@ -8,7 +8,7 @@ export type DreamCycleResult = {
   connection: "completed" | "skipped" | "failed";
   errors: ReadonlyArray<string>;
 };
-export type DreamRecord = import("./workflows").DreamNodeRecord & { dreamAge: number };
+export type DreamRecord = DreamNodeRecord & { dreamAge: number };
 export interface DreamQueue {
   countNodes(): Promise<number>;
   selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<ReadonlyArray<DreamRecord>>;

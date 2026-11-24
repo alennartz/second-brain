@@ -9,6 +9,7 @@ import {
   normalizeLocalEmbeddingModel,
 } from "../core/config.ts";
 import type { EmbeddingProvider } from "./embedder.ts";
+import type { Tensor } from "onnxruntime-node";
 
 export {
   defaultEmbeddingCacheDir,
@@ -243,7 +244,7 @@ const defaultLocalModelLoader: LocalModelLoader = async (spec, { cacheDir, threa
         const shape = [batch.batchSize, batch.seqLen];
         const inputIds = new ort.Tensor("int64", batch.inputIds, shape);
         const attentionMask = new ort.Tensor("int64", batch.attentionMask, shape);
-        let outputs: Record<string, import("onnxruntime-node").Tensor> | undefined;
+        let outputs: Record<string, Tensor> | undefined;
         try {
           outputs = await session.run({ input_ids: inputIds, attention_mask: attentionMask });
         } finally {

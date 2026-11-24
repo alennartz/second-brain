@@ -22,7 +22,7 @@ export default function (pi: ExtensionAPI) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.storeNode(params);
       if (!check(storeNodeOutput, structuredContent)) {throw new Error("Invalid memory_store_node output");}
-      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent, details: structuredContent };
     },
   }));
 }

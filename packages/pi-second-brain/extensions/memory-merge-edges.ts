@@ -21,7 +21,7 @@ export default function (pi: ExtensionAPI) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.mergeEdges(params);
       if (!check(mergeEdgesOutput, structuredContent)) {throw new Error("Invalid memory_merge_edges output");}
-      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent, details: structuredContent };
     },
   }));
 }

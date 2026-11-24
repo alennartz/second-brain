@@ -20,7 +20,7 @@ export default function (pi: ExtensionAPI) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.exploreGraph(params);
       if (!check(exploreGraphOutput, structuredContent)) {throw new Error("Invalid memory_explore output");}
-      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent, details: structuredContent };
     },
   }));
 }

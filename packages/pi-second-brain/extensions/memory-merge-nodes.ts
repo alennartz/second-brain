@@ -22,7 +22,7 @@ export default function (pi: ExtensionAPI) {
       const knowledge = await scopedKnowledge(signal);
       const structuredContent = await knowledge.mergeNodes(params);
       if (!check(mergeNodesOutput, structuredContent)) {throw new Error("Invalid memory_merge_nodes output");}
-      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent: structuredContent as never, details: structuredContent };
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent, details: structuredContent };
     },
   }));
 }

@@ -8,7 +8,6 @@ export default defineConfig({
 	rules: {
 		'@nkzw/no-instanceof': 'off',
 		'import/no-namespace': 'off',
-		'no-console': 'off',
 		'no-unused-vars': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-chained-type-assertions': 'off',

@@ -1,18 +1,29 @@
 import { Surreal, RecordId, StringRecordId } from "surrealdb";
+import type { SurrealQueryable } from "surrealdb";
 import { createNodeEngines } from "@surrealdb/node";
 import { createHash, randomUUID } from "node:crypto";
 import type { Embedder } from "../embeddings/embedder.ts";
-import type { EdgeUpdateFields, MutationContext, Storage } from "./storage.ts";
+import type { EdgeUpdateFields, MutationContext, Storage, UnlinkedCooccurrenceCandidate } from "./storage.ts";
 import { assertTimestamp, maxTimestamp } from "../core/timestamps.ts";
 import { InvalidInputError } from '../core/types.ts';
 import type { Json } from '../core/json.ts';
-import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, NodeId, IntakeChunkState, UnprocessedEvidence } from '../core/types.ts';
+import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, NodeId, IntakeChunkState, UnprocessedEvidence, IntakeQueueError, StuckIntake, Timestamp } from '../core/types.ts';
 import { schema, vectorSchema } from "./schema.ts";
 import { splitIntoChunks } from "../core/chunking.ts";
 export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }
 /** A value the adapter sends to the driver: JSON plus the codec values SurrealDB encodes. */
 type BindingValue = Json | Date | RecordId | StringRecordId | undefined | ReadonlyArray<BindingValue> | { [key: string]: BindingValue };
 type Vars = { [key: string]: BindingValue };
+/** A driver value after normalization: codec values become JSON text, other values keep their shape. */
+type Stored<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Stored<T[K]> } : T;
+/** A decoded record the normalizer maps: the codec vocabulary, keyed by column name. */
+type CodecRecord = { [key: string]: BindingValue };
+/** A driver record ID: a table, an ID part, and the text the normalizer renders from it. */
+interface DriverRecordId { readonly table: { readonly name: string }; toString(): string }
+/** One table `INFO FOR DB` defines; the adapter reads only the presence of its name. */
+type TableDefinition = { readonly name?: string; readonly type?: string };
+/** The database summary `INFO FOR DB` returns: the table definitions the adapter probes. */
+type DatabaseInfo = { readonly tables?: Record<string, TableDefinition> };
 /** One stored row: the columns this adapter reads, as the schema declares them per table. */
 interface Row {
  id: string; in: string; out: string; context: string; freshness_at: string; created_at: string; updated_at: string;
@@ -32,12 +43,30 @@ const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
 function nullish<T>(value: T | null | undefined): value is null | undefined { return value === null || value === undefined; }
-function isRecordId(value: unknown): boolean { if (!value || typeof value !== "object") {return false;} const candidate = value as { table?: { name?: unknown } }; return typeof candidate.table?.name === "string" && "id" in value; }
-function isDate(value: unknown): boolean { return Object.prototype.toString.call(value) === "[object Date]"; }
-function plain(value: any): any { if (nullish(value)) {return null;} if (isRecordId(value)) {return value.toString();} if (isDate(value)) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
+function isRecordId(value: unknown): value is DriverRecordId { if (!value || typeof value !== "object" || !("table" in value)) {return false;} const { table } = value; return typeof table === "object" && table !== null && "name" in table && typeof table.name === "string" && "id" in value; }
+function isDate(value: unknown): value is Date { return Object.prototype.toString.call(value) === "[object Date]"; }
+function isList(value: unknown): value is ReadonlyArray<unknown> { return Array.isArray(value); }
+function isIsoStringable(value: unknown): value is { toISOString(): string } { return typeof value === "object" && value !== null && "toISOString" in value && typeof value.toISOString === "function"; }
+function isCodecRecord(value: unknown): value is CodecRecord { return typeof value === "object" && value !== null; }
+function isScalar(value: unknown): value is string | number | boolean { return typeof value === "string" || typeof value === "number" || typeof value === "boolean"; }
+/** A list column as the row declares it: the driver omits the column on older records. */
+function listColumn<T>(value: ReadonlyArray<T> | undefined): ReadonlyArray<T> { return value ?? []; }
+/** Map the codec values a driver decodes to JSON: nullish becomes null, record IDs and dates become text, records and lists recurse. */
+function normalize(value: unknown): BindingValue {
+ if (nullish(value)) {return null;}
+ if (isRecordId(value)) {return value.toString();}
+ if (isDate(value)) {return value.toISOString();}
+ if (isList(value)) {return value.map(normalize);}
+ if (isIsoStringable(value)) {return value.toISOString();}
+ if (isCodecRecord(value)) {return Object.fromEntries(Object.entries(value).map(([key,entry]) => [key,normalize(entry)]));}
+ return isScalar(value) ? value : null;
+}
+function plain(value: null | undefined): null;
+function plain<T>(value: T): Stored<T>;
+function plain(value: unknown): BindingValue { return normalize(value); }
 function isTransactionConflict(error: unknown): boolean {
- const details = error && typeof error === "object" ? (error as { details?: unknown }).details : undefined;
- return !!details && typeof details === "object" && (details as { kind?: unknown }).kind === "TransactionConflict";
+ const details = error && typeof error === "object" && "details" in error ? error.details : undefined;
+ return !!details && typeof details === "object" && "kind" in details && details.kind === "TransactionConflict";
 }
 async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise<T> {
  for (let attempt = 0; attempt <= 8; attempt++) {
@@ -159,16 +188,16 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const now = () => clock().toISOString();
  const noteChunkChars = options.noteChunkChars ?? NOTE_CHUNK_CHARS_DEFAULT;
  if (!Number.isInteger(noteChunkChars) || noteChunkChars <= 0) {throw new Error("Invalid note chunk chars");}
- const scope = (driver: any) => {
-  const query = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await driver.query(sql, vars))[0] ?? []);
+ const scope = (driver: SurrealQueryable) => {
+  const query = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await driver.query<[Array<Row>]>(sql, vars))[0] ?? []);
+  const info = async (): Promise<DatabaseInfo> => plain((await driver.query<[DatabaseInfo]>("INFO FOR DB"))[0]);
   const rows = async (name: string): Promise<Array<Row>> => {
    table(name);
-   const info: any = plain((await driver.query("INFO FOR DB"))[0]);
-   if (!(name in (info.tables ?? {}))) {return [];}
+   if (!(name in ((await info()).tables ?? {}))) {return [];}
    return query(`SELECT * FROM ${name}`);
   };
   const get = async (id: string) => (await query("SELECT * FROM $id", { id: rid(id) }))[0];
-  const relationTables = async (): Promise<Array<string>> => { const info: any = plain((await driver.query("INFO FOR DB"))[0]); return Object.keys(info.tables ?? {}).filter(name => !nodeTables.has(name)); };
+  const relationTables = async (): Promise<Array<string>> => Object.keys((await info()).tables ?? {}).filter(name => !nodeTables.has(name));
   const merge = async (id: string, fields: Vars) => (await query("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields }))[0];
   const remove = async (id: string) => { await query("DELETE $id", { id: rid(id) }); };
   const allEdges = async () => (await Promise.all((await relationTables()).map(rows))).flat().filter(r => r.in && r.out);
@@ -245,7 +274,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   // with reciprocal rank fusion in one query, then surfaces one row per note scored by its best chunk.
   const searchNoteHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const candidates = Math.max(limit * 3, 12);
-   const results: Array<Row> = plain(await driver.query(
+   const results = plain(await driver.query<[unknown, unknown, unknown, Array<Row>]>(
     `LET $vs = SELECT id, note_id FROM note_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
      LET $ft = SELECT id, note_id, search::score(1) AS score FROM note_chunk WHERE content @1@ $text ORDER BY score DESC LIMIT ${candidates};
      LET $fused = search::rrf([$vs, $ft], ${candidates}, 60);
@@ -356,18 +385,19 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
       limit,
     ).map(node);
    },
-   async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string,any>(); for (const a of refs) { for (const b of refs) { if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; if (!pair.sharedNoteIds.includes(a.in)) { pair.sharedNoteIds.push(a.in); } pairs.set(key,pair); } } } return [...pairs.values()].slice(0,limit); },
+   async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string, UnlinkedCooccurrenceCandidate>(); for (const a of refs) { for (const b of refs) { if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; pairs.set(key, pair.sharedNoteIds.includes(a.in) ? pair : { ...pair, sharedNoteIds: [...pair.sharedNoteIds, a.in] }); } } } return [...pairs.values()].slice(0,limit); },
    async getIntakeChunks(ids: ReadonlyArray<string>) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r)); },
    async claimIntakeBatch(worker: string, maxChars: number, leaseSeconds: number) { const records = (await rows("intake_chunk")).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.chunk_index-b.chunk_index); if (maxChars < 0) {return undefined;} const current = now(); const eligible = (r: Row) => !r.paused && (r.state === "ready" || (r.state === "retry_wait" && (!r.next_attempt_at || r.next_attempt_at <= current)) || (r.state === "leased" && r.lease_expires_at <= current)); const pending = (r: Row) => r.state !== "processed"; const intakeBlocked = (intakeId: string) => records.some(row => row.intake_id === intakeId && (row.paused === true || (row.state === "leased" && row.lease_expires_at > current))); const head = records.find(r => !intakeBlocked(r.intake_id) && eligible(r) && !records.some(p => p.intake_id === r.intake_id && p.chunk_index < r.chunk_index && pending(p) && !eligible(p))); if (!head) {return undefined;} const chosen: Array<Row> = []; let size = 0; for (const r of records.filter(r => r.intake_id === head.intake_id).sort((a,b) => a.chunk_index-b.chunk_index)) { if (!pending(r)) {continue;} if (!eligible(r) || (chosen.length && size+r.content.length > maxChars)) {break;} chosen.push(r); size += r.content.length; } const token = randomUUID(); const updated = []; for (const r of chosen) { const row = await merge(r.id, { state: "leased", worker_id: worker, lease_token: token, lease_expires_at: new Date(clock().getTime()+leaseSeconds*1000), updated_at: new Date(now()) }); if (row) {updated.push(chunk(row));} } return updated.length ? { lease_token: token, intake_id: head.intake_id, chunks: updated } : undefined; },
    async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
-   async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
+   async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...listColumn(note.evidence), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
    async releaseIntakeBatch(token: string, error: string, next?: string) { for (const r of await owned(token)) { const paused = r.paused === true; await merge(r.id,{ state: paused ? "paused" : "retry_wait", updated_at: new Date(now()), last_error: error, next_attempt_at: paused ? undefined : (next ? new Date(next) : new Date(now())), attempt_count: (r.attempt_count ?? 0) + 1, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); } },
    async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Vars = {}; Object.assign(fields, { paused, updated_at: new Date(now()) }); if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
    async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) {await remove(r.id);} return list.length; },
-   async intakeQueueSnapshot() { const list = (await rows("intake_chunk")).map(chunk); const count = (state: string) => list.filter(r => r.state === state).length; const errors = new Map<string,any>(); const stuck = new Map<string,any>();
+   async intakeQueueSnapshot() { const list = (await rows("intake_chunk")).map(chunk); const count = (state: string) => list.filter(r => r.state === state).length; const errors = new Map<string, IntakeQueueError>(); const stuck = new Map<string, StuckIntake>();
     for (const r of list) {
-     if (r.last_error && (!errors.has(r.intake_id) || (r.updated_at ?? now()) >= errors.get(r.intake_id).at)) {errors.set(r.intake_id,{ intake_id: r.intake_id, error: r.last_error, at: r.updated_at ?? now() });}
-     if (["retry_wait", "paused"].includes(r.state)) { const previous = stuck.get(r.intake_id); stuck.set(r.intake_id,{ intake_id: r.intake_id, state: r.state, attempt_count: Math.max(previous?.attempt_count ?? 0,r.attempt_count), last_error: r.last_error, since: [previous?.since, r.updated_at ?? now()].filter(Boolean).sort((a, b) => String(a).localeCompare(String(b)))[0] }); }
+     const previousError = errors.get(r.intake_id);
+     if (r.last_error && (!previousError || (r.updated_at ?? now()) >= previousError.at)) {errors.set(r.intake_id,{ intake_id: r.intake_id, error: r.last_error, at: r.updated_at ?? now() });}
+     if (["retry_wait", "paused"].includes(r.state)) { const previous = stuck.get(r.intake_id); stuck.set(r.intake_id,{ intake_id: r.intake_id, state: r.state, attempt_count: Math.max(previous?.attempt_count ?? 0,r.attempt_count), last_error: r.last_error, since: [previous?.since, r.updated_at ?? now()].filter((value): value is Timestamp => !!value).sort((a, b) => String(a).localeCompare(String(b)))[0] }); }
     }
     const oldest = (state: string, field: "created_at" | "next_attempt_at") => list.filter(r => r.state === state).map(r => r[field]).filter((v): v is string => !!v).sort((a, b) => String(a).localeCompare(String(b)))[0] ?? null;
     return { ready: count("ready"), leased: count("leased"), retry_wait: count("retry_wait"), paused: count("paused"), processed: count("processed"), oldest_ready_at: oldest("ready","created_at"), oldest_retry_at: oldest("retry_wait","next_attempt_at"), worker_count: 0, active_leases: new Set(list.filter(r => r.state === "leased" && r.lease_expires_at && r.lease_expires_at > now()).map(r => r.lease_token)).size, stuck_intakes: [...stuck.values()].sort((a,b) => a.since.localeCompare(b.since)), recent_errors: [...errors.values()].sort((a,b) => a.at.localeCompare(b.at)).slice(-20) }; },
@@ -407,7 +437,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  type TransactionScope = typeof base;
  // Queue and dream writes run inside a transaction, so the scope carries more methods than StorageTransaction.
  const transact = async <T>(callback: (tx: TransactionScope) => Promise<T>): Promise<T> => { const tx = await db.beginTransaction(); try { const result = await callback(scope(tx)); await tx.commit(); return result; } catch (error) { await tx.cancel(); throw error; } };
- const queryDb = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await db.query(sql, vars))[0] ?? []);
+ const queryDb = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await db.query<[Array<Row>]>(sql, vars))[0] ?? []);
  const rowsDb = async (name: string): Promise<Array<Row>> => queryDb(`SELECT * FROM ${table(name)}`);
  const mergeDb = async (id: string, fields: Vars) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
  const backfillLegacy = async () => {

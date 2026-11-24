@@ -9,18 +9,4 @@ export default defineConfig({
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
 		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 	},
-	overrides: [
-		{
-			// Retyping the row access needs a schema layer; until then the adapter erases the driver.
-			files: ['src/storage/embedded.ts'],
-			rules: {
-				'typescript/no-explicit-any': 'off',
-				'typescript/no-unsafe-argument': 'off',
-				'typescript/no-unsafe-assignment': 'off',
-				'typescript/no-unsafe-call': 'off',
-				'typescript/no-unsafe-member-access': 'off',
-				'typescript/no-unsafe-return': 'off',
-			},
-		},
-	],
 });

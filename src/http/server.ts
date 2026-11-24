@@ -13,7 +13,7 @@ function applicationError(error: unknown): HttpApplicationError {
   return new HttpApplicationError("unavailable", message);
 }
 function callApplication<T>(operation: () => Promise<T>): Promise<T> {
-  return Promise.resolve().then(operation).catch(error => { throw applicationError(error); });
+  return Promise.resolve().then(operation).catch((error: unknown) => { throw applicationError(error); });
 }
 
 export function createHttpServer(application: HttpApplication, schemas = createHttpSchemas()): Elysia {

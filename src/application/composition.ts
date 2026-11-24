@@ -149,7 +149,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
             void Promise.resolve().then(() => scheduler.runCycle()).then(result => {
               const error = result.errors.length ? result.errors.join("\n") : result.aborted ? "Dream cycle cancelled" : null;
               dreamJobs.set(job.job_id, { ...job, status: error ? "failed" : "complete", error });
-            }, error => {
+            }, (error: unknown) => {
               dreamJobs.set(job.job_id, { ...job, status: "failed", error: String(error) });
             }).finally(settle);
           });

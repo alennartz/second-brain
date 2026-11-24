@@ -305,7 +305,7 @@ export function createLocalEmbeddingProvider(
           loaded = { key: spec.canonicalName, model };
           return model;
         })
-        .catch(error => {
+        .catch((error: unknown) => {
           if (initPromise === pending) {
             initPromise = undefined;
             initKey = undefined;

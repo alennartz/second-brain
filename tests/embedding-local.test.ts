@@ -58,7 +58,7 @@ describe("local ONNX embedding provider", () => {
     let loadCount = 0;
     let disposed = 0;
     let released = 0;
-    const batches: PreparedBatch[] = [];
+    const batches: Array<PreparedBatch> = [];
     const provider = createLocalEmbeddingProvider({
       maxBatchSize: 2,
       loader: async () => {

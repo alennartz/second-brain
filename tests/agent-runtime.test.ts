@@ -5,8 +5,8 @@ import { createAgentRuntime, type AgentRunRequest, type AgentRunResult, type Run
 const result: AgentRunResult = { settled: true, aborted: false, lastAssistantText: "done", toolResults: [{ toolName: "searchMemory", structuredContent: { nodes: [] } }] };
 const request: AgentRunRequest = { workflow: "recall", model: { provider: "test", model: "model", thinkingLevel: "high" }, systemPrompt: "domain only", prompt: "find evidence", toolNames: [] };
 function fixture(prompt: RuntimeSession["prompt"] = async () => result) {
-  const options: SessionOptions[] = [];
-  const sessions: { aborted: number; disposed: number }[] = [];
+  const options: Array<SessionOptions> = [];
+  const sessions: Array<{ aborted: number; disposed: number }> = [];
   const runtime = createAgentRuntime(async (input) => {
     options.push(input);
     const state = { aborted: 0, disposed: 0 };
@@ -28,7 +28,7 @@ describe("AgentRuntime", () => {
     expect(f.options.every(o => o.persistence === "file")).toBe(true);
   });
   test("sends follow-up prompts through the same session", async () => {
-    const prompts: string[] = [];
+    const prompts: Array<string> = [];
     let promptCount = 0;
     const f = fixture(async (text) => {
       prompts.push(text);
@@ -62,7 +62,7 @@ describe("AgentRuntime", () => {
   });
   test("observes prompt events without altering structured results", async () => {
     const event = { type: "tool_execution_end", toolName: "searchMemory" };
-    const events: unknown[] = [];
+    const events: Array<unknown> = [];
     const f = fixture(async (_, options) => { options.onEvent?.(event); return result; });
     expect(await f.runtime.run({ ...request, onEvent: e => events.push(e) })).toEqual(result);
     expect(events).toEqual([event]);

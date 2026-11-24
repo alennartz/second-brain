@@ -175,7 +175,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
         },
         async refreshGraph(ids) {
           const results = [];
-          const accessIds: string[] = [];
+          const accessIds: Array<string> = [];
           for (const id of ids) {
             const result = await readGraph(id);
             if (!result) {

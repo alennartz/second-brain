@@ -12,7 +12,7 @@ export interface HttpSchemas {
   searchResponse: TUnsafe<SearchResponse>;
   graphParams: TUnsafe<{ record_id: string }>;
   graphResponse: TUnsafe<GraphResponse>;
-  refreshBody: TUnsafe<{ ids: string[] }>;
+  refreshBody: TUnsafe<{ ids: Array<string> }>;
   refreshResponse: TUnsafe<RefreshResponse>;
   intakeParams: TUnsafe<{ intake_id: string }>;
   intakeResponse: TUnsafe<{ intake_id: string }>;

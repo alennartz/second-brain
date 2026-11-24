@@ -6,13 +6,13 @@ export type DreamCycleResult = {
   distillation: "completed" | "skipped" | "failed";
   deduplication: "completed" | "skipped" | "failed";
   connection: "completed" | "skipped" | "failed";
-  errors: readonly string[];
+  errors: ReadonlyArray<string>;
 };
 export type DreamRecord = import("./workflows").DreamNodeRecord & { dreamAge: number };
 export interface DreamQueue {
   countNodes(): Promise<number>;
-  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<readonly DreamRecord[]>;
-  incrementDreamAge(nodeIds: readonly string[]): Promise<void>;
+  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<ReadonlyArray<DreamRecord>>;
+  incrementDreamAge(nodeIds: ReadonlyArray<string>): Promise<void>;
 }
 export type DreamSchedulerDependencies = {
   workflow: DreamWorkflow;
@@ -44,7 +44,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
   const snapshot = () => ({ completedIdleCycles: state.completedIdleCycles, maxIdleCycles: state.maxIdleCycles, converged: state.limitKnown && state.completedIdleCycles >= state.maxIdleCycles });
   const notify = () => d.onStateChange?.(snapshot());
   async function cycle(controller: AbortController): Promise<DreamCycleResult> {
-    const result: { aborted: boolean; distillation: DreamCycleResult["distillation"]; deduplication: DreamCycleResult["deduplication"]; connection: DreamCycleResult["connection"]; errors: string[] } = { aborted: false, distillation: "skipped", deduplication: "skipped", connection: "skipped", errors: [] };
+    const result: { aborted: boolean; distillation: DreamCycleResult["distillation"]; deduplication: DreamCycleResult["deduplication"]; connection: DreamCycleResult["connection"]; errors: Array<string> } = { aborted: false, distillation: "skipped", deduplication: "skipped", connection: "skipped", errors: [] };
     try { if (await d.queue.countNodes() === 0) {return result;} }
     catch (error) { return { ...result, distillation: "failed", deduplication: "failed", errors: [String(error)] }; }
     const processed = new Set<string>();
@@ -80,7 +80,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
     if (state.active) {return Promise.resolve({ aborted: true, distillation: "failed", deduplication: "failed", connection: "skipped", errors: ["Dream cycle is still stopping"] });}
     const controller = new AbortController(); state.active = controller;
     const operation = cycle(controller);
-    const waits: Promise<DreamCycleResult>[] = [operation];
+    const waits: Array<Promise<DreamCycleResult>> = [operation];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutMs = d.settings.cycleTimeoutMs;
     if (timeoutMs !== undefined && timeoutMs > 0) {waits.push(new Promise(resolve => {

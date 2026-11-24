@@ -3,7 +3,7 @@ import { startApplication, type CompositionFactories } from "../src/application/
 import type { HttpApplication } from "../src/http/contracts";
 
 function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {
-  const events: string[] = [];
+  const events: Array<string> = [];
   const modelRuntime = {};
   const embedder = {};
   const application = {} as HttpApplication;

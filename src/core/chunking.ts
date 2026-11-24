@@ -7,10 +7,10 @@
  * trailing units of its predecessor so thoughts are not cut cold at edges.
  */
 
-export function paragraphUnits(text: string): string[] {
+export function paragraphUnits(text: string): Array<string> {
   // Keep blank-line separators attached to the paragraph before them.
   const boundary = /(?:\r?\n[ \t]*){2,}/g;
-  const units: string[] = [];
+  const units: Array<string> = [];
   let start = 0;
   for (const match of text.matchAll(boundary)) {
     const end = match.index! + match[0].length;
@@ -23,9 +23,9 @@ export function paragraphUnits(text: string): string[] {
   return units;
 }
 
-export function sentenceUnits(text: string): string[] {
+export function sentenceUnits(text: string): Array<string> {
   // Split only when punctuation is followed by whitespace, and retain that whitespace.
-  const units: string[] = [];
+  const units: Array<string> = [];
   let start = 0;
   let index = 0;
   while (index < text.length) {
@@ -45,8 +45,8 @@ export function sentenceUnits(text: string): string[] {
   return units;
 }
 
-export function splitLongUnit(unit: string, max: number): string[] {
-  const pieces: string[] = [];
+export function splitLongUnit(unit: string, max: number): Array<string> {
+  const pieces: Array<string> = [];
   let start = 0;
   while (start < unit.length) {
     const remaining = unit.slice(start);
@@ -74,10 +74,10 @@ function assertBudget(max: number): void {
 }
 
 /** Pack units into chunks of at most `max` characters, optionally seeding each chunk with trailing units of its predecessor. */
-function packUnits(units: readonly string[], max: number, overlapRatio = 0): string[] {
+function packUnits(units: ReadonlyArray<string>, max: number, overlapRatio = 0): Array<string> {
   const pieces = units.flatMap(unit => (unit.length > max ? splitLongUnit(unit, max) : [unit]));
-  const chunks: string[] = [];
-  let current: string[] = [];
+  const chunks: Array<string> = [];
+  let current: Array<string> = [];
   let length = 0;
   let pending = false;
   const flush = () => {
@@ -85,7 +85,7 @@ function packUnits(units: readonly string[], max: number, overlapRatio = 0): str
     chunks.push(current.join(""));
     if (overlapRatio > 0) {
       const budget = Math.min(Math.floor(max * overlapRatio), Math.floor(length / 2));
-      const seed: string[] = [];
+      const seed: Array<string> = [];
       let seeded = 0;
       for (let index = current.length - 1; index >= 0 && seeded + current[index]!.length <= budget; index--) {
         seed.unshift(current[index]!);
@@ -111,8 +111,8 @@ function packUnits(units: readonly string[], max: number, overlapRatio = 0): str
 }
 
 /** Break stripped text into the largest units that respect the budget: paragraphs, then sentences, then hard cuts. */
-function structuralUnits(stripped: string, max: number): string[] {
-  const units: string[] = [];
+function structuralUnits(stripped: string, max: number): Array<string> {
+  const units: Array<string> = [];
   for (const paragraph of paragraphUnits(stripped)) {
     if (paragraph.length <= max) {
       units.push(paragraph);
@@ -132,7 +132,7 @@ function structuralUnits(stripped: string, max: number): string[] {
 }
 
 /** Split text into non-overlapping chunks of at most `max` characters. Intake queue semantics. */
-export function splitSource(text: string, max: number): string[] {
+export function splitSource(text: string, max: number): Array<string> {
   assertBudget(max);
   const stripped = text.trim();
   if (!stripped) {return [];}
@@ -144,7 +144,7 @@ export function splitSource(text: string, max: number): string[] {
  * the first re-opens with trailing units of its predecessor, up to roughly
  * `overlapRatio` of the budget, so chunk boundaries carry shared context.
  */
-export function splitIntoChunks(text: string, max: number, overlapRatio = 0): string[] {
+export function splitIntoChunks(text: string, max: number, overlapRatio = 0): Array<string> {
   assertBudget(max);
   const stripped = text.trim();
   if (!stripped) {return [];}

@@ -26,7 +26,7 @@ export interface NodeFields {
   accessCount?: number;
   lastAccessedAt?: Timestamp;
   /** Document chunk IDs this note was organized from. Recorded by the pipeline, not agent-editable. */
-  evidence?: readonly string[];
+  evidence?: ReadonlyArray<string>;
 }
 
 export type NewNode =
@@ -79,8 +79,8 @@ export interface EdgeRecord {
 }
 
 export interface RankedSearchCandidates {
-  bm25: readonly NodeRecord[];
-  vector: readonly NodeRecord[];
+  bm25: ReadonlyArray<NodeRecord>;
+  vector: ReadonlyArray<NodeRecord>;
 }
 
 export interface MemorySearchCandidates {
@@ -96,7 +96,7 @@ export interface UnprocessedEvidence {
   total_chunks: number;
   content: string;
   source: string;
-  hints: readonly string[];
+  hints: ReadonlyArray<string>;
   created_at?: Timestamp;
   captured_at?: Timestamp;
   citation_count?: number;
@@ -106,8 +106,8 @@ export interface UnprocessedEvidence {
 }
 
 export interface MemorySearchResult {
-  nodes: readonly NodeRecord[];
-  unprocessed: readonly UnprocessedEvidence[];
+  nodes: ReadonlyArray<NodeRecord>;
+  unprocessed: ReadonlyArray<UnprocessedEvidence>;
 }
 
 export interface IntakeChunkDraft {
@@ -115,7 +115,7 @@ export interface IntakeChunkDraft {
   total_chunks: number;
   content: string;
   source?: string;
-  hints?: readonly string[];
+  hints?: ReadonlyArray<string>;
   captured_at?: Timestamp;
 }
 
@@ -128,7 +128,7 @@ export interface IntakeChunkRecord {
   total_chunks: number;
   content: string;
   source: string;
-  hints: readonly string[];
+  hints: ReadonlyArray<string>;
   state: IntakeChunkState;
   attempt_count: number;
   next_attempt_at: Timestamp | null;
@@ -148,7 +148,7 @@ export interface IntakeChunkRecord {
 export interface ClaimedBatch {
   lease_token: string;
   intake_id: string;
-  chunks: readonly IntakeChunkRecord[];
+  chunks: ReadonlyArray<IntakeChunkRecord>;
 }
 
 export interface IntakeQueueSnapshot {
@@ -161,6 +161,6 @@ export interface IntakeQueueSnapshot {
   oldest_retry_at: Timestamp | null;
   worker_count: number;
   active_leases: number;
-  stuck_intakes: readonly Record<string, unknown>[];
-  recent_errors: readonly Record<string, unknown>[];
+  stuck_intakes: ReadonlyArray<Record<string, unknown>>;
+  recent_errors: ReadonlyArray<Record<string, unknown>>;
 }

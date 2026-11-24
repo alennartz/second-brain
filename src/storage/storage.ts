@@ -20,7 +20,7 @@ import type {
  * The scope never exposes SurrealDB values. The storage implementation commits
  * all calls or rolls them back when the callback rejects.
  */
-export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedNoteIds: readonly NodeId[] };
+export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedNoteIds: ReadonlyArray<NodeId> };
 export type MutationContext = { freshnessAt?: Timestamp };
 export type EdgeUpdateFields = { context?: string; edge_type?: string; in?: NodeId; out?: NodeId; freshnessAt?: Timestamp; citationCount?: number; lastCitedAt?: Timestamp; accessCount?: number; lastAccessedAt?: Timestamp };
 
@@ -34,27 +34,27 @@ export interface StorageTransaction {
   getEdge(id: EdgeId): Promise<EdgeRecord | undefined>;
   deleteEdge(id: EdgeId): Promise<void>;
   updateEdgeFields(id: EdgeId, fields: EdgeUpdateFields): Promise<EdgeRecord | undefined>;
-  getIncomingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
-  getOutgoingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
+  getIncomingEdges(id: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
+  getOutgoingEdges(id: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
   /** Edges touching any of the given nodes, in one pass over the relation tables. */
-  getEdgesForNodes(ids: readonly NodeId[]): Promise<readonly EdgeRecord[]>;
-  getEdgesByType(edgeType: string): Promise<readonly EdgeRecord[]>;
-  findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<readonly EdgeRecord[]>;
+  getEdgesForNodes(ids: ReadonlyArray<NodeId>): Promise<ReadonlyArray<EdgeRecord>>;
+  getEdgesByType(edgeType: string): Promise<ReadonlyArray<EdgeRecord>>;
+  findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
   createIntakeChunks(
     intakeId: string,
-    chunks: readonly IntakeChunkDraft[],
+    chunks: ReadonlyArray<IntakeChunkDraft>,
     idempotencyKey?: string,
   ): Promise<number>;
 }
 
 export interface Storage {
   countNodes(): Promise<number>;
-  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<readonly NodeRecord[]>;
-  incrementDreamAge(nodeIds: readonly NodeId[]): Promise<void>;
+  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<ReadonlyArray<NodeRecord>>;
+  incrementDreamAge(nodeIds: ReadonlyArray<NodeId>): Promise<void>;
   /** Records citations for existing supported record IDs and returns the number updated. */
-  recordCitations(ids: readonly string[], at: Timestamp): Promise<number>;
+  recordCitations(ids: ReadonlyArray<string>, at: Timestamp): Promise<number>;
   /** Records one access for each existing supported record ID and returns the number updated. */
-  recordAccess(ids: readonly string[], at: Timestamp): Promise<number>;
+  recordAccess(ids: ReadonlyArray<string>, at: Timestamp): Promise<number>;
   withTransaction<T>(operation: (transaction: StorageTransaction) => Promise<T>): Promise<T>;
   init(): Promise<void>;
   close(): Promise<void>;
@@ -68,19 +68,19 @@ export interface Storage {
   getEdge(id: EdgeId): Promise<EdgeRecord | undefined>;
   deleteEdge(id: EdgeId): Promise<void>;
   updateEdgeFields(id: EdgeId, fields: EdgeUpdateFields): Promise<EdgeRecord | undefined>;
-  getIncomingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
-  getOutgoingEdges(id: NodeId): Promise<readonly EdgeRecord[]>;
-  getEdgesForNodes(ids: readonly NodeId[]): Promise<readonly EdgeRecord[]>;
-  findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<readonly EdgeRecord[]>;
+  getIncomingEdges(id: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
+  getOutgoingEdges(id: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
+  getEdgesForNodes(ids: ReadonlyArray<NodeId>): Promise<ReadonlyArray<EdgeRecord>>;
+  findEdges(from: NodeId, edgeType: string, to: NodeId): Promise<ReadonlyArray<EdgeRecord>>;
 
   searchCandidates(query: string, limit: number): Promise<MemorySearchResult>;
-  findSimilarCandidates(id: NodeId, limit: number): Promise<readonly NodeRecord[]>;
-  getEdgesByType(edgeType: string): Promise<readonly EdgeRecord[]>;
-  findUnlinkedCooccurrenceCandidates(limit: number): Promise<readonly UnlinkedCooccurrenceCandidate[]>;
+  findSimilarCandidates(id: NodeId, limit: number): Promise<ReadonlyArray<NodeRecord>>;
+  getEdgesByType(edgeType: string): Promise<ReadonlyArray<EdgeRecord>>;
+  findUnlinkedCooccurrenceCandidates(limit: number): Promise<ReadonlyArray<UnlinkedCooccurrenceCandidate>>;
 
   createIntakeChunks(
     intakeId: string,
-    chunks: readonly IntakeChunkDraft[],
+    chunks: ReadonlyArray<IntakeChunkDraft>,
     idempotencyKey?: string,
   ): Promise<number>;
   claimIntakeBatch(
@@ -90,14 +90,14 @@ export interface Storage {
   ): Promise<ClaimedBatch | undefined>;
   renewIntakeBatch(leaseToken: string, leaseSeconds: number): Promise<number>;
   /** Marks a clean batch processed instead of deleting it, and records batch chunk IDs as evidence on the touched notes. */
-  completeIntakeBatch(leaseToken: string, noteIds?: readonly NodeId[]): Promise<number>;
+  completeIntakeBatch(leaseToken: string, noteIds?: ReadonlyArray<NodeId>): Promise<number>;
   releaseIntakeBatch(
     leaseToken: string,
     error: string,
     nextAttemptAt?: Timestamp,
   ): Promise<void>;
-  getIntakeChunks(ids: readonly NodeId[]): Promise<readonly IntakeChunkRecord[]>;
-  searchIntakeChunks(query: string, limit: number): Promise<readonly IntakeChunkRecord[]>;
+  getIntakeChunks(ids: ReadonlyArray<NodeId>): Promise<ReadonlyArray<IntakeChunkRecord>>;
+  searchIntakeChunks(query: string, limit: number): Promise<ReadonlyArray<IntakeChunkRecord>>;
   setIntakePaused(intakeId: string, paused: boolean): Promise<number>;
   deleteIntake(intakeId: string): Promise<number>;
   intakeQueueSnapshot(): Promise<IntakeQueueSnapshot>;
@@ -105,16 +105,16 @@ export interface Storage {
 
 export class StorageStub implements Storage {
   async countNodes(): Promise<number> { throw new Error("not implemented"); }
-  async selectDreamBatch(_kind: "entity" | "all" | "note", _limit: number): Promise<readonly NodeRecord[]> { throw new Error("not implemented"); }
-  async incrementDreamAge(_nodeIds: readonly NodeId[]): Promise<void> { throw new Error("not implemented"); }
-  async recordCitations(_ids: readonly string[], _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
-  async recordAccess(_ids: readonly string[], _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
+  async selectDreamBatch(_kind: "entity" | "all" | "note", _limit: number): Promise<ReadonlyArray<NodeRecord>> { throw new Error("not implemented"); }
+  async incrementDreamAge(_nodeIds: ReadonlyArray<NodeId>): Promise<void> { throw new Error("not implemented"); }
+  async recordCitations(_ids: ReadonlyArray<string>, _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
+  async recordAccess(_ids: ReadonlyArray<string>, _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
   async updateEdgeFields(_id: EdgeId, _fields: EdgeUpdateFields): Promise<EdgeRecord | undefined> { throw new Error("not implemented"); }
-  async getEdgesByType(_edgeType: string): Promise<readonly EdgeRecord[]> {
+  async getEdgesByType(_edgeType: string): Promise<ReadonlyArray<EdgeRecord>> {
     throw new Error("not implemented");
   }
 
-  async findUnlinkedCooccurrenceCandidates(_limit: number): Promise<readonly UnlinkedCooccurrenceCandidate[]> {
+  async findUnlinkedCooccurrenceCandidates(_limit: number): Promise<ReadonlyArray<UnlinkedCooccurrenceCandidate>> {
     throw new Error("not implemented");
   }
 
@@ -164,15 +164,15 @@ export class StorageStub implements Storage {
     throw new Error("not implemented");
   }
 
-  async getIncomingEdges(_id: NodeId): Promise<readonly EdgeRecord[]> {
+  async getIncomingEdges(_id: NodeId): Promise<ReadonlyArray<EdgeRecord>> {
     throw new Error("not implemented");
   }
 
-  async getOutgoingEdges(_id: NodeId): Promise<readonly EdgeRecord[]> {
+  async getOutgoingEdges(_id: NodeId): Promise<ReadonlyArray<EdgeRecord>> {
     throw new Error("not implemented");
   }
 
-  async getEdgesForNodes(_ids: readonly NodeId[]): Promise<readonly EdgeRecord[]> {
+  async getEdgesForNodes(_ids: ReadonlyArray<NodeId>): Promise<ReadonlyArray<EdgeRecord>> {
     throw new Error("not implemented");
   }
 
@@ -180,7 +180,7 @@ export class StorageStub implements Storage {
     _from: NodeId,
     _edgeType: string,
     _to: NodeId,
-  ): Promise<readonly EdgeRecord[]> {
+  ): Promise<ReadonlyArray<EdgeRecord>> {
     throw new Error("not implemented");
   }
 
@@ -191,13 +191,13 @@ export class StorageStub implements Storage {
   async findSimilarCandidates(
     _id: NodeId,
     _limit: number,
-  ): Promise<readonly NodeRecord[]> {
+  ): Promise<ReadonlyArray<NodeRecord>> {
     throw new Error("not implemented");
   }
 
   async createIntakeChunks(
     _intakeId: string,
-    _chunks: readonly IntakeChunkDraft[],
+    _chunks: ReadonlyArray<IntakeChunkDraft>,
     _idempotencyKey?: string,
   ): Promise<number> {
     throw new Error("not implemented");
@@ -215,7 +215,7 @@ export class StorageStub implements Storage {
     throw new Error("not implemented");
   }
 
-  async completeIntakeBatch(_leaseToken: string, _noteIds?: readonly NodeId[]): Promise<number> {
+  async completeIntakeBatch(_leaseToken: string, _noteIds?: ReadonlyArray<NodeId>): Promise<number> {
     throw new Error("not implemented");
   }
 
@@ -227,14 +227,14 @@ export class StorageStub implements Storage {
     throw new Error("not implemented");
   }
 
-  async getIntakeChunks(_ids: readonly NodeId[]): Promise<readonly IntakeChunkRecord[]> {
+  async getIntakeChunks(_ids: ReadonlyArray<NodeId>): Promise<ReadonlyArray<IntakeChunkRecord>> {
     throw new Error("not implemented");
   }
 
   async searchIntakeChunks(
     _query: string,
     _limit: number,
-  ): Promise<readonly IntakeChunkRecord[]> {
+  ): Promise<ReadonlyArray<IntakeChunkRecord>> {
     throw new Error("not implemented");
   }
 

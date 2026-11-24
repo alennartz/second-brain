@@ -84,7 +84,7 @@ describe("intake pipeline staging", () => {
 describe("intake pipeline controls", () => {
   test.each(["pause", "resume", "discard"] as const)("%s affects only the selected intake and returns its affected count", async operation => {
     const deps = dependencies();
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const method = `${operation}Intake` as "pauseIntake" | "resumeIntake" | "discardIntake";
     deps.queue[method] = async id => { calls.push(id); return 2; };
     const pipeline = createIntakePipeline(deps);
@@ -115,13 +115,13 @@ describe("intake pipeline acknowledgement", () => {
     { clean: true, aborted: false, errors: [] },
     { clean: false, aborted: false, errors: ["write failed"] },
     { clean: false, aborted: true, errors: [] },
-  ] satisfies IngestOutcome[])("acknowledges only a clean completed batch: %j", async outcome => {
+  ] satisfies Array<IngestOutcome>)("acknowledges only a clean completed batch: %j", async outcome => {
     const deps = dependencies();
     const entered = deferred<void>();
     const completed = deferred<IngestOutcome>();
     const settled = deferred<void>();
-    const completedTokens: string[] = [];
-    const released: string[] = [];
+    const completedTokens: Array<string> = [];
+    const released: Array<string> = [];
     let claims = 0;
     deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
     deps.queue.completeIntakeBatch = async (token, noteIds) => { completedTokens.push(token); expect(noteIds).toBeUndefined(); settled.resolve(); return 2; };
@@ -142,7 +142,7 @@ describe("intake pipeline acknowledgement", () => {
     const deps = dependencies();
     const entered = deferred<void>();
     const settled = deferred<void>();
-    const acknowledged: { token: string; noteIds?: readonly string[] }[] = [];
+    const acknowledged: Array<{ token: string; noteIds?: ReadonlyArray<string> }> = [];
     let claims = 0;
     deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
     deps.queue.completeIntakeBatch = async (token, noteIds) => { acknowledged.push({ token, noteIds }); settled.resolve(); return 2; };
@@ -162,7 +162,7 @@ describe("intake pipeline acknowledgement", () => {
     const entered = deferred<void>();
     let claims = 0;
     let cancelled = false;
-    const released: string[] = [];
+    const released: Array<string> = [];
     deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
     deps.queue.releaseIntakeBatch = async token => { released.push(token); };
     deps.workflow.run = async (_batch, signal) => {
@@ -179,8 +179,8 @@ describe("intake pipeline acknowledgement", () => {
   test("pauses a batch after a non-retryable workflow error", async () => {
     const deps = dependencies();
     const released = deferred<void>();
-    const paused: string[] = [];
-    const releasedTokens: string[] = [];
+    const paused: Array<string> = [];
+    const releasedTokens: Array<string> = [];
     let claims = 0;
     deps.queue.claimIntakeBatch = async () => claims++ === 0 ? batch : undefined;
     deps.queue.pauseIntake = async intakeId => { paused.push(intakeId); return 2; };

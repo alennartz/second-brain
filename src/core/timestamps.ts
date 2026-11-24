@@ -49,7 +49,7 @@ export function compareTimestamps(left: Timestamp, right: Timestamp): number {
   return 0;
 }
 
-export function maxTimestamp(values: readonly (Timestamp | null | undefined)[]): Timestamp | undefined {
+export function maxTimestamp(values: ReadonlyArray<Timestamp | null | undefined>): Timestamp | undefined {
   return values.filter((value): value is Timestamp => value !== null && value !== undefined).reduce<Timestamp | undefined>((current, value) => {
     if (current === undefined) {return value;}
     const comparison = compareTimestamps(value, current);

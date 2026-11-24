@@ -19,7 +19,7 @@ describe("live recall evidence", () => {
     });
   });
   test("records unique structured citations with one completion timestamp", async () => {
-    const writes: { ids: readonly string[]; at: string }[] = [];
+    const writes: Array<{ ids: ReadonlyArray<string>; at: string }> = [];
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a", "note:a"], edgeIds: ["edge:a"], unprocessedIds: ["intake_chunk:a"] }) }, {
       ...evidence,
       recordCitations: async (ids, at) => { writes.push({ ids, at }); return ids.length; },
@@ -37,7 +37,7 @@ describe("live recall evidence", () => {
     await expect(service.recall({ question: "topic" })).resolves.toEqual({ answer: "Found", context: null });
   });
   test("returns the answer when citation counter persistence fails", async () => {
-    const errors: unknown[] = [];
+    const errors: Array<unknown> = [];
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a"] }) }, {
       ...evidence,
       recordCitations: async () => { throw new Error("storage unavailable"); },

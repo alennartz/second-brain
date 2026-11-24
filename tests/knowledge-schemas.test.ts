@@ -3,7 +3,7 @@ import type { Schema } from "@earendil-works/pi-schema";
 import { check } from "../packages/pi-second-brain/lib/schemas";
 import * as schemas from "../packages/pi-second-brain/lib/schemas";
 
-const signatures: [string, Schema, Record<string, unknown>][] = [
+const signatures: Array<[string, Schema, Record<string, unknown>]> = [
   ["store entity", schemas.storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
   ["store note", schemas.storeNodeInput, { kind: "note", content: "Evidence" }],
   ["store edge", schemas.storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],

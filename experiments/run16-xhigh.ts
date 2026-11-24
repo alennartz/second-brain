@@ -37,14 +37,14 @@ const PIPELINE_POLL_MS = Math.max(200, Number(process.env.BENCH_PIPELINE_POLL ??
 const PENDING_FIELDS = ["ready", "leased", "retry_wait", "paused"] as const;
 
 const corpus = JSON.parse(readFileSync(join(DATA_DIR, "corpus.json"), "utf8")) as {
-  SPACE_SNIPPETS: string[];
-  RENAISSANCE_SNIPPETS: string[];
-  RECALL_QUESTIONS: string[];
-  SPACE_PROBES: string[];
-  RENAISSANCE_PROBES: string[];
-  SPACE_ASSERTIONS: string[];
-  RENAISSANCE_ASSERTIONS: string[];
-  CROSS_DOMAIN_ASSERTIONS: string[];
+  SPACE_SNIPPETS: Array<string>;
+  RENAISSANCE_SNIPPETS: Array<string>;
+  RECALL_QUESTIONS: Array<string>;
+  SPACE_PROBES: Array<string>;
+  RENAISSANCE_PROBES: Array<string>;
+  SPACE_ASSERTIONS: Array<string>;
+  RENAISSANCE_ASSERTIONS: Array<string>;
+  CROSS_DOMAIN_ASSERTIONS: Array<string>;
 };
 
 const GRAPH_PROBES: Array<{ name: string; domain: "SPACE" | "RENAISSANCE" }> = [
@@ -72,8 +72,8 @@ type GraphRow = {
 
 type State = {
   name: string; model: string; started_epoch: number; phase: string;
-  ingest: IngestRow[]; pipeline: Record<string, unknown>;
-  recall: RecallRow[]; graph: GraphRow[];
+  ingest: Array<IngestRow>; pipeline: Record<string, unknown>;
+  recall: Array<RecallRow>; graph: Array<GraphRow>;
   assertionEvidence: Record<string, AssertionEvidence>;
   judge: Record<string, unknown>; judge_errors: Record<string, string>;
   judge_model: Record<string, unknown>; current: Record<string, unknown> | null;
@@ -123,7 +123,7 @@ function checkInterrupt(): void {
 
 // ── Process helpers ────────────────────────────────────────────────────────
 
-function runCapture(cmd: string[], timeoutMs = 60_000): { status: number; stdout: string; stderr: string } {
+function runCapture(cmd: Array<string>, timeoutMs = 60_000): { status: number; stdout: string; stderr: string } {
   const r = spawnSync(cmd[0], cmd.slice(1), { encoding: "utf8", timeout: timeoutMs });
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -317,7 +317,7 @@ async function drainPhase(): Promise<void> {
     pipeline.pending_chunks = pending;
     pipeline.active_leases = activeLeases;
     pipeline.poll_count = Number(pipeline.poll_count ?? 0) + 1;
-    const errors = (snapshot.recent_errors as unknown[]) ?? [];
+    const errors = (snapshot.recent_errors as Array<unknown>) ?? [];
     const signature = JSON.stringify([counts, activeLeases, (errors.at(-1) as Record<string, unknown>)?.error]);
     if (signature !== previous) {
       const staged = state.ingest.reduce((sum, r) => sum + (r.chunks_stored ?? 0), 0);
@@ -368,9 +368,9 @@ async function recallPhase(): Promise<void> {
     if (record === null) {record = { question_index: i, question, answer: "ERROR: exhausted retries", context: null, elapsed_s: 0 };}
     const contextCounts = record.context
       ? {
-          nodes: (record.context as { nodes: unknown[] }).nodes.length,
-          edges: (record.context as { edges: unknown[] }).edges.length,
-          unprocessed: (record.context as { unprocessed: unknown[] }).unprocessed.length,
+          nodes: (record.context as { nodes: Array<unknown> }).nodes.length,
+          edges: (record.context as { edges: Array<unknown> }).edges.length,
+          unprocessed: (record.context as { unprocessed: Array<unknown> }).unprocessed.length,
         }
       : { nodes: 0, edges: 0, unprocessed: 0 };
     const row: RecallRow = {
@@ -443,7 +443,7 @@ async function graphPhase(): Promise<void> {
 
 // ── Phase: assertion-targeted graph evidence ──────────────────────────────
 
-type SearchResponse = { nodes?: unknown[] };
+type SearchResponse = { nodes?: Array<unknown> };
 const entityCandidateCache = new Map<string, Promise<EntityCandidate | undefined>>();
 const graphRowCache = new Map<string, Promise<GraphRow>>();
 
@@ -482,8 +482,8 @@ async function fetchAssertionGraphRow(id: string, label: string, domain: string)
   return pending;
 }
 
-async function resolveAssertionTarget(target: { label: string; queries: readonly string[] }): Promise<{ candidate?: EntityCandidate; error?: string }> {
-  const errors: string[] = [];
+async function resolveAssertionTarget(target: { label: string; queries: ReadonlyArray<string> }): Promise<{ candidate?: EntityCandidate; error?: string }> {
+  const errors: Array<string> = [];
   for (const query of target.queries) {
     try {
       const candidate = await searchEntityCandidate(query);
@@ -497,7 +497,7 @@ async function resolveAssertionTarget(target: { label: string; queries: readonly
 
 async function assertionEvidencePhase(): Promise<void> {
   state.phase = "assertion_evidence";
-  const sections: Array<[string, string[]]> = [
+  const sections: Array<[string, Array<string>]> = [
     ["space", corpus.SPACE_ASSERTIONS],
     ["renaissance", corpus.RENAISSANCE_ASSERTIONS],
     ["cross_domain", corpus.CROSS_DOMAIN_ASSERTIONS],
@@ -510,9 +510,9 @@ async function assertionEvidencePhase(): Promise<void> {
       state.current = { phase: "assertion_evidence", domain, index, label: assertion };
       save();
       const targets = targetsForAssertion(assertion);
-      const rows: GraphRow[] = [];
-      const missing: string[] = [];
-      const errors: string[] = [];
+      const rows: Array<GraphRow> = [];
+      const missing: Array<string> = [];
+      const errors: Array<string> = [];
       for (const target of targets) {
         const resolved = await resolveAssertionTarget(target);
         if (!resolved.candidate) {
@@ -596,8 +596,8 @@ function parseJudgeOutput(answer: string, assertionCount: number): Array<{ n: nu
   return results;
 }
 
-function formatGraphNeighborhood(graph: GraphRow[]): string {
-  const lines: string[] = [];
+function formatGraphNeighborhood(graph: Array<GraphRow>): string {
+  const lines: Array<string> = [];
   for (const g of graph) {
     if (!g.node) {
       const status = g.error ? `LOOKUP FAILED: ${g.error}` : "NO NODE DATA RETURNED BY PROBE";
@@ -621,7 +621,7 @@ function formatGraphNeighborhood(graph: GraphRow[]): string {
 
 async function judgePhase(): Promise<void> {
   state.phase = "judge";
-  const sections: Array<[string, string, string[]]> = [
+  const sections: Array<[string, string, Array<string>]> = [
     ["space", "Space Race Relationships", corpus.SPACE_ASSERTIONS],
     ["renaissance", "Renaissance Relationships", corpus.RENAISSANCE_ASSERTIONS],
     ["cross_domain", "Cross-Domain Isolation", corpus.CROSS_DOMAIN_ASSERTIONS],
@@ -663,7 +663,7 @@ async function judgePhase(): Promise<void> {
 
 // ── Phase: report ──────────────────────────────────────────────────────────
 
-function latencyStats(values: number[]): Record<string, number | null> {
+function latencyStats(values: Array<number>): Record<string, number | null> {
   if (!values.length) {return { n: 0, min: null, median: null, mean: null, p95: null, max: null, total: null };}
   const sorted = [...values].sort((a, b) => a - b);
   const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!;
@@ -709,7 +709,7 @@ function writeArtifacts(): void {
   const totalConnections = state.graph.reduce((sum, g) => sum + (g.node ? g.connections.length : 0), 0);
   const recalledWith = state.recall.filter((r) => r.context).length;
   const nodesCited = state.recall.reduce((sum, r) => {
-    const ctx = r.context as { nodes?: unknown[] } | null;
+    const ctx = r.context as { nodes?: Array<unknown> } | null;
     return sum + (ctx?.nodes?.length ?? 0);
   }, 0);
   const recallErrors = state.recall.filter((r) => r.answer.startsWith("ERROR:")).length;
@@ -718,7 +718,7 @@ function writeArtifacts(): void {
   const evidenceResolved = evidenceRows.reduce((sum, evidence) => sum + evidence.rows.length, 0);
   const evidenceErrors = evidenceRows.reduce((sum, evidence) => sum + evidence.errors.length, 0);
 
-  const lines: string[] = [
+  const lines: Array<string> = [
     `# ${NAME}`, "",
     `**Model:** \`${MODEL_REF}\`  **Judge:** Pi tier cheap \`${String(state.judge_model.model ?? "unresolved")}\`  `,
     `**Data:** 16 space + 14 renaissance snippets, 9 questions, 20 probes  **Scoring:** LLM-judged with per-assertion targeted graph evidence`, "",

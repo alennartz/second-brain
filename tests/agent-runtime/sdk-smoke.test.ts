@@ -33,10 +33,10 @@ const model: WorkflowModelRef = {
 };
 
 type DomainFixture = {
-  tools: AgentTool[];
-  searchCalls: string[];
-  selectedNodeIds: string[];
-  signals: AbortSignal[];
+  tools: Array<AgentTool>;
+  searchCalls: Array<string>;
+  selectedNodeIds: Array<string>;
+  signals: Array<AbortSignal>;
 };
 
 function readString(input: unknown, key: string): string {
@@ -47,9 +47,9 @@ function readString(input: unknown, key: string): string {
 }
 
 function createDomainFixture(): DomainFixture {
-  const searchCalls: string[] = [];
-  const selectedNodeIds: string[] = [];
-  const signals: AbortSignal[] = [];
+  const searchCalls: Array<string> = [];
+  const selectedNodeIds: Array<string> = [];
+  const signals: Array<AbortSignal> = [];
   const searchParameters = Type.Object({ query: Type.String() });
   const searchOutput = Type.Object({ nodes: Type.Array(Type.String()) });
   const selectParameters = Type.Object({ nodeId: Type.String() });
@@ -116,7 +116,7 @@ function createDomainFixture(): DomainFixture {
 }
 
 async function withRuntime<T>(
-  responses: FauxResponseStep[],
+  responses: Array<FauxResponseStep>,
   run: (fixture: { runtime: AgentRuntime; faux: FauxProviderHandle; directory: string }) => Promise<T>,
 ): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), "second-brain-agent-runtime-"));
@@ -148,7 +148,7 @@ async function withRuntime<T>(
   }
 }
 
-function request(tools: readonly AgentTool[], prompt = "Use the domain tools."): AgentRunRequest {
+function request(tools: ReadonlyArray<AgentTool>, prompt = "Use the domain tools."): AgentRunRequest {
   return {
     workflow: "recall",
     model,
@@ -187,11 +187,11 @@ describe("SDK-backed agent runtime seam", () => {
 
   test("creates an isolated session per run and selects provider, model, and effort", async () => {
     const domain = createDomainFixture();
-    const userCounts: number[] = [];
-    const modelsSeen: string[] = [];
-    const effortsSeen: unknown[] = [];
+    const userCounts: Array<number> = [];
+    const modelsSeen: Array<string> = [];
+    const effortsSeen: Array<unknown> = [];
     const response = (
-      context: { messages: readonly unknown[] },
+      context: { messages: ReadonlyArray<unknown> },
       options: { reasoning?: unknown } | undefined,
       _state: unknown,
       requestModel: { provider: string; id: string },
@@ -238,8 +238,8 @@ describe("SDK-backed agent runtime seam", () => {
 
   test("sends a follow-up prompt in the existing SDK session", async () => {
     const domain = createDomainFixture();
-    const userCounts: number[] = [];
-    const response = (context: { messages: readonly unknown[] }) => {
+    const userCounts: Array<number> = [];
+    const response = (context: { messages: ReadonlyArray<unknown> }) => {
       userCounts.push(context.messages.filter((message) => (message as { role?: unknown }).role === "user").length);
       return fauxAssistantMessage(userCounts.length === 1 ? "first" : "second");
     };
@@ -273,8 +273,8 @@ describe("SDK-backed agent runtime seam", () => {
 
   test("exposes only workflow tools without Codemode, MCP, or discovery", async () => {
     const domain = createDomainFixture();
-    const loadouts: string[][] = [];
-    const response = (context: { messages: readonly { role: string }[] }) => {
+    const loadouts: Array<Array<string>> = [];
+    const response = (context: { messages: ReadonlyArray<{ role: string }> }) => {
       loadouts.push(getCurrentTools(context.messages).map(tool => tool.name).sort());
       return fauxAssistantMessage("complete");
     };

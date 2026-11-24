@@ -11,26 +11,26 @@ export type BenchmarkGraphRow = {
 
 export type BenchmarkTarget = {
   label: string;
-  queries: readonly string[];
+  queries: ReadonlyArray<string>;
 };
 
 export type AssertionEvidence = {
   assertion: string;
   domain: string;
-  targets: readonly string[];
-  rows: readonly BenchmarkGraphRow[];
-  missing: readonly string[];
-  errors: readonly string[];
+  targets: ReadonlyArray<string>;
+  rows: ReadonlyArray<BenchmarkGraphRow>;
+  missing: ReadonlyArray<string>;
+  errors: ReadonlyArray<string>;
 };
 
-const target = (label: string, ...queries: string[]): BenchmarkTarget => ({ label, queries });
+const target = (label: string, ...queries: Array<string>): BenchmarkTarget => ({ label, queries });
 
 /**
  * The assertion corpus names the nodes that prove each assertion. Keep those
  * targets explicit instead of asking the judge to infer them from prose.
  * Query alternatives handle canonical names and common aliases.
  */
-export const ASSERTION_TARGETS: Readonly<Record<string, readonly BenchmarkTarget[]>> = {
+export const ASSERTION_TARGETS: Readonly<Record<string, ReadonlyArray<BenchmarkTarget>>> = {
   "Tsiolkovsky's theoretical work inspired or influenced Oberth": [
     target("Tsiolkovsky", "Konstantin Tsiolkovsky", "Tsiolkovsky"),
     target("Oberth", "Hermann Oberth", "Oberth"),
@@ -245,7 +245,7 @@ function candidateScore(query: string, name: string): number {
 export type EntityCandidate = { id: string; name: string };
 
 /** Choose an entity result without allowing a note or a weak unrelated hit. */
-export function chooseEntityCandidate(query: string, nodes: readonly Record<string, unknown>[]): EntityCandidate | undefined {
+export function chooseEntityCandidate(query: string, nodes: ReadonlyArray<Record<string, unknown>>): EntityCandidate | undefined {
   const candidates = nodes
     .filter(node => typeof node.id === "string" && node.id.startsWith("entity:") && typeof node.name === "string")
     .map(node => ({ id: node.id as string, name: node.name as string, score: candidateScore(query, node.name as string) }))
@@ -255,7 +255,7 @@ export function chooseEntityCandidate(query: string, nodes: readonly Record<stri
   return best ? { id: best.id, name: best.name } : undefined;
 }
 
-export function targetsForAssertion(assertion: string): readonly BenchmarkTarget[] {
+export function targetsForAssertion(assertion: string): ReadonlyArray<BenchmarkTarget> {
   const targets = ASSERTION_TARGETS[assertion];
   if (!targets) {throw new Error(`No targeted evidence mapping for assertion: ${assertion}`);}
   return targets;

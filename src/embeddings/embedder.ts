@@ -1,19 +1,19 @@
 export interface Embedder {
-  embed(text: string, signal?: AbortSignal): Promise<readonly number[]>;
+  embed(text: string, signal?: AbortSignal): Promise<ReadonlyArray<number>>;
   embedBatch(
-    texts: readonly string[],
+    texts: ReadonlyArray<string>,
     signal?: AbortSignal,
-  ): Promise<readonly (readonly number[])[]>;
+  ): Promise<ReadonlyArray<ReadonlyArray<number>>>;
   close?(): Promise<void>;
 }
 
 export type EmbeddingProvider = {
-  embed(request: { model: string; dimensions: number; texts: readonly string[]; signal?: AbortSignal }): Promise<readonly (readonly number[])[]>;
+  embed(request: { model: string; dimensions: number; texts: ReadonlyArray<string>; signal?: AbortSignal }): Promise<ReadonlyArray<ReadonlyArray<number>>>;
   close?(): Promise<void>;
 };
 export function createEmbedder(options: { model: string; dimensions: number; provider: EmbeddingProvider }): Embedder {
   if (!Number.isInteger(options.dimensions) || options.dimensions <= 0) {throw new Error("Invalid embedding dimensions");}
-  const embedBatch = async (texts: readonly string[], signal?: AbortSignal): Promise<readonly (readonly number[])[]> => {
+  const embedBatch = async (texts: ReadonlyArray<string>, signal?: AbortSignal): Promise<ReadonlyArray<ReadonlyArray<number>>> => {
     signal?.throwIfAborted();
     if (!texts.length) {return [];}
     const vectors = await options.provider.embed({ model: options.model, dimensions: options.dimensions, texts, ...(signal ? { signal } : {}) });
@@ -33,7 +33,7 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
 export type EmbedderResolver = (
   text: string,
   signal?: AbortSignal,
-) => readonly number[] | Promise<readonly number[]>;
+) => ReadonlyArray<number> | Promise<ReadonlyArray<number>>;
 
 export interface EmbedderCall {
   text: string;
@@ -48,7 +48,7 @@ export interface EmbedderCall {
  */
 export class EmbedderStub implements Embedder {
   private readonly resolve: EmbedderResolver;
-  private readonly recordedCalls: EmbedderCall[] = [];
+  private readonly recordedCalls: Array<EmbedderCall> = [];
 
   constructor(resolve?: EmbedderResolver) {
     this.resolve = resolve ?? (() => {
@@ -56,11 +56,11 @@ export class EmbedderStub implements Embedder {
     });
   }
 
-  get calls(): readonly EmbedderCall[] {
+  get calls(): ReadonlyArray<EmbedderCall> {
     return this.recordedCalls.slice();
   }
 
-  async embed(text: string, signal?: AbortSignal): Promise<readonly number[]> {
+  async embed(text: string, signal?: AbortSignal): Promise<ReadonlyArray<number>> {
     if (signal?.aborted) {
       throw signal.reason ?? new DOMException("The embedding request was aborted", "AbortError");
     }
@@ -70,10 +70,10 @@ export class EmbedderStub implements Embedder {
   }
 
   async embedBatch(
-    texts: readonly string[],
+    texts: ReadonlyArray<string>,
     signal?: AbortSignal,
-  ): Promise<readonly (readonly number[])[]> {
-    const result: number[][] = [];
+  ): Promise<ReadonlyArray<ReadonlyArray<number>>> {
+    const result: Array<Array<number>> = [];
     for (const text of texts) {
       result.push([...(await this.embed(text, signal))]);
     }

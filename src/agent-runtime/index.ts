@@ -14,7 +14,7 @@ export type AgentTool = {
   label?: string;
   description: string;
   promptSnippet?: string;
-  promptGuidelines?: readonly string[];
+  promptGuidelines?: ReadonlyArray<string>;
   annotations?: ToolAnnotations;
   parameters: TSchema;
   outputSchema?: TSchema;
@@ -26,8 +26,8 @@ export type AgentRunRequest = {
   model: WorkflowModelRef;
   systemPrompt: string;
   prompt: string;
-  toolNames: readonly string[];
-  customTools?: readonly AgentTool[];
+  toolNames: ReadonlyArray<string>;
+  customTools?: ReadonlyArray<AgentTool>;
   signal?: AbortSignal;
   onEvent?: (event: AgentEvent) => void;
   followUp?: (result: AgentRunResult) => string | undefined;
@@ -36,7 +36,7 @@ export type AgentRunResult = {
   settled: boolean;
   aborted: boolean;
   lastAssistantText?: string;
-  toolResults: readonly StructuredToolResult[];
+  toolResults: ReadonlyArray<StructuredToolResult>;
 };
 export interface AgentRuntime { run(request: AgentRunRequest): Promise<AgentRunResult> }
 
@@ -46,18 +46,18 @@ export type SdkAgentRuntimeOptions = {
   agentDir: string;
   sessionDir: string;
   providerTrace?: boolean;
-  extensionPaths?: readonly string[];
+  extensionPaths?: ReadonlyArray<string>;
 };
 
 export type SessionOptions = {
   workflow: WorkflowName;
   model: WorkflowModelRef;
   systemPrompt: string;
-  toolNames: readonly string[];
-  customTools: readonly AgentTool[];
+  toolNames: ReadonlyArray<string>;
+  customTools: ReadonlyArray<AgentTool>;
   persistence: "file";
-  builtInTools: readonly never[];
-  resources: readonly never[];
+  builtInTools: ReadonlyArray<never>;
+  resources: ReadonlyArray<never>;
 };
 export interface RuntimeSession {
   prompt(text: string, options: { signal: AbortSignal; onEvent?: (event: AgentEvent) => void }): Promise<AgentRunResult>;
@@ -86,7 +86,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
   return createAgentRuntime(async request => {
     const model = options.modelRuntime.getModel(request.model.provider, request.model.model);
     if (!model) {throw new Error(`Unknown model: ${request.model.provider}/${request.model.model}`);}
-    const results: StructuredToolResult[] = [];
+    const results: Array<StructuredToolResult> = [];
     const termination = { requested: false };
     const customNames = new Set(request.customTools?.map(tool => tool.name) ?? []);
     const customToolCallIds = new Set<string>();

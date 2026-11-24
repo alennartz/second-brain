@@ -3,7 +3,7 @@ import type { Storage } from "./storage.ts";
 
 export async function recordAccessBestEffort(
   storage: Pick<Storage, "recordAccess">,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
   at: Timestamp,
   onError: (error: unknown) => void = error => console.error("Memory access counters could not be saved", error),
 ): Promise<number> {

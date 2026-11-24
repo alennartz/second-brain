@@ -5,7 +5,7 @@ describe("citation turn recorder", () => {
   test("counts each submitted record once per assistant turn", async () => {
     const recorder = createCitationTurnRecorder();
     const counts = new Map<string, number>();
-    const write = async (ids: readonly string[]) => {
+    const write = async (ids: ReadonlyArray<string>) => {
       for (const id of ids) {counts.set(id, (counts.get(id) ?? 0) + 1);}
       return ids.length;
     };

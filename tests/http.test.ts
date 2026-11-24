@@ -8,7 +8,7 @@ const snapshot: PipelineSnapshot = {
   stuck_intakes: [], recent_errors: [],
 };
 function fixture(overrides: Partial<HttpApplication> = {}) {
-  const requests: unknown[] = [];
+  const requests: Array<unknown> = [];
   const application: HttpApplication = {
     enqueue: async request => { requests.push(request); return { chunks_stored: 2 }; },
     pipelineSnapshot: async () => snapshot,
@@ -91,7 +91,7 @@ describe("non-conversation HTTP routes", () => {
   });
   for (const operation of ["pause", "resume", "discard"] as const) {
     test(`${operation} returns the intake identity and the documented count`, async () => {
-      const ids: string[] = [];
+      const ids: Array<string> = [];
       const { server } = fixture({ [operation]: async (id: string) => { ids.push(id); return 2; } });
       const response = await server.handle(request(`/ingest/pipeline/intake-1/${operation}`, {}));
       expect(response.status).toBe(200);

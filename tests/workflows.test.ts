@@ -26,7 +26,7 @@ const batch = {
     { id: "intake_chunk:b", chunkIndex: 1, content: "Second paragraph.", hints: [], capturedAt: "2026-01-01T00:00:00Z" },
   ],
 };
-const sorted = (names: readonly string[]) => [...names].sort();
+const sorted = (names: ReadonlyArray<string>) => [...names].sort();
 /** The runtime refuses to execute a call whose arguments the output token limit truncated. */
 const refusedStoreEdge = {
   toolName: "memory_store_edge",
@@ -39,7 +39,7 @@ const refusedStoreEdge = {
 
 describe("ingest workflow", () => {
   test("uses only ingest tool names and submits the leased text in source order", async () => {
-    const requests: Parameters<WorkflowRuntime["run"]>[0][] = [];
+    const requests: Array<Parameters<WorkflowRuntime["run"]>[0]> = [];
     const workflow = createIngestWorkflow(dependencies(async request => { requests.push(request); return settled; }));
     expect(await workflow.run(batch)).toEqual({ clean: true, aborted: false, errors: [] });
     expect(requests).toHaveLength(1);
@@ -87,7 +87,7 @@ describe("ingest workflow", () => {
     expect(outcome.retryable).toBe(false);
   });
   test("records safe diagnostics for failed mutation arguments", async () => {
-    const diagnostics: unknown[] = [];
+    const diagnostics: Array<unknown> = [];
     const workflow = createIngestWorkflow({
       ...dependencies(async request => {
         request.onEvent?.({ type: "tool_execution_start", toolName: "memory_store_node", toolCallId: "call-1", args: { kind: "note", content: "private evidence", name: "wrong field" } });
@@ -240,7 +240,7 @@ describe("recall workflow", () => {
 
 describe("dream workflow", () => {
   test("runs distillation, deduplication, and connection in separate runtime calls with closed tool sets", async () => {
-    const requests: Parameters<WorkflowRuntime["run"]>[0][] = [];
+    const requests: Array<Parameters<WorkflowRuntime["run"]>[0]> = [];
     const workflow = createDreamWorkflow(dependencies(async request => { requests.push(request); return settled; }), dreamGuidance);
     await workflow.distill([{ id: "note:a", content: "Ada wrote notes." }]);
     await workflow.deduplicate([{ id: "entity:a" }]);
@@ -261,7 +261,7 @@ describe("dream workflow", () => {
   });
 
   test("injects only the corresponding bundled phase guidance", async () => {
-    const requests: Parameters<WorkflowRuntime["run"]>[0][] = [];
+    const requests: Array<Parameters<WorkflowRuntime["run"]>[0]> = [];
     const workflow = createDreamWorkflow(
       dependencies(async request => { requests.push(request); return settled; }),
       dreamGuidance,

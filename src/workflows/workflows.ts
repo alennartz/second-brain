@@ -14,10 +14,10 @@ export type WorkflowRuntime = AgentRuntime;
 
 export type IngestMutationDiagnostic = {
   intake_id: string;
-  chunk_ids: readonly string[];
+  chunk_ids: ReadonlyArray<string>;
   tool_name: string;
   tool_call_id?: string;
-  argument_keys: readonly string[];
+  argument_keys: ReadonlyArray<string>;
   kind?: "note" | "entity";
   node_id?: string;
   field?: string;
@@ -34,9 +34,9 @@ export type IngestBatch = {
   intakeId: string;
   leaseToken: string;
   attemptCount?: number;
-  chunks: readonly { id: string; chunkIndex: number; content: string; hints: readonly string[]; capturedAt: string }[];
+  chunks: ReadonlyArray<{ id: string; chunkIndex: number; content: string; hints: ReadonlyArray<string>; capturedAt: string }>;
 };
-export type IngestOutcome = { clean: boolean; aborted: boolean; errors: readonly string[]; retryable?: boolean; touchedNoteIds?: readonly string[] };
+export type IngestOutcome = { clean: boolean; aborted: boolean; errors: ReadonlyArray<string>; retryable?: boolean; touchedNoteIds?: ReadonlyArray<string> };
 export interface IngestWorkflow {
   run(batch: IngestBatch, signal?: AbortSignal): Promise<IngestOutcome>;
 }
@@ -102,13 +102,13 @@ function resultErrors(result: Awaited<ReturnType<WorkflowRuntime["run"]>>, mutat
 function isNonRetryableIngestError(error: string): boolean {
   return /Field does not belong to node kind|Required node field is blank|Exact edit requires one match|Invalid tool parameters|Invalid storeNode input/.test(error);
 }
-function nonRetryableOutcome(errors: readonly string[]): Pick<IngestOutcome, "retryable"> {
+function nonRetryableOutcome(errors: ReadonlyArray<string>): Pick<IngestOutcome, "retryable"> {
   return errors.some(isNonRetryableIngestError) ? { retryable: false } : {};
 }
 export function createIngestWorkflow(d: WorkflowDependencies, guidance: string): IngestWorkflow {
   const systemPrompt = `${ingestPrompt}\n\n${guidance}`;
   return { async run(batch, signal) {
-    const diagnostics: IngestMutationDiagnostic[] = [];
+    const diagnostics: Array<IngestMutationDiagnostic> = [];
     const pendingArguments = new Map<string, unknown>();
     const touchedNotes = new Set<string>();
     const report = d.onIngestDiagnostic ?? (diagnostic => console.error("Ingest mutation failed", diagnostic));
@@ -150,12 +150,12 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
 
 export type RecallAnswer = {
   answer: string;
-  nodeIds?: readonly NodeId[];
-  edgeIds?: readonly EdgeId[];
-  unprocessedIds?: readonly NodeId[];
+  nodeIds?: ReadonlyArray<NodeId>;
+  edgeIds?: ReadonlyArray<EdgeId>;
+  unprocessedIds?: ReadonlyArray<NodeId>;
 };
 export interface RecallWorkflow {
-  run(question: string, signal?: AbortSignal, hints?: readonly string[]): Promise<RecallAnswer>;
+  run(question: string, signal?: AbortSignal, hints?: ReadonlyArray<string>): Promise<RecallAnswer>;
 }
 const answerSchema = Type.Object({
   answer: Type.String({ minLength: 1, description: "Final answer text for the user." }),
@@ -203,7 +203,7 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
         collectEmbeddedEdges(v);
       }
     };
-    const tools: WorkflowTool[] = [];
+    const tools: Array<WorkflowTool> = [];
     const onEvent = (event: AgentEvent) => {
       if (event.type !== "tool_execution_end" || event.isError || !readNames.includes(event.toolName as string)) {return;}
       collect((event.result as { structuredContent?: unknown } | undefined)?.structuredContent);
@@ -252,19 +252,19 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
   } };
 }
 
-export type DreamNodeRecord = { id: string; kind?: string; name?: string; type?: string; description?: string; content?: string; summary?: string; source?: string; evidence?: readonly string[]; freshnessAt?: string };
-export type DreamPhaseResult = { aborted: boolean; errors: readonly string[]; touchedNodeIds?: readonly NodeId[] };
+export type DreamNodeRecord = { id: string; kind?: string; name?: string; type?: string; description?: string; content?: string; summary?: string; source?: string; evidence?: ReadonlyArray<string>; freshnessAt?: string };
+export type DreamPhaseResult = { aborted: boolean; errors: ReadonlyArray<string>; touchedNodeIds?: ReadonlyArray<NodeId> };
 export interface DreamWorkflow {
-  distill(notes: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
-  deduplicate(entities: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
-  connect(nodes: readonly DreamNodeRecord[], signal?: AbortSignal): Promise<DreamPhaseResult>;
+  distill(notes: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
+  deduplicate(entities: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
+  connect(nodes: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
 }
 export type DreamGuidance = { distill: string; deduplicate: string; connect: string };
 export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuidance): DreamWorkflow {
   const distillationPrompt = `${distillPrompt}\n\n${guidance.distill}`;
   const deduplicationPrompt = `${dedupPrompt}\n\n${guidance.deduplicate}`;
   const connectionPrompt = `${connectPrompt}\n\n${guidance.connect}`;
-  async function run(workflow: "distill" | "deduplicate" | "connect", payload: unknown, signal: AbortSignal | undefined, systemPrompt: string, names: readonly string[]): Promise<DreamPhaseResult> {
+  async function run(workflow: "distill" | "deduplicate" | "connect", payload: unknown, signal: AbortSignal | undefined, systemPrompt: string, names: ReadonlyArray<string>): Promise<DreamPhaseResult> {
     try {
       if (signal?.aborted) {return { aborted: true, errors: [] };}
       const result = await d.runtime.run({ workflow, model: d.model, systemPrompt, prompt: JSON.stringify(payload), toolNames: [...names], signal });

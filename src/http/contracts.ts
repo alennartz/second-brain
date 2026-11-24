@@ -1,26 +1,26 @@
-export type IntakeBody = { text: string; hints?: string[]; source?: string; captured_at: string };
-export type RecallBody = { question: string; hints?: string[] };
+export type IntakeBody = { text: string; hints?: Array<string>; source?: string; captured_at: string };
+export type RecallBody = { question: string; hints?: Array<string> };
 export type Context = {
-  nodes: Record<string, unknown>[];
-  edges: Record<string, unknown>[];
-  unprocessed: Record<string, unknown>[];
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+  unprocessed: Array<Record<string, unknown>>;
 };
 export type RecallResponse = { answer: string; context: Context | null };
 export type NodeProjection = Record<string, unknown>;
 export type ChunkProjection = Record<string, unknown>;
 export type SearchResponse = {
-  nodes: NodeProjection[];
-  unprocessed: ChunkProjection[];
+  nodes: Array<NodeProjection>;
+  unprocessed: Array<ChunkProjection>;
 };
 export type GraphConnection = { edge: Record<string, unknown>; node: Record<string, unknown> };
 export type GraphResponse = {
   node: Record<string, unknown>;
-  connections: GraphConnection[];
+  connections: Array<GraphConnection>;
 };
 export type RefreshResult =
-  | { id: string; status: "found"; node: Record<string, unknown>; connections: GraphConnection[] }
+  | { id: string; status: "found"; node: Record<string, unknown>; connections: Array<GraphConnection> }
   | { id: string; status: "missing" };
-export type RefreshResponse = { results: RefreshResult[] };
+export type RefreshResponse = { results: Array<RefreshResult> };
 export type DreamJob = {
   job_id: string;
   status: "pending" | "running" | "complete" | "failed";
@@ -36,8 +36,8 @@ export type PipelineSnapshot = {
   oldest_retry_at: string | null;
   worker_count: number;
   active_leases: number;
-  stuck_intakes: Record<string, unknown>[];
-  recent_errors: Record<string, unknown>[];
+  stuck_intakes: Array<Record<string, unknown>>;
+  recent_errors: Array<Record<string, unknown>>;
 };
 export interface HttpApplication {
   enqueue(request: IntakeBody & { idempotency_key?: string }): Promise<{ chunks_stored: number }>;
@@ -52,18 +52,18 @@ export interface HttpApplication {
   recall(request: RecallBody): Promise<RecallResponse>;
   getGraph(recordId: string): Promise<GraphResponse | undefined>;
   search(request: { query: string; limit?: number }): Promise<SearchResponse>;
-  refreshGraph(ids: readonly string[]): Promise<RefreshResponse>;
+  refreshGraph(ids: ReadonlyArray<string>): Promise<RefreshResponse>;
 }
 export interface RecallEvidenceStore {
   getNode(id: string): Promise<Record<string, unknown> | undefined>;
   getEdge(id: string): Promise<Record<string, unknown> | undefined>;
   getUnprocessed(id: string): Promise<Record<string, unknown> | undefined>;
-  recordCitations(ids: readonly string[], at: string): Promise<number>;
+  recordCitations(ids: ReadonlyArray<string>, at: string): Promise<number>;
 }
 export interface RecallAnswerSource {
-  run(question: string, signal?: AbortSignal, hints?: readonly string[]): Promise<{
+  run(question: string, signal?: AbortSignal, hints?: ReadonlyArray<string>): Promise<{
     answer: string;
-    nodeIds?: readonly string[]; edgeIds?: readonly string[]; unprocessedIds?: readonly string[];
+    nodeIds?: ReadonlyArray<string>; edgeIds?: ReadonlyArray<string>; unprocessedIds?: ReadonlyArray<string>;
   }>;
 }
 export type RecallServiceOptions = {
@@ -89,7 +89,7 @@ export function createRecallService(
       }
     }
     if (!nodeIds.length && !edgeIds.length && !unprocessedIds.length) {return { answer: result.answer, context: null };}
-    async function resolve(ids: readonly string[], read: (id: string) => Promise<Record<string, unknown> | undefined>) {
+    async function resolve(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
       const records = await Promise.all(ids.map(id => read(id)));
       return {
         records: records.filter((record): record is Record<string, unknown> => record !== undefined),

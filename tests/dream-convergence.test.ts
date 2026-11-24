@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createDreamScheduler } from "../src/workflows/dream-scheduler";
 
 test("limits idle cycles to ceil(sqrt(nodes / batchSize)) and resets on activity", async () => {
-  const waits: (() => void)[] = [];
+  const waits: Array<() => void> = [];
   let notify!: () => void;
   let next = new Promise<void>(resolve => { notify = resolve; });
   let now = 0;

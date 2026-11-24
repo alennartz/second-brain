@@ -24,7 +24,7 @@ const entity = (name: string) => ({
   type: "person",
 });
 
-function vectorsFor(text: string): readonly number[] {
+function vectorsFor(text: string): ReadonlyArray<number> {
   if (text === "alpha") {return [1, 0, 0];}
   if (text.includes("semantic")) {return [1, 0, 0];}
   if (text.includes("lexical")) {return [0, 1, 0];}

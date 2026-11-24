@@ -5,7 +5,7 @@ import { splitSource } from "../core/chunking";
 
 export type IntakeRequest = {
   text: string;
-  hints?: readonly string[];
+  hints?: ReadonlyArray<string>;
   source?: string;
   capturedAt: string;
   idempotencyKey?: string;
@@ -15,16 +15,16 @@ export type IntakeDraft = {
   content: string;
   chunkIndex: number;
   totalChunks: number;
-  hints: readonly string[];
+  hints: ReadonlyArray<string>;
   source: string;
   capturedAt: string;
 };
 export type PipelineSnapshot = IntakeQueueSnapshot;
 export interface IntakeQueue {
-  stageIntake(request: IntakeRequest, chunks: readonly IntakeDraft[]): Promise<EnqueueResult>;
+  stageIntake(request: IntakeRequest, chunks: ReadonlyArray<IntakeDraft>): Promise<EnqueueResult>;
   claimIntakeBatch(): Promise<IngestBatch | undefined>;
   renewIntakeBatch(leaseToken: string): Promise<number>;
-  completeIntakeBatch(leaseToken: string, noteIds?: readonly string[]): Promise<number>;
+  completeIntakeBatch(leaseToken: string, noteIds?: ReadonlyArray<string>): Promise<number>;
   releaseIntakeBatch(leaseToken: string, error?: string, retryDelayMs?: number): Promise<void>;
   intakeQueueSnapshot(): Promise<PipelineSnapshot>;
   pauseIntake(intakeId: string): Promise<number>;
@@ -60,7 +60,7 @@ export interface IntakePipeline {
   discard(intakeId: string): Promise<number>;
 }
 export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipeline {
-  const state = { running: false, workers: [] as Promise<void>[], poll: new AbortController(), shutdown: new AbortController(), active: new Set<AbortController>() };
+  const state = { running: false, workers: [] as Array<Promise<void>>, poll: new AbortController(), shutdown: new AbortController(), active: new Set<AbortController>() };
   async function runBatch(batch: IngestBatch, shutdownSignal: AbortSignal) {
     const controller = new AbortController(), heartbeat = new AbortController();
     const ownership = { valid: true, error: "" };

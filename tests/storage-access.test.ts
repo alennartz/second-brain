@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { recordAccessBestEffort } from "../src/storage/access";
 
 test("records unique IDs in one access write", async () => {
-  const calls: { ids: readonly string[]; at: string }[] = [];
+  const calls: Array<{ ids: ReadonlyArray<string>; at: string }> = [];
   const at = "2026-11-21T12:00:00.000Z";
   const recorded = await recordAccessBestEffort({
     async recordAccess(ids, timestamp) {

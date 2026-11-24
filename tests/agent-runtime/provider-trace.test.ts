@@ -8,7 +8,7 @@ import { createSdkAgentRuntime } from "../../src/agent-runtime";
 
 test("traces provider argument fragments and the resulting validation failure without changing requests", async () => {
   const directory = await mkdtemp(join(tmpdir(), "second-brain-provider-trace-"));
-  const requests: any[] = [];
+  const requests: Array<any> = [];
   let executions = 0;
   const server = Bun.serve({
     port: 0,

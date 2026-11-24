@@ -21,9 +21,9 @@ function dependencies(): DreamSchedulerDependencies {
 describe("dream scheduler cycle", () => {
   test("distills notes before deduplicating entities and connecting nodes, advancing dream age", async () => {
     const deps = dependencies();
-    const phases: string[] = [];
-    const aged: string[] = [];
-    const selections: [string, number][] = [];
+    const phases: Array<string> = [];
+    const aged: Array<string> = [];
+    const selections: Array<[string, number]> = [];
     deps.queue.selectDreamBatch = async (kind, limit) => {
       selections.push([kind, limit]);
       return [{ id: kind === "entity" ? "entity:a" : "note:b", dreamAge: 0 }];
@@ -146,7 +146,7 @@ describe("dream scheduler lifecycle", () => {
     deps.queue.countNodes = async () => 1000;
     let now = 0;
     deps.clock.now = () => now;
-    const waits: { milliseconds: number; finish: () => void }[] = [];
+    const waits: Array<{ milliseconds: number; finish: () => void }> = [];
     let observed!: () => void;
     let next = new Promise<void>(resolve => { observed = resolve; });
     deps.clock.sleep = async (milliseconds, signal) => new Promise<void>(resolve => {

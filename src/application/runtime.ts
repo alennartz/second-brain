@@ -48,7 +48,7 @@ export async function startApplication<
   const storage = factories.createStorage(embedder);
   const state: { pipeline?: ManagedPipeline; scheduler?: ManagedScheduler; application?: HttpApplication; shutdown?: Promise<void> } = {};
   async function cleanup() {
-    const errors: unknown[] = [];
+    const errors: Array<unknown> = [];
     state.application?.beginShutdown?.();
     for (const resource of [state.pipeline, state.scheduler]) {
       if (!resource) {continue;}

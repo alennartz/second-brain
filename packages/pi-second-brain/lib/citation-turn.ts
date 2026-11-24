@@ -1,4 +1,4 @@
-export type CitationWriter = (ids: readonly string[], at: string) => Promise<number>;
+export type CitationWriter = (ids: ReadonlyArray<string>, at: string) => Promise<number>;
 
 export function createCitationTurnRecorder() {
   const state: { turnIndex: number | undefined; seen: Set<string> } = {
@@ -15,7 +15,7 @@ export function createCitationTurnRecorder() {
       state.turnIndex = undefined;
       state.seen.clear();
     },
-    async record(ids: readonly string[], at: string, write: CitationWriter): Promise<number> {
+    async record(ids: ReadonlyArray<string>, at: string, write: CitationWriter): Promise<number> {
       if (state.turnIndex === undefined) {throw new Error("Citation recording requires an active assistant turn");}
       const unseen = [...new Set(ids)].filter(id => !state.seen.has(id));
       if (!unseen.length) {return 0;}

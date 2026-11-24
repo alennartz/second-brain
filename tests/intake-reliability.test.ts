@@ -7,7 +7,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function fixture() {
-  const waits: { ms: number; finish: () => void }[] = [];
+  const waits: Array<{ ms: number; finish: () => void }> = [];
   let notify = deferred<void>();
   const observed = async (predicate: () => boolean) => {
     while (!predicate()) { const next = notify; await next.promise; }
@@ -44,8 +44,8 @@ describe("intake lease reliability", () => {
     const f = fixture();
     const entered = deferred<void>();
     const cancelled = deferred<void>();
-    const renewals: string[] = [];
-    const deleted: string[] = [];
+    const renewals: Array<string> = [];
+    const deleted: Array<string> = [];
     f.deps.queue.renewIntakeBatch = async token => { renewals.push(token); return 0; };
     f.deps.queue.completeIntakeBatch = async token => { deleted.push(token); return 1; };
     f.deps.workflow.run = async (_batch, signal) => {

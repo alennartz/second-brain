@@ -21,7 +21,6 @@ export default defineConfig({
 		'quality/no-reflect-get': 'off',
 		'quality/no-unknown-returns': 'off',
 		'quality/no-unsafe-dictionary-type': 'off',
-		'typescript/array-type': 'off',
 		'typescript/await-thenable': 'off',
 		'typescript/consistent-type-imports': 'off',
 		'typescript/no-explicit-any': 'off',

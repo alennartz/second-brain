@@ -105,7 +105,7 @@ describe("Android workflow server boundary", () => {
   });
 
   test("search accepts a bounded query and forwards the optional limit", async () => {
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
     const server = createHttpServer(application({
       search: async requestBody => {
         seen.push(requestBody);

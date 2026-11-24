@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { chooseEntityCandidate, formatAssertionEvidence, targetsForAssertion } from "../experiments/benchmark-evidence.ts";
 
 const corpus = await Bun.file(new URL("../experiments/data/16-muse-glimmer-xhigh/corpus.json", import.meta.url)).json() as {
-  SPACE_ASSERTIONS: string[];
-  RENAISSANCE_ASSERTIONS: string[];
-  CROSS_DOMAIN_ASSERTIONS: string[];
+  SPACE_ASSERTIONS: Array<string>;
+  RENAISSANCE_ASSERTIONS: Array<string>;
+  CROSS_DOMAIN_ASSERTIONS: Array<string>;
 };
 
 describe("benchmark assertion evidence", () => {

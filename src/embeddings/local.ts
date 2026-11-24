@@ -43,8 +43,8 @@ export function resolveLocalModelSpec(model: string): LocalEmbeddingModelSpec {
 }
 
 export interface TokenEncoding {
-  readonly ids: readonly number[];
-  readonly attention_mask: readonly number[];
+  readonly ids: ReadonlyArray<number>;
+  readonly attention_mask: ReadonlyArray<number>;
 }
 
 export interface PreparedBatch {
@@ -55,7 +55,7 @@ export interface PreparedBatch {
 }
 
 export function prepareBatchInputs(
-  encodings: readonly TokenEncoding[],
+  encodings: ReadonlyArray<TokenEncoding>,
   options: { maxTokens: number; padTokenId: number; sepTokenId: number },
 ): PreparedBatch {
   const truncated = encodings.map(encoding => {
@@ -92,10 +92,10 @@ export function prepareBatchInputs(
 
 export function poolClsAndNormalize(
   data: ArrayLike<number>,
-  dims: readonly number[],
+  dims: ReadonlyArray<number>,
   expectedBatchSize: number,
   expectedDimensions: number,
-): number[][] {
+): Array<Array<number>> {
   let stride: number;
   if (dims.length === 3) {
     const [batch, seqLen, hidden] = dims;
@@ -113,7 +113,7 @@ export function poolClsAndNormalize(
     throw new Error(`Unexpected ONNX output rank ${dims.length}`);
   }
 
-  const vectors: number[][] = [];
+  const vectors: Array<Array<number>> = [];
   for (let b = 0; b < expectedBatchSize; b++) {
     const start = b * stride;
     const vector = new Array<number>(expectedDimensions);
@@ -143,7 +143,7 @@ export interface LocalTokenizer {
 
 export interface LocalInferenceResult {
   readonly data: ArrayLike<number>;
-  readonly dims: readonly number[];
+  readonly dims: ReadonlyArray<number>;
   dispose?(): void;
 }
 
@@ -327,7 +327,7 @@ export function createLocalEmbeddingProvider(
       }
       if (!texts.length) {return [];}
 
-      const results: number[][] = [];
+      const results: Array<Array<number>> = [];
       for (let start = 0; start < texts.length; start += maxBatchSize) {
         signal?.throwIfAborted();
         const slice = texts.slice(start, start + maxBatchSize);

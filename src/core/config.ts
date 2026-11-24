@@ -115,7 +115,7 @@ export type SettingsEnvironment = Readonly<Record<string, string | undefined>>;
 export function parseWorkflowModelRef(value: string): WorkflowModelRef {
   const slash = value.indexOf("/");
   const colon = value.lastIndexOf(":");
-  const levels: readonly string[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+  const levels: ReadonlyArray<string> = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
   if (slash <= 0 || colon <= slash + 1 || !levels.includes(value.slice(colon + 1)) || /\s/.test(value)) {
     throw new Error(`Invalid workflow model reference: ${value}`);
   }

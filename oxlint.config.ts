@@ -19,6 +19,7 @@ export default defineConfig({
 		'quality/no-known-value-widening': 'off',
 		// Proxy get traps read keys known only at runtime, so typed property access is impossible.
 		'quality/no-reflect-get': 'off',
+		// Pi settings arrive as unknown from the SDK, and no owned schema describes them.
 		'quality/no-unknown-returns': 'off',
 		'quality/no-unsafe-dictionary-type': 'off',
 		'typescript/await-thenable': 'off',

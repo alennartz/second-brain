@@ -4,7 +4,7 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
 	extends: [cloudflare],
 	env: cloudflare.env,
-	ignorePatterns: [...cloudflare.ignorePatterns, '.venv'],
+	ignorePatterns: [...cloudflare.ignorePatterns, '.venv', 'experiments/**'],
 	rules: {
 		// The storage adapter recognizes in-process SurrealDB SDK class instances by identity.
 		'@nkzw/no-instanceof': 'off',

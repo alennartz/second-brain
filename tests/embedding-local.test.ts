@@ -10,12 +10,12 @@ function fakeLoadedModel(options?: {
   onRelease?: () => void;
 }): LocalLoadedModel {
   return {
-    padTokenId: 50283,
-    sepTokenId: 50282,
+    padTokenId: 50_283,
+    sepTokenId: 50_282,
     tokenizer: {
       encode(text: string) {
         const tokens = text.split(/\s+/).filter(Boolean).map((_, index) => 100 + index);
-        const ids = [50281, ...tokens, 50282];
+        const ids = [50_281, ...tokens, 50_282];
         return { ids, attention_mask: ids.map(() => 1) };
       },
     },
@@ -93,11 +93,11 @@ describe("local ONNX embedding provider", () => {
 
   test("truncates over-length sequences while preserving the trailing SEP token", () => {
     const prepared = prepareBatchInputs(
-      [{ ids: [50281, 10, 11, 12, 13, 50282], attention_mask: [1, 1, 1, 1, 1, 1] }],
-      { maxTokens: 4, padTokenId: 50283, sepTokenId: 50282 },
+      [{ ids: [50_281, 10, 11, 12, 13, 50_282], attention_mask: [1, 1, 1, 1, 1, 1] }],
+      { maxTokens: 4, padTokenId: 50_283, sepTokenId: 50_282 },
     );
     expect(prepared.seqLen).toBe(4);
-    expect(Array.from(prepared.inputIds)).toEqual([50281n, 10n, 11n, 50282n]);
+    expect(Array.from(prepared.inputIds)).toEqual([50_281n, 10n, 11n, 50_282n]);
     expect(Array.from(prepared.attentionMask)).toEqual([1n, 1n, 1n, 1n]);
   });
 

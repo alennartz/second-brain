@@ -73,6 +73,6 @@ export function resolveSecret(value: string, env: Record<string, string | undefi
     if (!resolved) {throw new Error(`Missing environment variable ${name}`);}
     return resolved;
   }
-  if (value.startsWith("!")) {return execSync(value.slice(1), { encoding: "utf8", timeout: 10000 }).trim();}
+  if (value.startsWith("!")) {return execSync(value.slice(1), { encoding: "utf8", timeout: 10_000 }).trim();}
   return value;
 }

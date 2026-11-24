@@ -24,8 +24,8 @@ const GRANITE_SMALL_ENGLISH_R2 = {
   cacheKey: "granite-embedding-small-english-r2-1dc7835ba0cb",
   dimensions: LOCAL_DEFAULT_EMBEDDING_DIMENSIONS,
   maxTokens: 8192,
-  padTokenId: 50283,
-  sepTokenId: 50282,
+  padTokenId: 50_283,
+  sepTokenId: 50_282,
   modelFile: "onnx/model_quantized.onnx",
   files: [
     "tokenizer.json",

@@ -33,7 +33,7 @@ test("traces provider argument fragments and the resulting validation failure wi
     await writeFile(modelsPath, JSON.stringify({ providers: { "trace-provider": {
       baseUrl: `http://127.0.0.1:${server.port}/v1`, api: "openai-completions", apiKey: "test-key",
       models: [{ id: "trace-model", name: "Trace model", reasoning: false, input: ["text"],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 131072, maxTokens: 16384 }],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 131_072, maxTokens: 16_384 }],
     } } }));
     const modelRuntime = await ModelRuntime.create({ authPath: join(directory, "auth.json"), modelsPath, allowModelNetwork: false, refreshOnCreate: false });
     const runtime = createSdkAgentRuntime({ modelRuntime, cwd: directory, agentDir: directory, sessionDir: join(directory, "sessions"), providerTrace: true });

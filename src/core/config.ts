@@ -163,8 +163,8 @@ export function parseSettings(environment: SettingsEnvironment): Settings {
     sessionDir: sessionDir.startsWith("~/") ? join(homedir(), sessionDir.slice(2)) : sessionDir,
     providerTrace: ["true", "1"].includes(providerTrace.toLowerCase()),
     intake: {
-      maxRequestChars: number("INTAKE_MAX_REQUEST_CHARS", 100000, true), chunkChars: number("INTAKE_CHUNK_CHARS", 4000, true),
-      processingBatchChars: number("INTAKE_PROCESSING_BATCH_CHARS", 12000, true), workerConcurrency: number("INTAKE_WORKER_CONCURRENCY", 1, true),
+      maxRequestChars: number("INTAKE_MAX_REQUEST_CHARS", 100_000, true), chunkChars: number("INTAKE_CHUNK_CHARS", 4000, true),
+      processingBatchChars: number("INTAKE_PROCESSING_BATCH_CHARS", 12_000, true), workerConcurrency: number("INTAKE_WORKER_CONCURRENCY", 1, true),
       leaseSeconds: number("INTAKE_LEASE_SECONDS", 300), pollIntervalSeconds: number("INTAKE_POLL_INTERVAL_SECONDS", 1),
       retryBaseDelaySeconds: number("INTAKE_RETRY_BASE_DELAY_SECONDS", 5), retryMaxDelaySeconds: number("INTAKE_RETRY_MAX_DELAY_SECONDS", 3600),
       shutdownGraceSeconds: number("INTAKE_SHUTDOWN_GRACE_SECONDS", 60),

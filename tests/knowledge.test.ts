@@ -158,7 +158,7 @@ describe("KnowledgeGraph", () => {
     const entity = await g.storeNode({ kind: "entity", name: "Ada", type: "person" });
     const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
     await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
-    const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+    const batch = await storage.claimIntakeBatch("worker", 1000, 60);
     const chunkId = batch!.chunks[0]!.id;
     await storage.completeIntakeBatch(batch!.lease_token);
     const at = "2026-11-21T12:00:00.000Z";
@@ -176,7 +176,7 @@ describe("KnowledgeGraph", () => {
     const entity = await g.storeNode({ kind: "entity", name: "Ada", type: "person" });
     const edge = await g.storeEdge({ fromId: note.id, edgeType: "references", toId: entity.id });
     await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Explicit source evidence" }]);
-    const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+    const batch = await storage.claimIntakeBatch("worker", 1000, 60);
     const chunkId = batch!.chunks[0]!.id;
 
     expect(await g.getNode({ id: note.id })).toMatchObject({ id: note.id });

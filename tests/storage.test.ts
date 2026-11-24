@@ -99,7 +99,7 @@ describe("Storage graph boundary", () => {
       const entityRecord = await storage.createNode(entity("Ada"));
       const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
       await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
-      const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+      const batch = await storage.claimIntakeBatch("worker", 1000, 60);
       const chunkId = batch!.chunks[0]!.id;
       await storage.completeIntakeBatch(batch!.lease_token);
       const firstAt = "2026-11-21T12:00:00.000Z";
@@ -134,7 +134,7 @@ describe("Storage graph boundary", () => {
       const entityRecord = await storage.createNode(entity("Ada"));
       const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
       await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw access evidence" }]);
-      const batch = await storage.claimIntakeBatch("worker", 1_000, 60);
+      const batch = await storage.claimIntakeBatch("worker", 1000, 60);
       const chunkId = batch!.chunks[0]!.id;
       const firstAt = "2026-11-21T12:00:00.000Z";
 

@@ -11,7 +11,8 @@
     "start": "bun run src/main.ts",
     "dev": "bun --watch run src/main.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint ."
   },
   "repository": {
     "type": "git",
@@ -38,7 +39,10 @@
     "surrealdb": "^2.1.1"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
     "bun-types": "^1.4.4",
+    "oxlint": "^1.95.0",
+    "tsrs": "^7.1.0-beta.tsrs2",
     "typescript": "^5.9.3"
   }
 }

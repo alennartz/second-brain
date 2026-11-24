@@ -1,0 +1,53 @@
+import cloudflare from '@cloudflare/oxlint-config';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+	extends: [cloudflare],
+	env: cloudflare.env,
+	ignorePatterns: [...cloudflare.ignorePatterns, '.venv'],
+	rules: {
+		'@nkzw/no-instanceof': 'off',
+		'curly': 'off',
+		'eqeqeq': 'off',
+		'import/consistent-type-specifier-style': 'off',
+		'import/no-namespace': 'off',
+		'no-console': 'off',
+		'no-promise-executor-return': 'off',
+		'no-unused-vars': 'off',
+		'prefer-const': 'off',
+		'quality/no-array-filter-map': 'off',
+		'quality/no-chained-type-assertions': 'off',
+		'quality/no-conditional-empty-object-spread': 'off',
+		'quality/no-known-value-widening': 'off',
+		'quality/no-reflect-get': 'off',
+		'quality/no-unknown-returns': 'off',
+		'quality/no-unsafe-dictionary-type': 'off',
+		'typescript/array-type': 'off',
+		'typescript/await-thenable': 'off',
+		'typescript/consistent-type-imports': 'off',
+		'typescript/no-explicit-any': 'off',
+		'typescript/no-non-null-assertion': 'off',
+		'typescript/no-unsafe-argument': 'off',
+		'typescript/no-unsafe-assignment': 'off',
+		'typescript/no-unsafe-call': 'off',
+		'typescript/no-unsafe-member-access': 'off',
+		'typescript/no-unsafe-return': 'off',
+		'typescript/no-unsafe-type-assertion': 'off',
+		'typescript/no-unnecessary-type-assertion': 'off',
+		'typescript/require-array-sort-compare': 'off',
+		'typescript/use-unknown-in-catch-callback-variable': 'off',
+		'unicorn/catch-error-name': 'off',
+		'unicorn/consistent-function-scoping': 'off',
+		'unicorn/no-useless-spread': 'off',
+		'unicorn/numeric-separators-style': 'off',
+		'unicorn/prefer-string-replace-all': 'off',
+	},
+	overrides: [
+		{
+			files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
+			rules: {
+				'@typescript-eslint/no-floating-promises': 'off',
+			},
+		},
+	],
+});

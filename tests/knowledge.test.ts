@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { bindKnowledge, cancellableStorage } from '../packages/pi-second-brain/lib/graph.ts';
 import type { KnowledgeFunctions } from '../packages/pi-second-brain/lib/graph.ts';
 import type { Storage } from "../src/storage/storage.ts";
@@ -66,7 +67,7 @@ describe("KnowledgeGraph", () => {
   for (const id of ["Ada", "note:missing", "intake_chunk:raw"]) {
     test(`rejects edge endpoint ${id} without creating nodes`, () => run(async g => {
       const a = await g.storeNode(entity("Ada"));
-      await expect(g.storeEdge({ fromId: a.id, edgeType: "knows", toId: id })).rejects.toThrow();
+      await assertSettled(expect(g.storeEdge({ fromId: a.id, edgeType: "knows", toId: id })).rejects.toThrow());
       expect(await g.getNode({ id: a.id })).toEqual(a);
     }));
   }
@@ -79,22 +80,22 @@ describe("KnowledgeGraph", () => {
   for (const oldText of ["missing", "Ada"]) {
     test(`does not write when exact edit '${oldText}' has zero or multiple matches`, () => run(async g => {
       const n = await g.storeNode({ kind: "note", content: "Ada and Ada" });
-      await expect(g.updateNode({ id: n.id, field: "content", oldText, newText: "Grace" })).rejects.toThrow();
+      await assertSettled(expect(g.updateNode({ id: n.id, field: "content", oldText, newText: "Grace" })).rejects.toThrow());
       expect(await g.getNode({ id: n.id })).toEqual(n);
     }));
   }
   test("rejects an edit that produces invalid node content", () => run(async g => {
     const n = await g.storeNode({ kind: "note", content: "evidence" });
-    await expect(g.updateNode({ id: n.id, field: "content", oldText: "evidence", newText: "" })).rejects.toThrow();
+    await assertSettled(expect(g.updateNode({ id: n.id, field: "content", oldText: "evidence", newText: "" })).rejects.toThrow());
     expect(await g.getNode({ id: n.id })).toEqual(n);
   }));
   test("rejects fields from the other node kind before storage", () => run(async g => {
     const input = { kind: "note", content: "evidence", name: "Ada" } as never;
-    await expect(g.storeNode(input)).rejects.toThrow("Field does not belong to node kind");
+    await assertSettled(expect(g.storeNode(input)).rejects.toThrow("Field does not belong to node kind"));
   }));
   test("retains earlier committed writes after a later mutation fails", () => run(async g => {
     const n = await g.storeNode(entity("Ada"));
-    await expect(g.storeEdge({ fromId: n.id, edgeType: "knows", toId: "entity:missing" })).rejects.toThrow();
+    await assertSettled(expect(g.storeEdge({ fromId: n.id, edgeType: "knows", toId: "entity:missing" })).rejects.toThrow());
     expect(await g.getNode({ id: n.id })).toEqual(n);
   }));
   test("returns absent nodes without fabricating graph records", () => run(async g => {
@@ -151,7 +152,7 @@ describe("KnowledgeGraph", () => {
     expect(result.chunks.map(chunk => chunk.state)).toEqual(["processed", "processed"]);
     expect(result.chunks[0]).toEqual(expect.objectContaining({ content: "Grace reviewed them", source: "api" }));
     expect(JSON.stringify(result)).not.toMatch(/lease_token|lease_expires|attempt_count|next_attempt/);
-    await expect(g.getEvidence({ ids: ["note:nope"] })).rejects.toThrow("Invalid getEvidence input");
+    await assertSettled(expect(g.getEvidence({ ids: ["note:nope"] })).rejects.toThrow("Invalid getEvidence input"));
   }));
   test("records citations and exposes counts on graph and raw evidence results", () => run(async (g, storage) => {
     const note = await g.storeNode({ kind: "note", content: "Citation evidence" });
@@ -209,7 +210,7 @@ describe("KnowledgeGraph", () => {
     expect(JSON.stringify(result)).not.toContain("embedding");
   }));
   test("rejects unsupported suggestion scope instead of ignoring it", () => run(async g => {
-    await expect(g.findUnlinkedCooccurrences({ id: "entity:a" } as never)).rejects.toThrow("Invalid findUnlinkedCooccurrences input");
+    await assertSettled(expect(g.findUnlinkedCooccurrences({ id: "entity:a" } as never)).rejects.toThrow("Invalid findUnlinkedCooccurrences input"));
   }));
   test("discovers cooccurring nodes and excludes already linked pairs", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
@@ -237,7 +238,7 @@ describe("KnowledgeGraph", () => {
   }));
   test("rejects an invalid identity merge atomically", () => run(async g => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
-    await expect(g.mergeNodes({ survivorId: a.id, loserIds: [b.id, "entity:missing"] })).rejects.toThrow();
+    await assertSettled(expect(g.mergeNodes({ survivorId: a.id, loserIds: [b.id, "entity:missing"] })).rejects.toThrow());
     expect(await g.getNode({ id: b.id })).toEqual(b);
   }));
   test("merges edges for one ordered pair and preserves usage counters", () => run(async (g, storage) => {
@@ -255,7 +256,7 @@ describe("KnowledgeGraph", () => {
     const a = await g.storeNode(entity("Ada")), b = await g.storeNode(entity("Grace"));
     const first = await g.storeEdge({ fromId: a.id, edgeType: "knows", toId: b.id });
     const second = await g.storeEdge({ fromId: b.id, edgeType: "knows", toId: a.id });
-    await expect(g.mergeEdges({ survivorId: first.edge!.id, loserIds: [second.edge!.id] })).rejects.toThrow();
+    await assertSettled(expect(g.mergeEdges({ survivorId: first.edge!.id, loserIds: [second.edge!.id] })).rejects.toThrow());
     expect((await g.exploreGraph({ id: a.id })).edges).toHaveLength(2);
   }));
   test("removes one edge without deleting endpoint nodes", () => run(async g => {
@@ -328,7 +329,7 @@ describe("KnowledgeGraph", () => {
     }
   }));
   test("validates arguments at the library boundary", () => run(async g => {
-    await expect(g.storeNode({ kind: "entity", name: 12, type: "person" } as never)).rejects.toThrow();
+    await assertSettled(expect(g.storeNode({ kind: "entity", name: 12, type: "person" } as never)).rejects.toThrow());
     const result = await g.storeNode(entity("Ada"));
     expect(check(storeNodeOutput, result)).toBe(true);
   }));
@@ -357,13 +358,13 @@ describe("KnowledgeGraph", () => {
     }
   });
   test("rejects names and non-node IDs in graph reads", () => run(async g => {
-    await expect(g.getNode({ id: "Ada" })).rejects.toThrow();
-    await expect(g.exploreGraph({ id: "edge:one" })).rejects.toThrow();
-    await expect(g.findSimilar({ id: "intake_chunk:one" })).rejects.toThrow();
+    await assertSettled(expect(g.getNode({ id: "Ada" })).rejects.toThrow());
+    await assertSettled(expect(g.exploreGraph({ id: "edge:one" })).rejects.toThrow());
+    await assertSettled(expect(g.findSimilar({ id: "intake_chunk:one" })).rejects.toThrow());
   }));
   test("rejects record IDs with unbalanced escape brackets", () => run(async g => {
-    await expect(g.getNode({ id: "entity:⟨8ge5kqx3rr03btneyw5b" })).rejects.toThrow("Invalid getNode input");
-    await expect(g.getEvidence({ ids: ["intake_chunk:⟨abc"] })).rejects.toThrow("Invalid getEvidence input");
+    await assertSettled(expect(g.getNode({ id: "entity:⟨8ge5kqx3rr03btneyw5b" })).rejects.toThrow("Invalid getNode input"));
+    await assertSettled(expect(g.getEvidence({ ids: ["intake_chunk:⟨abc"] })).rejects.toThrow("Invalid getEvidence input"));
     const node = await g.storeNode(entity("Grace"));
     expect((await g.getNode({ id: node.id }))?.id).toBe(node.id);
   }));
@@ -374,7 +375,7 @@ describe("KnowledgeGraph", () => {
   test("library calls stop when the session signal is cancelled", () => run(async (_g, storage) => {
     const controller = new AbortController(); controller.abort();
     const cancelled = bindKnowledge(cancellableStorage(storage, controller.signal));
-    await expect(cancelled.storeNode(entity("Ada"))).rejects.toThrow();
+    await assertSettled(expect(cancelled.storeNode(entity("Ada"))).rejects.toThrow());
     const result = await bindKnowledge(storage).searchMemory({ query: "Ada" });
     expect(result.entities).toEqual([]);
     expect(result.notes).toEqual([]);

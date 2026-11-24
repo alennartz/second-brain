@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { createRecallService } from '../src/http/contracts';
 import type { RecallEvidenceStore } from '../src/http/contracts';
 
@@ -35,7 +36,7 @@ describe("live recall evidence", () => {
   });
   test("returns null context when a citation no longer resolves to live evidence", async () => {
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:deleted"] }) }, evidence);
-    await expect(service.recall({ question: "topic" })).resolves.toEqual({ answer: "Found", context: null });
+    await assertSettled(expect(service.recall({ question: "topic" })).resolves.toEqual({ answer: "Found", context: null }));
   });
   test("returns the answer when citation counter persistence fails", async () => {
     const errors: Array<unknown> = [];
@@ -43,11 +44,11 @@ describe("live recall evidence", () => {
       ...evidence,
       recordCitations: async () => { throw new Error("storage unavailable"); },
     }, { onCitationError: error => errors.push(error) });
-    await expect(service.recall({ question: "topic" })).resolves.toMatchObject({ answer: "Found" });
+    await assertSettled(expect(service.recall({ question: "topic" })).resolves.toMatchObject({ answer: "Found" }));
     expect(errors).toHaveLength(1);
   });
   test("propagates failed live reads instead of returning stale evidence", async () => {
     const service = createRecallService({ run: async () => ({ answer: "Found", nodeIds: ["note:a"] }) }, { ...evidence, getNode: async () => { throw new Error("storage unavailable"); } });
-    await expect(service.recall({ question: "topic" })).rejects.toThrow();
+    await assertSettled(expect(service.recall({ question: "topic" })).rejects.toThrow());
   });
 });

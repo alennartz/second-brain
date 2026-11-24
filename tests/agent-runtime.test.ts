@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { Type } from "@sinclair/typebox";
 import { createAgentRuntime } from '../src/agent-runtime/index.ts';
 import type { AgentRunRequest, AgentRunResult, RuntimeSession, SessionOptions } from '../src/agent-runtime/index.ts';
@@ -58,7 +59,7 @@ describe("AgentRuntime", () => {
   });
   test("disposes the session after a prompt error", async () => {
     const f = fixture(async () => { throw new Error("model unavailable"); });
-    await expect(f.runtime.run(request)).rejects.toThrow("model unavailable");
+    await assertSettled(expect(f.runtime.run(request)).rejects.toThrow("model unavailable"));
     expect(f.sessions[0].disposed).toBe(1);
   });
   test("observes prompt events without altering structured results", async () => {

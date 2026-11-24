@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { createEmbedder } from "../src/embeddings/embedder.ts";
 import { createLocalEmbeddingProvider, LOCAL_DEFAULT_EMBEDDING_DIMENSIONS, LOCAL_DEFAULT_EMBEDDING_MODEL, prepareBatchInputs } from '../src/embeddings/local.ts';
 import type { LocalLoadedModel, PreparedBatch } from '../src/embeddings/local.ts';
@@ -116,7 +117,7 @@ describe("local ONNX embedding provider", () => {
       provider,
     });
 
-    await expect(embedder.embed("first attempt")).rejects.toThrow("network unavailable");
+    await assertSettled(expect(embedder.embed("first attempt")).rejects.toThrow("network unavailable"));
     const vector = await embedder.embed("second attempt");
     expect(vector).toHaveLength(LOCAL_DEFAULT_EMBEDDING_DIMENSIONS);
     expect(attempts).toBe(2);
@@ -125,16 +126,16 @@ describe("local ONNX embedding provider", () => {
 
   test("rejects mismatched dimensions and unsupported local models", async () => {
     const provider = createLocalEmbeddingProvider({ loader: async () => fakeLoadedModel() });
-    await expect(provider.embed({
+    await assertSettled(expect(provider.embed({
       model: LOCAL_DEFAULT_EMBEDDING_MODEL,
       dimensions: 768,
       texts: ["hello"],
-    })).rejects.toThrow("384");
-    await expect(provider.embed({
+    })).rejects.toThrow("384"));
+    await assertSettled(expect(provider.embed({
       model: "local:nonexistent",
       dimensions: 384,
       texts: ["hello"],
-    })).rejects.toThrow("Unsupported local embedding model");
+    })).rejects.toThrow("Unsupported local embedding model"));
   });
 
   test("stops between micro-batches when aborted", async () => {
@@ -149,12 +150,12 @@ describe("local ONNX embedding provider", () => {
         },
       }),
     });
-    await expect(provider.embed({
+    await assertSettled(expect(provider.embed({
       model: LOCAL_DEFAULT_EMBEDDING_MODEL,
       dimensions: LOCAL_DEFAULT_EMBEDDING_DIMENSIONS,
       texts: ["one", "two"],
       signal: controller.signal,
-    })).rejects.toThrow("cancelled");
+    })).rejects.toThrow("cancelled"));
     expect(runs).toBe(1);
     await provider.close();
   });

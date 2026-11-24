@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { readFileSync } from "node:fs";
 import { createDreamWorkflow, createIngestWorkflow as createIngestWithGuidance, createRecallWorkflow as createRecallWithGuidance } from '../src/workflows/workflows';
 import type { WorkflowDependencies, WorkflowRuntime } from '../src/workflows/workflows';
@@ -152,11 +153,11 @@ describe("recall workflow", () => {
   test("validates answer arguments before accepting structured output", async () => {
     const workflow = createRecallWorkflow(dependencies(async request => {
       const answer = request.customTools!.find(tool => tool.name === "answerRecall")!;
-      await expect(answer.execute({ answer: 1 }, new AbortController().signal)).rejects.toThrow();
-      await expect(answer.execute({ answer: "Evidence", unexpected: "ignored" }, new AbortController().signal)).rejects.toThrow();
+      await assertSettled(expect(answer.execute({ answer: 1 }, new AbortController().signal)).rejects.toThrow());
+      await assertSettled(expect(answer.execute({ answer: "Evidence", unexpected: "ignored" }, new AbortController().signal)).rejects.toThrow());
       return settled;
     }));
-    await expect(workflow.run("topic")).rejects.toThrow();
+    await assertSettled(expect(workflow.run("topic")).rejects.toThrow());
   });
   test("exposes only read tool names plus the answerRecall custom tool and returns a valid evidence-free answer", async () => {
     const answer = { answer: "No evidence found." };
@@ -206,7 +207,7 @@ describe("recall workflow", () => {
       request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", isError: false, result: { structuredContent: { id: "note:unrelated" } } });
       request.onEvent?.({ type: "tool_execution_end", toolName: "memory_search", isError: true, result: { structuredContent: { nodes: [{ id: "note:errored" }] } } });
       const tool = request.customTools!.find(tool => tool.name === "answerRecall")!;
-      await expect(tool.execute({ ...answer, nodeIds: ["note:unrelated"] }, new AbortController().signal)).rejects.toThrow();
+      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["note:unrelated"] }, new AbortController().signal)).rejects.toThrow());
       await tool.execute(answer, new AbortController().signal);
       return settled;
     }));
@@ -216,7 +217,7 @@ describe("recall workflow", () => {
     const answer = { answer: "No evidence." };
     const workflow = createRecallWorkflow(dependencies(async request => {
       const tool = request.customTools!.find(tool => tool.name === "answerRecall")!;
-      await expect(tool.execute({ ...answer, nodeIds: ["note:invented"] }, new AbortController().signal)).rejects.toThrow();
+      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["note:invented"] }, new AbortController().signal)).rejects.toThrow());
       await tool.execute(answer, new AbortController().signal);
       return settled;
     }));
@@ -224,7 +225,7 @@ describe("recall workflow", () => {
   });
   test("does not return free-form assistant text without a validated answer tool call", async () => {
     const workflow = createRecallWorkflow(dependencies(async () => ({ ...settled, lastAssistantText: "Unvalidated answer" })));
-    await expect(workflow.run("question")).rejects.toThrow();
+    await assertSettled(expect(workflow.run("question")).rejects.toThrow());
   });
   test("does not return an answer from a cancelled session", async () => {
     const controller = new AbortController();
@@ -232,7 +233,7 @@ describe("recall workflow", () => {
       expect(request.signal).toBe(controller.signal);
       return { ...settled, aborted: true };
     }));
-    await expect(workflow.run("question", controller.signal)).rejects.toThrow();
+    await assertSettled(expect(workflow.run("question", controller.signal)).rejects.toThrow());
   });
 });
 

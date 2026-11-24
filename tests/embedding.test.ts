@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { createEmbedder } from '../src/embeddings/embedder.ts';
 import type { EmbeddingProvider } from '../src/embeddings/embedder.ts';
 
@@ -27,8 +28,8 @@ describe("Embedder boundary", () => {
     controller.abort();
     let calls = 0;
     const embedder = fixture({ embed: async () => { calls++; return [[1, 0, 0]]; } });
-    await expect(embedder.embed("cancelled", controller.signal)).rejects.toThrow();
-    await expect(embedder.embedBatch(["cancelled"], controller.signal)).rejects.toThrow();
+    await assertSettled(expect(embedder.embed("cancelled", controller.signal)).rejects.toThrow());
+    await assertSettled(expect(embedder.embedBatch(["cancelled"], controller.signal)).rejects.toThrow());
     expect(calls).toBe(0);
   });
   test("returns an empty batch without provider work", async () => {

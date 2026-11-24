@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { createCitationTurnRecorder } from "../packages/pi-second-brain/lib/citation-turn.ts";
 
 describe("citation turn recorder", () => {
@@ -24,7 +25,7 @@ describe("citation turn recorder", () => {
   test("allows a retry after the citation write fails", async () => {
     const recorder = createCitationTurnRecorder();
     recorder.startTurn(1);
-    await expect(recorder.record(["note:a"], "2026-11-21T12:00:00.000Z", async () => { throw new Error("write failed"); })).rejects.toThrow("write failed");
+    await assertSettled(expect(recorder.record(["note:a"], "2026-11-21T12:00:00.000Z", async () => { throw new Error("write failed"); })).rejects.toThrow("write failed"));
     expect(await recorder.record(["note:a"], "2026-11-21T12:00:01.000Z", async ids => ids.length)).toBe(1);
   });
 });

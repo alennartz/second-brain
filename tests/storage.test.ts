@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -321,9 +322,9 @@ describe("Storage graph boundary", () => {
         const created = await storage.createNode(note("Stable text"));
         fail = true;
 
-        await expect(
+        await assertSettled(expect(
           storage.updateNodeFields(created.id, { content: "Rejected text" }),
-        ).rejects.toThrow("embedding unavailable");
+        ).rejects.toThrow("embedding unavailable"));
         expect(await storage.getNode(created.id)).toEqual(created);
       },
       (text) => {
@@ -338,7 +339,7 @@ describe("Storage graph boundary", () => {
       const created = await storage.createNode(note("To remove"));
       await storage.deleteNode(created.id);
       expect(await storage.getNode(created.id)).toBeUndefined();
-      await expect(storage.deleteNode(created.id)).resolves.toBeUndefined();
+      await assertSettled(expect(storage.deleteNode(created.id)).resolves.toBeUndefined());
     });
   });
 
@@ -599,13 +600,13 @@ describe("Storage intake boundary", () => {
       expect((await storage.intakeQueueSnapshot()).ready).toBe(1);
 
       const changed = { ...chunks[0], content: "Different source content." };
-      await expect(
+      await assertSettled(expect(
         storage.createIntakeChunks("capture-2", [changed], "mobile-retry"),
-      ).rejects.toThrow();
+      ).rejects.toThrow());
       const changedCapture = { ...chunks[0], captured_at: "2026-01-02T00:00:00Z" };
-      await expect(
+      await assertSettled(expect(
         storage.createIntakeChunks("capture-2", [changedCapture], "mobile-retry"),
-      ).rejects.toThrow();
+      ).rejects.toThrow());
       expect(await storage.searchIntakeChunks("Ada", 10)).toHaveLength(1);
     });
   });
@@ -613,9 +614,9 @@ describe("Storage intake boundary", () => {
   test("does not leave partial queue rows when batch embedding fails", async () => {
     await withStorage(
       async ({ storage }) => {
-        await expect(
+        await assertSettled(expect(
           storage.createIntakeChunks("capture-3", chunks, "failed-batch"),
-        ).rejects.toThrow("batch embedding failed");
+        ).rejects.toThrow("batch embedding failed"));
         expect(await storage.searchIntakeChunks("program", 10)).toEqual([]);
         expect((await storage.intakeQueueSnapshot()).ready).toBe(0);
         expect(await storage.createIntakeChunks("capture-recovery", [{ chunk_index: 0, total_chunks: 1, content: "Recovery", source: "api", hints: [], captured_at: "2026-01-01T00:00:00Z" }], "failed-batch")).toBe(1);
@@ -700,7 +701,7 @@ describe("Storage transaction boundary", () => {
 
   test("rolls back staged intake rows when a composite callback rejects", async () => {
     await withStorage(async ({ storage }) => {
-      await expect(
+      await assertSettled(expect(
         storage.withTransaction(async (transaction) => {
           await transaction.createIntakeChunks("transaction-intake", [
             {
@@ -713,7 +714,7 @@ describe("Storage transaction boundary", () => {
           ]);
           throw new Error("intake transaction failed");
         }),
-      ).rejects.toThrow("intake transaction failed");
+      ).rejects.toThrow("intake transaction failed"));
       expect(await storage.searchIntakeChunks("Transaction", 10)).toEqual([]);
       expect((await storage.intakeQueueSnapshot()).ready).toBe(0);
     });
@@ -722,7 +723,7 @@ describe("Storage transaction boundary", () => {
   test("rolls back every graph mutation when a composite callback rejects", async () => {
     let attemptedNodeId: string | undefined;
     await withStorage(async ({ storage }) => {
-      await expect(
+      await assertSettled(expect(
         storage.withTransaction(async (transaction) => {
           const from = await transaction.createNode(note("Rolled back source"));
           attemptedNodeId = from.id;
@@ -734,7 +735,7 @@ describe("Storage transaction boundary", () => {
           });
           throw new Error("composite mutation failed");
         }),
-      ).rejects.toThrow("composite mutation failed");
+      ).rejects.toThrow("composite mutation failed"));
 
       expect(attemptedNodeId).toBeDefined();
       expect(await storage.getNode(attemptedNodeId!)).toBeUndefined();
@@ -745,12 +746,12 @@ describe("Storage transaction boundary", () => {
   test("keeps an earlier committed call after a later transaction failure", async () => {
     await withStorage(async ({ storage }) => {
       const committed = await storage.createNode(note("Already committed"));
-      await expect(
+      await assertSettled(expect(
         storage.withTransaction(async (transaction) => {
           await transaction.createNode(note("Transient write"));
           throw new Error("later failure");
         }),
-      ).rejects.toThrow("later failure");
+      ).rejects.toThrow("later failure"));
       expect(await storage.getNode(committed.id)).toEqual(committed);
       expect((await storage.searchCandidates("Transient write", 10)).nodes.some(node => node.content === "Transient write")).toBe(false);
     });

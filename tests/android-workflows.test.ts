@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -259,13 +260,13 @@ describe("Android workflow intake-key persistence", () => {
 
       expect(await storage.createIntakeChunks("capture-replay", chunks, "mobile-key")).toBe(1);
       expect((await storage.intakeQueueSnapshot()).ready).toBe(0);
-      await expect(
+      await assertSettled(expect(
         storage.createIntakeChunks(
           "capture-edited",
           [{ ...chunks[0], content: "An edited capture." }],
           "mobile-key",
         ),
-      ).rejects.toThrow(/idempotency/i);
+      ).rejects.toThrow(/idempotency/i));
     });
   });
 });

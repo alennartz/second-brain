@@ -18,8 +18,6 @@ export default defineConfig({
 		'quality/no-known-value-widening': 'off',
 		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.
 		'quality/no-unsafe-dictionary-type': 'off',
-		// bun-types types expect().rejects as void, but the assertion must be awaited.
-		'typescript/await-thenable': 'off',
 		// JSON payloads carry no owned schema, so callers assert the shape they already validated.
 		'typescript/no-unsafe-type-assertion': 'off',
 	},

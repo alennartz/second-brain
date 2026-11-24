@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { createIntakePipeline } from '../src/workflows/intake-pipeline';
 import type { IntakePipelineDependencies, PipelineSnapshot } from '../src/workflows/intake-pipeline';
 import type { IngestOutcome } from "../src/workflows/workflows";
@@ -63,14 +64,14 @@ describe("intake pipeline staging", () => {
     let calls = 0;
     deps.queue.stageIntake = async () => { calls++; return { chunksStored: 0 }; };
     const pipeline = createIntakePipeline(deps);
-    await expect(pipeline.enqueue({ text: " \n\t", capturedAt: "2026-01-01T00:00:00Z" })).rejects.toThrow();
+    await assertSettled(expect(pipeline.enqueue({ text: " \n\t", capturedAt: "2026-01-01T00:00:00Z" })).rejects.toThrow());
     expect(calls).toBe(0);
   });
   test("propagates staging failures without reporting an acknowledgement", async () => {
     const deps = dependencies();
     deps.queue.stageIntake = async () => { throw new Error("embedding failed"); };
     const pipeline = createIntakePipeline(deps);
-    await expect(pipeline.enqueue({ text: "Capture.", capturedAt: "2026-01-01T00:00:00Z" })).rejects.toThrow("embedding failed");
+    await assertSettled(expect(pipeline.enqueue({ text: "Capture.", capturedAt: "2026-01-01T00:00:00Z" })).rejects.toThrow("embedding failed"));
   });
   test("passes the idempotency key to atomic queue staging", async () => {
     const deps = dependencies();

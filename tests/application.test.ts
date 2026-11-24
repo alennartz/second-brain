@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { assertSettled } from "./support/assertions";
 import { startApplication } from '../src/application/runtime';
 import type { CompositionFactories } from '../src/application/runtime';
 import type { HttpApplication } from "../src/http/contracts";
@@ -56,14 +57,14 @@ describe("application composition", () => {
   });
   test("initialization failure closes storage without starting workers", async () => {
     const f = fixture("init");
-    await expect(startApplication(f.factories)).rejects.toThrow("init failed");
+    await assertSettled(expect(startApplication(f.factories)).rejects.toThrow("init failed"));
     expect(f.events).toContain("storage:close");
     expect(f.events).not.toContain("pipeline:start");
     expect(f.events).not.toContain("scheduler:start");
   });
   test("pipeline startup failure releases storage and all started workers", async () => {
     const f = fixture("pipeline-start");
-    await expect(startApplication(f.factories)).rejects.toThrow("pipeline failed");
+    await assertSettled(expect(startApplication(f.factories)).rejects.toThrow("pipeline failed"));
     expect(f.events).toContain("pipeline:stop");
     if (f.events.includes("scheduler:start")) {expect(f.events).toContain("scheduler:stop");}
     expect(f.events.at(-1)).toBe("storage:close");

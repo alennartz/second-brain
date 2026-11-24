@@ -171,14 +171,20 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
     const state: { answer?: RecallAnswer } = {};
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
     // Citable IDs are records a read returned, including embedded edge stubs.
+    const citedId = (value: unknown): string | undefined => {
+      if (!value || typeof value !== "object") {return undefined;}
+      const id = (value as { id?: unknown }).id;
+      return typeof id === "string" ? id : undefined;
+    };
     const collectEmbeddedEdges = (value: unknown) => {
       if (!value || typeof value !== "object") {return;}
       const record = value as Record<string, unknown>;
       for (const key of ["inbound", "outbound"]) {
         if (Array.isArray(record[key])) {
-          for (const item of record[key]) {
-            if (typeof item?.id === "string") {
-              edges.add(item.id);
+          for (const item of record[key] as Array<unknown>) {
+            const id = citedId(item);
+            if (id !== undefined) {
+              edges.add(id);
             }
           }
         }
@@ -189,9 +195,10 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
       const v = value as Record<string, unknown>;
       for (const [key, set] of [["entities", nodes], ["notes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
         if (Array.isArray(v[key])) {
-          for (const item of v[key]) {
-            if (typeof item?.id === "string") {
-              set.add(item.id);
+          for (const item of v[key] as Array<unknown>) {
+            const id = citedId(item);
+            if (id !== undefined) {
+              set.add(id);
             }
             if (key === "entities" || key === "notes") {
               collectEmbeddedEdges(item);

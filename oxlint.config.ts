@@ -23,8 +23,8 @@ export default defineConfig({
 	},
 	overrides: [
 		{
-			// The adapter erases the untyped SurrealDB driver, and scratch scripts stay outside tsconfig.
-			files: ['src/storage/embedded.ts', 'experiments/**'],
+			// Retyping the row access needs a schema layer; until then the adapter erases the driver.
+			files: ['src/storage/embedded.ts'],
 			rules: {
 				'typescript/no-explicit-any': 'off',
 				'typescript/no-unsafe-argument': 'off',

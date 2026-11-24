@@ -396,7 +396,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
         signal.throwIfAborted();
         return result;
       });}
-      const value = Reflect.get(target, key);
+      const value: unknown = Reflect.get(target, key);
       if (typeof value !== "function") {return value;}
       return (...args: Array<unknown>) => { signal.throwIfAborted(); return value.apply(target, args); };
     },

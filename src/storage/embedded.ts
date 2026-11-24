@@ -101,7 +101,7 @@ const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
- return [...records.values()].sort((a,b) => scores.get(b.id)!-scores.get(a.id)!).slice(0,limit);
+ return [...records.values()].sort((a,b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0)).slice(0,limit);
 }
 export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage {
  const db = new Surreal({ engines: createNodeEngines() });
@@ -210,7 +210,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const lexical = await query(`SELECT *, search::score(1) AS score FROM note WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
-   for (const hit of hits) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) {best.set(String(hit.note_id), hit.score);} }
+   for (const hit of hits) { const id = String(hit.note_id); const current = best.get(id); if (hit.score > 0 && (current === undefined || current < hit.score)) {best.set(id, hit.score);} }
    const semantic: Array<Row> = [];
    for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
    return [...lexical, ...semantic];
@@ -295,7 +295,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
       { vector: [...chunk.embedding], id, limit: limit * 6 },
      )));
      const best = new Map<string, number>();
-     for (const list of lists) { for (const hit of list) { if (hit.score > 0 && (!best.has(String(hit.note_id)) || best.get(String(hit.note_id))! < hit.score)) { best.set(String(hit.note_id), hit.score); } } }
+     for (const list of lists) { for (const hit of list) { const id = String(hit.note_id); const current = best.get(id); if (hit.score > 0 && (current === undefined || current < hit.score)) { best.set(id, hit.score); } } }
      semantic = [];
      for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
     }

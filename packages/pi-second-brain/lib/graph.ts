@@ -102,6 +102,14 @@ function validateFields(node: NodeRecord, fields: NodeFields): void {
     if (typeof result[field as keyof NodeRecord] !== "string" || !(result[field as keyof NodeRecord] as string).trim()) {throw new Error("Required node field is blank");}
   }
 }
+function requiredText(value: string | undefined): string {
+  if (typeof value !== "string" || !value.trim()) {throw new Error("Required node field is blank");}
+  return value;
+}
+function requireWritten<T>(record: T | undefined, label: string): T {
+  if (!record) {throw new Error(`Missing ${label}`);}
+  return record;
+}
 async function requireNode(tx: StorageTransaction, id: NodeId): Promise<NodeRecord> {
   assertValid(getNodeInput, "getNode", { id });
   const node = await tx.getNode(id);
@@ -121,8 +129,8 @@ export async function storeNode(storage: Storage, input: StoreNodeInput, context
   const { kind, ...fields } = input;
   validateFields({ id: kind + ":new" }, fields);
   const node: NewNode = kind === "entity"
-    ? { kind, name: fields.name!, type: fields.type!, ...(fields.description === undefined ? {} : { description: fields.description }) }
-    : { kind, content: fields.content!, ...(fields.source === undefined ? {} : { source: fields.source }), ...(fields.summary === undefined ? {} : { summary: fields.summary }) };
+    ? { kind, name: requiredText(fields.name), type: requiredText(fields.type), ...(fields.description === undefined ? {} : { description: fields.description }) }
+    : { kind, content: requiredText(fields.content), ...(fields.source === undefined ? {} : { source: fields.source }), ...(fields.summary === undefined ? {} : { summary: fields.summary }) };
   return projectNode(await storage.withTransaction(tx => tx.createNode(node, context)), []);
 }
 
@@ -146,7 +154,7 @@ export async function updateNode(storage: Storage, input: { id: NodeId; field: E
     if (typeof text !== "string" || text.split(input.oldText).length !== 2) {throw new Error("Exact edit requires one match");}
     const fields = { [input.field]: text.replace(input.oldText, () => input.newText) };
     validateFields(node, fields);
-    const updated = (await tx.updateNodeFields(input.id, fields, context))!;
+    const updated = requireWritten(await tx.updateNodeFields(input.id, fields, context), input.id);
     return projectNode(updated, await tx.getEdgesForNodes([input.id]));
   });
 }
@@ -284,11 +292,11 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
         continue;
       }
       let retained = edge;
-      if (from !== edge.from || to !== edge.to) {retained = (await tx.updateEdgeFields(edge.id, { in: from, out: to }))!;}
+      if (from !== edge.from || to !== edge.to) {retained = requireWritten(await tx.updateEdgeFields(edge.id, { in: from, out: to }), edge.id);}
       relationships.set(key, retained);
     }
     const survivorFields = { ...(input.survivorFields ?? {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
-    const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? (await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined))! : survivor;
+    const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? requireWritten(await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined), survivor.id) : survivor;
     for (const id of input.loserIds) {await tx.deleteNode(id);}
     return { survivor: projectNode(updated, await tx.getEdgesForNodes([survivor.id])), removedIds: input.loserIds };
   });
@@ -308,7 +316,7 @@ export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; 
     const accessCount = [survivor, ...losers].reduce((total, edge) => total + (edge.accessCount ?? 0), 0);
     const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, ...losers.map(edge => edge.lastAccessedAt)]);
     const fields = { ...(context ? { context } : {}), ...(freshnessAt ? { freshnessAt } : {}), ...(citationCount ? { citationCount } : {}), ...(lastCitedAt ? { lastCitedAt } : {}), ...(accessCount ? { accessCount } : {}), ...(lastAccessedAt ? { lastAccessedAt } : {}) };
-    const updated = Object.keys(fields).length ? (await tx.updateEdgeFields(survivor.id, fields))! : survivor;
+    const updated = Object.keys(fields).length ? requireWritten(await tx.updateEdgeFields(survivor.id, fields), survivor.id) : survivor;
     for (const edge of losers) {await tx.deleteEdge(edge.id);}
     return { survivor: updated, removedIds: input.loserIds };
   });

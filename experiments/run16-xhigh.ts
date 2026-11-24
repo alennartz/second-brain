@@ -643,7 +643,7 @@ function latencyStats(values: Array<number>): Record<string, number | null> {
   const total = values.reduce((a, b) => a + b, 0);
   return {
     n: values.length, min: sorted[0], median: q(0.5), mean: Number((total / values.length).toFixed(2)),
-    p95: q(0.95), max: sorted.at(-1)!, total: Number(total.toFixed(2)),
+    p95: q(0.95), max: sorted.at(-1) ?? 0, total: Number(total.toFixed(2)),
   };
 }
 

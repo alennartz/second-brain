@@ -23,10 +23,12 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
     }
     return vectors.map(vector => [...vector]);
   };
+  const provider = options.provider;
+  const close = provider.close?.bind(provider);
   return {
     embedBatch,
     async embed(text, signal) { return (await embedBatch([text], signal))[0]; },
-    ...(options.provider.close ? { close: () => options.provider.close!() } : {}),
+    ...(close ? { close: () => close() } : {}),
   };
 }
 

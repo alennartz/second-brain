@@ -27,7 +27,6 @@ export default defineConfig({
 		'typescript/no-explicit-any': 'off',
 		// bun-types types expect().rejects as void, but the assertion must be awaited.
 		'typescript/await-thenable': 'off',
-		'typescript/no-non-null-assertion': 'off',
 		'typescript/no-unsafe-argument': 'off',
 		'typescript/no-unsafe-assignment': 'off',
 		'typescript/no-unsafe-call': 'off',

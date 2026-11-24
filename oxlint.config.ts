@@ -8,6 +8,8 @@ export default defineConfig({
 	rules: {
 		'@nkzw/no-instanceof': 'off',
 		'import/no-namespace': 'off',
+		// The server reports failures to stderr and ships no logger abstraction.
+		'no-console': 'off',
 		'no-unused-vars': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-chained-type-assertions': 'off',

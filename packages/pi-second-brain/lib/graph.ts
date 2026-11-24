@@ -378,11 +378,15 @@ export function prepareToolArguments<T>(args: unknown): T {
   return normalizeArguments(args) as T;
 }
 
+function readProperty<T extends object>(target: T, key: PropertyKey): unknown {
+  return (target as Record<PropertyKey, unknown>)[key];
+}
+
 export function cancellableStorage(storage: Storage, signal: AbortSignal): Storage {
   function scope<T extends object>(target: T): T {
     return new Proxy(target, {
       get(object, key) {
-        const value = Reflect.get(object, key);
+        const value = readProperty(object, key);
         if (typeof value !== "function") {return value;}
         return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(object, args); };
       },
@@ -396,7 +400,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
         signal.throwIfAborted();
         return result;
       });}
-      const value: unknown = Reflect.get(target, key);
+      const value = readProperty(target, key);
       if (typeof value !== "function") {return value;}
       return (...args: Array<unknown>): unknown => { signal.throwIfAborted(); return value.apply(target, args); };
     },

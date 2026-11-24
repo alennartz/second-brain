@@ -18,8 +18,6 @@ export default defineConfig({
 		'quality/no-conditional-empty-object-spread': 'off',
 		// Annotations narrow inferred literals and name public return shapes; plain inference widens them.
 		'quality/no-known-value-widening': 'off',
-		// Proxy get traps read keys known only at runtime, so typed property access is impossible.
-		'quality/no-reflect-get': 'off',
 		// Pi settings arrive as unknown from the SDK, and no owned schema describes them.
 		'quality/no-unknown-returns': 'off',
 		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.

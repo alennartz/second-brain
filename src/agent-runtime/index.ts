@@ -5,6 +5,7 @@ import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsMana
 import type { ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-works/pi-coding-agent';
 import { Value } from "@sinclair/typebox/value";
 import type { WorkflowModelRef } from "../core/config";
+import type { Logger } from "../core/logger";
 import { createProviderTraceExtension } from "./provider-trace";
 
 export type { ThinkingLevel, WorkflowModelRef } from "../core/config";
@@ -46,6 +47,7 @@ export type SdkAgentRuntimeOptions = {
   cwd: string;
   agentDir: string;
   sessionDir: string;
+  logger?: Logger;
   providerTrace?: boolean;
   extensionPaths?: ReadonlyArray<string>;
 };
@@ -106,7 +108,7 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     const extensionFactories = [createWorkflowPromptExtension(request.systemPrompt)];
     if (options.providerTrace) {extensionFactories.push(createProviderTraceExtension(
       join(sessionDir, "provider-traces", `${sessionManager.getSessionId()}.jsonl`),
-      sessionManager.getSessionId(), request.workflow,
+      sessionManager.getSessionId(), request.workflow, options.logger,
     ));}
     const resourceLoader = new DefaultResourceLoader({
       cwd: options.cwd, agentDir: options.agentDir, settingsManager,

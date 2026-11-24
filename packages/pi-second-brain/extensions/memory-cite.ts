@@ -2,6 +2,7 @@ import { defineTool } from '@earendil-works/pi-coding-agent';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import type { Static } from "@earendil-works/pi-schema";
 import { InvalidInputError } from "../../../src/core/types.ts";
+import { consoleLogger } from "../../../src/core/logger.ts";
 import { createCitationTurnRecorder } from "../lib/citation-turn.ts";
 import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
 import { recordCitationsInput, recordCitationsOutput, check } from "../lib/schemas.ts";
@@ -40,7 +41,7 @@ export default function (pi: ExtensionAPI) {
         };
       } catch (error) {
         if (signal?.aborted) {throw error;}
-        console.error("Memory citation counters could not be saved", error);
+        consoleLogger.error("Memory citation counters could not be saved", error);
         const structuredContent = { available: false, recorded: 0 };
         return {
           content: [{ type: "text" as const, text: "Citation counters are unavailable. Continue with the answer." }],

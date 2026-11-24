@@ -1,4 +1,6 @@
 import type { IngestBatch, IngestWorkflow } from "./workflows";
+import { consoleLogger } from "../core/logger";
+import type { Logger } from "../core/logger";
 import type { IntakeQueueSnapshot } from "../core/types";
 import { assertTimestamp } from "../core/timestamps";
 import { splitSource } from "../core/chunking";
@@ -48,6 +50,7 @@ export type IntakePipelineDependencies = {
     retryCapMs: number;
     shutdownGraceMs: number;
   };
+  logger?: Logger;
   onActivity?: () => void;
 };
 export interface IntakePipeline {
@@ -60,6 +63,7 @@ export interface IntakePipeline {
   discard(intakeId: string): Promise<number>;
 }
 export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipeline {
+  const logger = d.logger ?? consoleLogger;
   const state = { running: false, workers: [] as Array<Promise<void>>, poll: new AbortController(), shutdown: new AbortController(), active: new Set<AbortController>() };
   async function runBatch(batch: IngestBatch, shutdownSignal: AbortSignal) {
     const controller = new AbortController(), heartbeat = new AbortController();
@@ -113,7 +117,7 @@ export function createIntakePipeline(d: IntakePipelineDependencies): IntakePipel
           continue;
         }
       } catch (error) {
-        console.error("Intake pipeline worker failed", error);
+        logger.error("Intake pipeline worker failed", error);
       }
       try { await d.clock.sleep(d.settings.pollMs, signal); }
       catch { if (signal.aborted) {break;} }

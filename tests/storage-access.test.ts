@@ -20,7 +20,7 @@ test("keeps a fetch successful when access persistence fails", async () => {
   let reported: unknown;
   const recorded = await recordAccessBestEffort({
     async recordAccess() { throw failure; },
-  }, ["entity:a"], "2026-11-21T12:00:00.000Z", error => { reported = error; });
+  }, ["entity:a"], "2026-11-21T12:00:00.000Z", { onError: error => { reported = error; } });
 
   expect(recorded).toBe(0);
   expect(reported).toBe(failure);

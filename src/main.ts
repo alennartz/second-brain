@@ -1,5 +1,6 @@
 import { ModelRuntime, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { parseSettings } from "./core/config";
+import { consoleLogger } from "./core/logger";
 import { createConfiguredEmbedder } from "./embeddings/factory";
 import { createProductionFactories } from "./application/composition";
 import { startApplication } from "./application/runtime";
@@ -21,7 +22,7 @@ async function terminate() {
   if (lifecycle.stopping) {return;}
   lifecycle.stopping = true;
   try { await server.stop(); await runtime.shutdown(); }
-  catch (error) { console.error(error); process.exitCode = 1; }
+  catch (error) { consoleLogger.error("Application shutdown failed", error); process.exitCode = 1; }
 }
 process.once("SIGTERM", () => { void terminate(); });
 process.once("SIGINT", () => { void terminate(); });

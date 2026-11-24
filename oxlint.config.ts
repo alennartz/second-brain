@@ -6,8 +6,6 @@ export default defineConfig({
 	env: cloudflare.env,
 	ignorePatterns: [...cloudflare.ignorePatterns, '.venv', 'experiments/**'],
 	rules: {
-		// The server reports failures to stderr and ships no logger abstraction.
-		'no-console': 'off',
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
 		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 		// TypeBox and Elysia generics cannot be named by the values that build them.

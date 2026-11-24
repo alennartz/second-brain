@@ -2,10 +2,12 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { WorkflowName } from "./index";
+import { consoleLogger } from "../core/logger";
+import type { Logger } from "../core/logger";
 
 const responseHeaders = new Set(["content-type", "x-request-id", "request-id", "retry-after"]);
 
-export function createProviderTraceExtension(path: string, sessionId: string, workflow: WorkflowName): ExtensionFactory {
+export function createProviderTraceExtension(path: string, sessionId: string, workflow: WorkflowName, logger: Logger = consoleLogger): ExtensionFactory {
   return pi => {
     const state = { request: 0, sequence: 0, started: false, failed: false };
     function record(type: string, data: unknown) {
@@ -19,7 +21,7 @@ export function createProviderTraceExtension(path: string, sessionId: string, wo
         appendFileSync(path, `${JSON.stringify({ type, request: state.request, sequence: ++state.sequence, timestamp: new Date().toISOString(), data })}\n`);
       } catch {
         state.failed = true;
-        console.error(`Provider trace could not be written: ${path}`);
+        logger.error(`Provider trace could not be written: ${path}`);
       }
     }
     pi.on("before_provider_request", event => {

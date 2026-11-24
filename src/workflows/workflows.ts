@@ -4,6 +4,8 @@ import { Value } from "@sinclair/typebox/value";
 import { ingestPrompt, recallPrompt, distillPrompt, dedupPrompt, connectPrompt } from "./prompts";
 import type { AgentEvent, AgentRuntime, AgentTool } from "../agent-runtime";
 import type { WorkflowModelRef } from "../core/config";
+import { errorReporter } from "../core/logger";
+import type { Logger } from "../core/logger";
 import { InvalidInputError } from '../core/types';
 import type { EdgeId, NodeId } from '../core/types';
 import { maxTimestamp } from "../core/timestamps";
@@ -28,6 +30,7 @@ export type IngestMutationDiagnostic = {
 export type WorkflowDependencies = {
   runtime: WorkflowRuntime;
   model: WorkflowModel;
+  logger?: Logger;
   onIngestDiagnostic?: (diagnostic: IngestMutationDiagnostic) => void;
 };
 
@@ -112,7 +115,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
     const diagnostics: Array<IngestMutationDiagnostic> = [];
     const pendingArguments = new Map<string, unknown>();
     const touchedNotes = new Set<string>();
-    const report = d.onIngestDiagnostic ?? (diagnostic => console.error("Ingest mutation failed", diagnostic));
+    const report = d.onIngestDiagnostic ?? errorReporter("Ingest mutation failed", d.logger);
     const onEvent = (event: AgentEvent) => {
       if (!ingestMutationTools.has(String(event.toolName))) {return;}
       const callId = typeof event.toolCallId === "string" ? event.toolCallId : undefined;

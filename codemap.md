@@ -77,7 +77,7 @@ sequenceDiagram
 
 Shared configuration and domain types for the TypeScript server.
 
-**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, recursive structural text chunking, invalid-input errors
+**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, recursive structural text chunking, invalid-input errors, error reporting to stderr
 
 **Dependencies:** none
 

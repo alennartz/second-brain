@@ -1,3 +1,6 @@
+import { errorReporter } from "../core/logger";
+import type { Logger } from "../core/logger";
+
 export type IntakeBody = { text: string; hints?: Array<string>; source?: string; captured_at: string };
 export type RecallBody = { question: string; hints?: Array<string> };
 export type Context = {
@@ -68,6 +71,7 @@ export interface RecallAnswerSource {
 }
 export type RecallServiceOptions = {
   clock?: () => Date;
+  logger?: Logger;
   onCitationError?: (error: unknown) => void;
 };
 async function resolveCitations(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
@@ -84,7 +88,7 @@ export function createRecallService(
   options: RecallServiceOptions = {},
 ): { recall(request: RecallBody): Promise<RecallResponse> } {
   const clock = options.clock ?? (() => new Date());
-  const onCitationError = options.onCitationError ?? (error => console.error("Recall citation counters could not be saved", error));
+  const onCitationError = options.onCitationError ?? errorReporter("Recall citation counters could not be saved", options.logger);
   return { async recall(request) {
     const result = await workflow.run(request.question, undefined, request.hints);
     const nodeIds = result.nodeIds ?? [], edgeIds = result.edgeIds ?? [], unprocessedIds = result.unprocessedIds ?? [];

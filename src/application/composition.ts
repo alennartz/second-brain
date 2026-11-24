@@ -138,7 +138,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
           let settle!: () => void;
           const completion = new Promise<void>(resolve => { settle = resolve; });
           pendingDreamJobs.add(completion);
-          completion.then(() => pendingDreamJobs.delete(completion));
+          void completion.then(() => pendingDreamJobs.delete(completion));
           queueMicrotask(() => {
             if (shuttingDown) {
               dreamJobs.set(job.job_id, { ...job, status: "failed", error: "Application is shutting down" });

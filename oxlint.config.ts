@@ -32,12 +32,4 @@ export default defineConfig({
 		// Helpers stay beside the test or factory that reads them; three tests reuse one name.
 		'unicorn/consistent-function-scoping': 'off',
 	},
-	overrides: [
-		{
-			files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
-			rules: {
-				'@typescript-eslint/no-floating-promises': 'off',
-			},
-		},
-	],
 });

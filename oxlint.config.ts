@@ -16,8 +16,9 @@ export default defineConfig({
 		'quality/no-conditional-empty-object-spread': 'off',
 		// TypeBox and Elysia generics cannot be named by the values that build them.
 		'quality/no-chained-type-assertions': 'off',
-		'quality/no-known-value-widening': 'off',
 		// Proxy get traps read keys known only at runtime, so typed property access is impossible.
+		// Annotations narrow inferred literals and name public return shapes; inference loses that.
+		'quality/no-known-value-widening': 'off',
 		'quality/no-reflect-get': 'off',
 		// Pi settings arrive as unknown from the SDK, and no owned schema describes them.
 		'quality/no-unknown-returns': 'off',

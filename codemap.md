@@ -95,13 +95,13 @@ Owns embedded SurrealKV persistence behind plain domain and transaction interfac
 
 ### Embeddings (`src/embeddings/`)
 
-Provides validated embedding calls and an OpenAI provider adapter, independent of Pi chat model selection.
+Provides validated embedding calls, an OpenAI provider adapter, a local CPU ONNX provider (`granite-embedding-small-english-r2`), and a shared provider factory, independent of Pi chat model selection.
 
-**Responsibilities:** single and batch embedding, vector validation, cancellation, OpenAI client adaptation
+**Responsibilities:** single and batch embedding, vector validation, cancellation, OpenAI client adaptation, local ONNX model download/caching, tokenization, CLS pooling, L2 normalization, provider selection
 
-**Dependencies:** none
+**Dependencies:** Core for embedding defaults and model selection
 
-**Files:** `src/embeddings/**`, `tests/embedding.test.ts`, `tests/embedding-adapter.test.ts`
+**Files:** `src/embeddings/**`, `tests/embedding.test.ts`, `tests/embedding-adapter.test.ts`, `tests/embedding-local.test.ts`
 
 ### Pi package (`packages/pi-second-brain/`)
 

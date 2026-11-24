@@ -1,13 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { Embedder } from "../../../src/embeddings/embedder.ts";
 import type { Storage } from "../../../src/storage/storage.ts";
-import { parseSecondBrainConfig, resolveSecret, type SecondBrainConfig } from "./config.ts";
+import { parseSecondBrainConfig, resolveSecret, type RawSecondBrainConfig } from "./config.ts";
 import { bindKnowledge, cancellableStorage, type KnowledgeContext, type KnowledgeFunctions } from "./graph.ts";
 
 type BridgeState = {
   storage?: Storage;
-  config?: SecondBrainConfig;
+  config?: RawSecondBrainConfig;
   settings?: () => unknown;
   selfCreated?: Storage;
+  selfCreatedEmbedder?: Embedder;
   init?: Promise<Storage>;
   context?: AsyncLocalStorage<KnowledgeContext>;
 };
@@ -26,7 +28,7 @@ export function injectSecondBrainStorage(storage: Storage): void {
   state().storage = storage;
 }
 
-export function injectSecondBrainConfig(config: SecondBrainConfig): void {
+export function injectSecondBrainConfig(config: RawSecondBrainConfig): void {
   state().config = config;
 }
 
@@ -38,18 +40,29 @@ export function withKnowledgeContext<T>(context: KnowledgeContext, operation: ()
   return contextStore().run(context, operation);
 }
 
-async function initStorage(config: SecondBrainConfig): Promise<Storage> {
-  const [{ createEmbeddedStorage }, { createEmbedder }, { createOpenAIEmbeddingProvider }, { default: OpenAI }] = await Promise.all([
+async function initStorage(rawConfig: RawSecondBrainConfig): Promise<Storage> {
+  const config = parseSecondBrainConfig(rawConfig);
+  const [{ createEmbeddedStorage }, { createConfiguredEmbedder }] = await Promise.all([
     import("../../../src/storage/embedded.ts"),
-    import("../../../src/embeddings/embedder.ts"),
-    import("../../../src/embeddings/openai.ts"),
-    import("openai"),
+    import("../../../src/embeddings/factory.ts"),
   ]);
-  const apiKey = resolveSecret(config.embedding.apiKey);
-  const client = new OpenAI({ apiKey, ...(config.embedding.baseUrl ? { baseURL: config.embedding.baseUrl } : {}) });
-  const embedder = createEmbedder({ model: config.embedding.model, dimensions: config.embedding.dimensions, provider: createOpenAIEmbeddingProvider(client) });
+  const apiKey = config.embedding.apiKey ? resolveSecret(config.embedding.apiKey) : undefined;
+  const embedder = createConfiguredEmbedder({
+    model: config.embedding.model,
+    dimensions: config.embedding.dimensions,
+    cacheDir: config.embedding.cacheDir,
+    apiKey,
+    baseUrl: config.embedding.baseUrl,
+  });
   const storage = createEmbeddedStorage({ dbPath: config.dbPath, embeddingDimensions: config.embedding.dimensions, embedder });
-  await storage.init();
+  try {
+    await storage.init();
+  } catch (error) {
+    await storage.close().catch(() => undefined);
+    await embedder.close?.().catch(() => undefined);
+    throw error;
+  }
+  state().selfCreatedEmbedder = embedder;
   return storage;
 }
 
@@ -74,8 +87,13 @@ export async function scopedKnowledge(signal: AbortSignal | undefined): Promise<
 export async function closeBridgedStorage(): Promise<void> {
   const bridge = state();
   const storage = bridge.selfCreated;
-  if (!storage) return;
+  const embedder = bridge.selfCreatedEmbedder;
   bridge.selfCreated = undefined;
+  bridge.selfCreatedEmbedder = undefined;
   bridge.init = undefined;
-  await storage.close();
+  try {
+    if (storage) await storage.close();
+  } finally {
+    await embedder?.close?.();
+  }
 }

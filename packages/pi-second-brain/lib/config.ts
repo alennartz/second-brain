@@ -1,23 +1,68 @@
 import { execSync } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { int, obj, opt, str, type Static } from "@earendil-works/pi-schema";
+import {
+  isLocalEmbeddingModel,
+  resolveEmbeddingSelection,
+} from "../../../src/core/config.ts";
 import { check } from "./schemas.ts";
 
 export const embeddingConfigSchema = obj({
   baseUrl: opt(str({ minLength: 1 })),
-  model: str({ minLength: 1 }),
-  dimensions: int({ minimum: 1 }),
-  apiKey: str({ minLength: 1 }),
+  model: opt(str({ minLength: 1 })),
+  dimensions: opt(int({ minimum: 1 })),
+  apiKey: opt(str({ minLength: 1 })),
+  cacheDir: opt(str({ minLength: 1 })),
 });
 export const secondBrainConfigSchema = obj({
   dbPath: str({ minLength: 1 }),
-  embedding: embeddingConfigSchema,
+  embedding: opt(embeddingConfigSchema),
 });
-export type EmbeddingConfig = Static<typeof embeddingConfigSchema>;
-export type SecondBrainConfig = Static<typeof secondBrainConfigSchema>;
+export type RawEmbeddingConfig = Static<typeof embeddingConfigSchema>;
+export type RawSecondBrainConfig = Static<typeof secondBrainConfigSchema>;
+
+export interface ResolvedEmbeddingConfig {
+  baseUrl?: string;
+  model: string;
+  dimensions: number;
+  apiKey?: string;
+  cacheDir?: string;
+}
+
+export interface SecondBrainConfig {
+  dbPath: string;
+  embedding: ResolvedEmbeddingConfig;
+}
+
+function expandHome(path: string): string {
+  return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
+}
 
 export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
-  if (!check(secondBrainConfigSchema, value)) throw new Error("Invalid secondBrain configuration: expected dbPath and embedding { model, dimensions, apiKey }");
-  return value;
+  if (!check(secondBrainConfigSchema, value)) {
+    throw new Error("Invalid secondBrain configuration: expected dbPath and optional embedding { model?, dimensions?, apiKey?, baseUrl?, cacheDir? }");
+  }
+  const rawEmbedding = value.embedding;
+  const hasExternalConfig = Boolean(rawEmbedding?.apiKey || rawEmbedding?.baseUrl);
+  const selected = resolveEmbeddingSelection({
+    model: rawEmbedding?.model,
+    dimensions: rawEmbedding?.dimensions,
+    hasExternalConfig,
+  });
+  if (!isLocalEmbeddingModel(selected.model) && !rawEmbedding?.apiKey) {
+    throw new Error("Invalid secondBrain configuration: embedding.apiKey is required for non-local embedding models");
+  }
+  return {
+    dbPath: value.dbPath,
+    embedding: {
+      ...(rawEmbedding?.baseUrl ? { baseUrl: rawEmbedding.baseUrl } : {}),
+      model: selected.model,
+      dimensions: selected.dimensions,
+      ...(rawEmbedding?.apiKey ? { apiKey: rawEmbedding.apiKey } : {}),
+      ...(rawEmbedding?.cacheDir ? { cacheDir: expandHome(rawEmbedding.cacheDir) } : {}),
+    },
+  };
 }
 
 export function resolveSecret(value: string, env: Record<string, string | undefined> = process.env): string {

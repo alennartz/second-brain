@@ -79,4 +79,31 @@ describe("configuration contracts", () => {
       dream: { cycleTimeoutMinutes: 7 },
     });
   });
+
+  test("falls back to the local embedding model when no external embedding config is set", () => {
+    const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
+    const localDefault = parseSettings(models);
+    expect(localDefault.embeddingModel).toBe("local:granite-embedding-small-english-r2");
+    expect(localDefault.embeddingDimensions).toBe(384);
+    expect(localDefault.embeddingCacheDir).toBe(join(homedir(), ".cache", "second-brain", "models"));
+
+    const withApiKey = parseSettings({ ...models, OPENAI_API_KEY: "sk-test" });
+    expect(withApiKey.embeddingModel).toBe("openai:text-embedding-3-small");
+    expect(withApiKey.embeddingDimensions).toBe(1536);
+
+    const withBaseUrl = parseSettings({ ...models, OPENAI_BASE_URL: "http://localhost:8084/v1" });
+    expect(withBaseUrl.embeddingModel).toBe("openai:text-embedding-3-small");
+    expect(withBaseUrl.embeddingDimensions).toBe(1536);
+
+    const explicitLocal = parseSettings({ ...models, OPENAI_API_KEY: "sk-test", BRAIN_EMBEDDING_MODEL: "local", BRAIN_EMBEDDING_CACHE_DIR: "~/models" });
+    expect(explicitLocal.embeddingModel).toBe("local:granite-embedding-small-english-r2");
+    expect(explicitLocal.embeddingDimensions).toBe(384);
+    expect(explicitLocal.embeddingCacheDir).toBe(join(homedir(), "models"));
+  });
+
+  test("rejects unsupported local embedding models and mismatched local dimensions", () => {
+    const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
+    expect(() => parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "local:unknown-model" })).toThrow("Unsupported local embedding model");
+    expect(() => parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "local:granite-embedding-small-english-r2", BRAIN_EMBEDDING_DIMENSIONS: "768" })).toThrow("384");
+  });
 });

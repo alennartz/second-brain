@@ -4,10 +4,12 @@ export interface Embedder {
     texts: readonly string[],
     signal?: AbortSignal,
   ): Promise<readonly (readonly number[])[]>;
+  close?(): Promise<void>;
 }
 
 export type EmbeddingProvider = {
   embed(request: { model: string; dimensions: number; texts: readonly string[]; signal?: AbortSignal }): Promise<readonly (readonly number[])[]>;
+  close?(): Promise<void>;
 };
 export function createEmbedder(options: { model: string; dimensions: number; provider: EmbeddingProvider }): Embedder {
   if (!Number.isInteger(options.dimensions) || options.dimensions <= 0) throw new Error("Invalid embedding dimensions");
@@ -21,7 +23,11 @@ export function createEmbedder(options: { model: string; dimensions: number; pro
     }
     return vectors.map(vector => [...vector]);
   };
-  return { embedBatch, async embed(text, signal) { return (await embedBatch([text], signal))[0]!; } };
+  return {
+    embedBatch,
+    async embed(text, signal) { return (await embedBatch([text], signal))[0]!; },
+    ...(options.provider.close ? { close: () => options.provider.close!() } : {}),
+  };
 }
 
 export type EmbedderResolver = (

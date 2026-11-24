@@ -118,8 +118,9 @@ All settings use environment variables. Workflow model references use
 | `BRAIN_INGEST_MODEL` | required | Model for intake organization |
 | `BRAIN_RECALL_MODEL` | required | Model for evidence-backed recall |
 | `BRAIN_DREAM_MODEL` | required | Model for graph refinement |
-| `BRAIN_EMBEDDING_MODEL` | `openai:text-embedding-3-small` | Embedding model |
-| `BRAIN_EMBEDDING_DIMENSIONS` | `1536` | Vector dimensions |
+| `BRAIN_EMBEDDING_MODEL` | `local:granite-embedding-small-english-r2` (or `openai:text-embedding-3-small` when `OPENAI_API_KEY` or `OPENAI_BASE_URL` is set) | Embedding model |
+| `BRAIN_EMBEDDING_DIMENSIONS` | `384` (local) / `1536` (OpenAI) | Vector dimensions |
+| `BRAIN_EMBEDDING_CACHE_DIR` | `~/.cache/second-brain/models` | Disk cache for downloaded local ONNX model files |
 | `BRAIN_NOTE_CHUNK_CHARS` | `2000` | Maximum note chunk size for child embeddings |
 | `BRAIN_DREAM_ENABLED` | `true` | Enable idle dream scheduling |
 | `BRAIN_INTAKE_MAX_REQUEST_CHARS` | `100000` | Maximum intake request size |
@@ -138,8 +139,13 @@ All settings use environment variables. Workflow model references use
 | `BRAIN_DREAM_BATCH_SIZE` | `25` | Nodes per dream cycle |
 
 Pi reads standard provider credentials. For OpenAI, set `OPENAI_API_KEY`.
-Embeddings use the official OpenAI TypeScript client. Set `OPENAI_BASE_URL` for
-an OpenAI-compatible embedding endpoint.
+External embeddings use the official OpenAI TypeScript client. Set
+`OPENAI_BASE_URL` for an OpenAI-compatible embedding endpoint. When neither
+`BRAIN_EMBEDDING_MODEL`, `OPENAI_API_KEY`, nor `OPENAI_BASE_URL` is set (or
+when `BRAIN_EMBEDDING_MODEL=local:granite-embedding-small-english-r2`), Second
+Brain runs `ibm-granite/granite-embedding-small-english-r2` locally on CPU via
+`onnxruntime-node` and `@huggingface/tokenizers`, caching weights under
+`BRAIN_EMBEDDING_CACHE_DIR`.
 
 Server workflows use only their declared direct tools. Codemode, MCP, and tool
 discovery are unavailable. Knowledge-tool inputs reject undeclared parameters.

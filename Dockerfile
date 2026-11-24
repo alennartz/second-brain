@@ -3,6 +3,7 @@ FROM oven/bun:1.4.4 AS production
 WORKDIR /app
 
 ENV PI_CODING_AGENT_DIR=/opt/pi/agent
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
@@ -13,6 +14,7 @@ COPY --chown=1000:1000 config/pi /opt/pi/agent
 
 ENV NODE_ENV=production
 ENV BRAIN_DB_PATH=/data/brain.surreal
+ENV BRAIN_EMBEDDING_CACHE_DIR=/data/models
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \

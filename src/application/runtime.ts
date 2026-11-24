@@ -59,6 +59,8 @@ export async function startApplication<
     catch (error) { errors.push(error); }
     try { await storage.close(); }
     catch (error) { errors.push(error); }
+    try { await (embedder as { close?: () => Promise<void> } | undefined)?.close?.(); }
+    catch (error) { errors.push(error); }
     if (errors.length) throw new AggregateError(errors, "Application shutdown failed");
   }
   try {

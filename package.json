@@ -28,10 +28,12 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.4.0",
     "@earendil-works/pi-schema": "^1.6.0",
+    "@huggingface/tokenizers": "^0.2.0",
     "@sinclair/typebox": "^0.34.52",
     "@surrealdb/node": "^3.1.0",
     "@surrealdb/node-native": "3.3.4",
     "elysia": "^1.4.30",
+    "onnxruntime-node": "^1.31.1",
     "openai": "^7.43.0",
     "surrealdb": "^2.1.1"
   },

@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { createNodeEngines } from "@surrealdb/node";
 import { Surreal } from "surrealdb";
+import type { Value } from "surrealdb";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EmbedderStub } from "../src/embeddings/embedder.ts";
 import { createEmbeddedStorage } from "../src/storage/embedded.ts";
+import type { Json } from "../src/core/json.ts";
+
+/** A value the driver returns untouched: JSON plus the SurrealDB value classes. */
+type DriverValue = Json | Value | undefined | ReadonlyArray<DriverValue> | RawRow;
+/** One raw driver row: the stored columns, before the adapter normalizes them. */
+type RawRow = { [key: string]: DriverValue };
 
 async function openRaw(dbPath: string): Promise<Surreal> {
   const db = new Surreal({ engines: createNodeEngines() });
@@ -14,15 +21,15 @@ async function openRaw(dbPath: string): Promise<Surreal> {
   return db;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRawRow(value: unknown): value is RawRow {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-async function rows(db: Surreal, query: string): Promise<Array<Record<string, unknown>>> {
+async function rows(db: Surreal, query: string): Promise<Array<RawRow>> {
   const result = await db.query(query).collect();
   const value = result[0];
-  if (Array.isArray(value)) {return value.filter(isRecord);}
-  return isRecord(value) ? [value] : [];
+  if (Array.isArray(value)) {return value.filter(isRawRow);}
+  return isRawRow(value) ? [value] : [];
 }
 
 describe("fresh SurrealKV storage", () => {

@@ -7,6 +7,7 @@ import type { FauxProviderHandle, FauxResponseStep } from '@earendil-works/pi-ai
 import { ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { createSdkAgentRuntime } from '../../src/agent-runtime/index.ts';
+import { asJsonObject, isJsonObject } from "../../src/core/json.ts";
 import type { AgentRunRequest, AgentRuntime, AgentTool, StructuredToolResult, WorkflowModelRef } from '../../src/agent-runtime/index.ts';
 import { injectSecondBrainStorage, withKnowledgeContext } from "../../packages/pi-second-brain/lib/bridge.ts";
 import { createEmbeddedStorage } from "../../src/storage/embedded.ts";
@@ -26,16 +27,17 @@ type DomainFixture = {
   signals: Array<AbortSignal>;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 function readString(input: unknown, key: string): string {
-  const value = isRecord(input) ? input[key] : undefined;
+  const value = isJsonObject(input) ? input[key] : undefined;
   if (typeof value !== "string") {
     throw new Error(`${key} must be a string`);
   }
   return value;
+}
+
+/** Whether `value` is a message carrying the given role. */
+function hasRole(value: unknown, role: string): boolean {
+  return typeof value === "object" && value !== null && "role" in value && value.role === role;
 }
 
 function createDomainFixture(): DomainFixture {
@@ -56,7 +58,7 @@ function createDomainFixture(): DomainFixture {
     outputSchema: searchOutput,
     execute: async (input, signal): Promise<StructuredToolResult> => {
       signals.push(signal);
-      const query = isRecord(input) ? String(input.query) : "undefined";
+      const query = isJsonObject(input) ? String(input.query) : "undefined";
       searchCalls.push(query);
       if (signal.aborted) {
         return {
@@ -185,7 +187,7 @@ describe("SDK-backed agent runtime seam", () => {
       _state: unknown,
       requestModel: { provider: string; id: string },
     ) => {
-      userCounts.push(context.messages.filter(message => isRecord(message) && message.role === "user").length);
+      userCounts.push(context.messages.filter(message => hasRole(message, "user")).length);
       modelsSeen.push(`${requestModel.provider}/${requestModel.id}`);
       effortsSeen.push(options?.reasoning);
       return fauxAssistantMessage(fauxToolCall("searchMemory", { query: "ideas" }));
@@ -229,7 +231,7 @@ describe("SDK-backed agent runtime seam", () => {
     const domain = createDomainFixture();
     const userCounts: Array<number> = [];
     const response = (context: { messages: ReadonlyArray<unknown> }) => {
-      userCounts.push(context.messages.filter(message => isRecord(message) && message.role === "user").length);
+      userCounts.push(context.messages.filter(message => hasRole(message, "user")).length);
       return fauxAssistantMessage(userCounts.length === 1 ? "first" : "second");
     };
     await withRuntime([response, response], async ({ runtime }) => {
@@ -389,8 +391,8 @@ describe("SDK-backed agent runtime seam", () => {
       expect(result.settled).toBe(true);
       const stored = result.toolResults.find(toolResult => toolResult.toolName === "memory_store_node");
       expect(stored?.isError).toBeFalsy();
-      const storedContent = stored?.structuredContent;
-      const id = isRecord(storedContent) && typeof storedContent.id === "string" ? storedContent.id : undefined;
+      const storedContent = asJsonObject(stored?.structuredContent);
+      const id = typeof storedContent?.id === "string" ? storedContent.id : undefined;
       expect(id).toMatch(/^entity:/);
       expect(await storage.getNode(id!)).toMatchObject({ freshnessAt: "2026-01-02T03:00:00+02:00" });
       const citation = result.toolResults.find(toolResult => toolResult.toolName === "memory_cite");

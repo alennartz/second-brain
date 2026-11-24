@@ -5,8 +5,8 @@ import type { RecallEvidenceStore } from '../src/http/contracts';
 
 const evidence: RecallEvidenceStore = {
   getNode: async id => id === "note:a" ? { id, content: "live content" } : undefined,
-  getEdge: async id => id === "edge:a" ? { id, context: "live edge" } : undefined,
-  getUnprocessed: async id => id === "intake_chunk:a" ? { id, content: "live raw" } : undefined,
+  getEdge: async id => id === "edge:a" ? { id, table: "edge", from: "note:a", to: "entity:a", context: "live edge" } : undefined,
+  getUnprocessed: async id => id === "intake_chunk:a" ? { id, intake_id: "intake-a", chunk_index: 0, total_chunks: 1, content: "live raw", source: "api", hints: [], unprocessed: true } : undefined,
   recordCitations: async () => 0,
 };
 describe("live recall evidence", () => {
@@ -17,7 +17,11 @@ describe("live recall evidence", () => {
       return { answer: "Found", nodeIds: ["note:a"], edgeIds: ["edge:a"], unprocessedIds: ["intake_chunk:a"] };
     } }, evidence);
     expect(await service.recall({ question: "topic", hints: ["work"] })).toEqual({
-      answer: "Found", context: { nodes: [{ id: "note:a", content: "live content" }], edges: [{ id: "edge:a", context: "live edge" }], unprocessed: [{ id: "intake_chunk:a", content: "live raw" }] },
+      answer: "Found", context: {
+        nodes: [{ id: "note:a", content: "live content" }],
+        edges: [{ id: "edge:a", table: "edge", from: "note:a", to: "entity:a", context: "live edge" }],
+        unprocessed: [{ id: "intake_chunk:a", intake_id: "intake-a", chunk_index: 0, total_chunks: 1, content: "live raw", source: "api", hints: [], unprocessed: true }],
+      },
     });
   });
   test("records unique structured citations with one completion timestamp", async () => {

@@ -151,6 +151,22 @@ export interface ClaimedBatch {
   chunks: ReadonlyArray<IntakeChunkRecord>;
 }
 
+/** One stalled intake document as the queue snapshot reports it. */
+export interface StuckIntake {
+  intake_id: string;
+  state: IntakeChunkState;
+  attempt_count: number;
+  last_error: string | null;
+  since: Timestamp;
+}
+
+/** The latest staged failure of one intake document as the queue snapshot reports it. */
+export interface IntakeQueueError {
+  intake_id: string;
+  error: string;
+  at: Timestamp;
+}
+
 export interface IntakeQueueSnapshot {
   ready: number;
   leased: number;
@@ -161,6 +177,6 @@ export interface IntakeQueueSnapshot {
   oldest_retry_at: Timestamp | null;
   worker_count: number;
   active_leases: number;
-  stuck_intakes: ReadonlyArray<Record<string, unknown>>;
-  recent_errors: ReadonlyArray<Record<string, unknown>>;
+  stuck_intakes: ReadonlyArray<StuckIntake>;
+  recent_errors: ReadonlyArray<IntakeQueueError>;
 }

@@ -8,8 +8,6 @@ export default defineConfig({
 	rules: {
 		// Destructuring omits fields from records immutably; the rest siblings are unused on purpose.
 		'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-		// Record<string, unknown> is the wire and JSON boundary type; unknown forces narrowing at use.
-		'quality/no-unsafe-dictionary-type': 'off',
 	},
 	overrides: [
 		{

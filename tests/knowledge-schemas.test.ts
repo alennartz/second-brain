@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Schema } from "@earendil-works/pi-schema";
 import { check } from "../packages/pi-second-brain/lib/schemas";
+import type { JsonObject } from "../src/core/json";
 import {
   edgeSchema,
   entityRecordSchema,
@@ -22,7 +23,7 @@ import {
   updateNodeInput,
 } from "../packages/pi-second-brain/lib/schemas";
 
-const signatures: Array<[string, Schema, Record<string, unknown>]> = [
+const signatures: Array<[string, Schema, JsonObject]> = [
   ["store entity", storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
   ["store note", storeNodeInput, { kind: "note", content: "Evidence" }],
   ["store edge", storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],

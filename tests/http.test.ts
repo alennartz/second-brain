@@ -16,7 +16,7 @@ function fixture(overrides: Partial<HttpApplication> = {}) {
     pause: async () => 2, resume: async () => 2, discard: async () => 2,
     startDream: async () => ({ job_id: "job-1", status: "pending", error: null }),
     getDreamJob: async () => ({ job_id: "job-1", status: "complete", error: null }),
-    recall: async request => { requests.push(request); return { answer: "Found it", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", content: "raw" }] } }; },
+    recall: async request => { requests.push(request); return { answer: "Found it", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "raw", source: "api", hints: [], unprocessed: true }] } }; },
     getGraph: async id => ({ node: { id }, connections: [] }),
     search: async request => { requests.push(request); return { nodes: [], unprocessed: [] }; },
     refreshGraph: async ids => { requests.push(ids); return { results: [] }; },
@@ -108,7 +108,7 @@ describe("non-conversation HTTP routes", () => {
     const { server, requests } = fixture();
     const response = await server.handle(request("/recall", { question: "Where?", hints: ["work"] }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ answer: "Found it", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", content: "raw" }] } });
+    expect(await response.json()).toEqual({ answer: "Found it", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "raw", source: "api", hints: [], unprocessed: true }] } });
     expect(requests).toEqual([{ question: "Where?", hints: ["work"] }]);
   });
   test("graph lookup preserves canonical IDs and connections", async () => {

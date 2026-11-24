@@ -1,27 +1,58 @@
 import { errorReporter } from "../core/logger";
 import type { Logger } from "../core/logger";
+import type { EdgeRecord, IntakeChunkRecord, IntakeQueueSnapshot, NodeRecord, Timestamp } from "../core/types";
+import type { NodeView, UnprocessedView } from "../../packages/pi-second-brain/lib/graph.ts";
 
 export type IntakeBody = { text: string; hints?: Array<string>; source?: string; captured_at: string };
 export type RecallBody = { question: string; hints?: Array<string> };
-export type Context = {
-  nodes: Array<Record<string, unknown>>;
-  edges: Array<Record<string, unknown>>;
-  unprocessed: Array<Record<string, unknown>>;
+
+/** A graph node as the wire carries it: stored fields and the access counters, with timestamps named in snake case. */
+export type NodeProjection = Pick<NodeRecord, "id" | "table" | "content" | "source" | "summary" | "name" | "type" | "description" | "evidence"> & {
+  dream_age?: NonNullable<NodeRecord["dreamAge"]>;
+  created_at?: NonNullable<NodeRecord["createdAt"]>;
+  updated_at?: NonNullable<NodeRecord["updatedAt"]>;
+  freshness_at?: NonNullable<NodeRecord["freshnessAt"]>;
+  citation_count?: NonNullable<NodeRecord["citationCount"]>;
+  last_cited_at?: NonNullable<NodeRecord["lastCitedAt"]>;
+  access_count?: NonNullable<NodeRecord["accessCount"]>;
+  last_accessed_at?: NonNullable<NodeRecord["lastAccessedAt"]>;
 };
-export type RecallResponse = { answer: string; context: Context | null };
-export type NodeProjection = Record<string, unknown>;
-export type ChunkProjection = Record<string, unknown>;
-export type SearchResponse = {
+/** A relationship as the wire carries it; `table` repeats the type prefix of the ID. */
+export type EdgeProjection = Pick<EdgeRecord, "id" | "from" | "to" | "context" | "createdAt" | "updatedAt"> & {
+  table: string;
+  freshness_at?: NonNullable<EdgeRecord["freshnessAt"]>;
+  citation_count?: NonNullable<EdgeRecord["citationCount"]>;
+  last_cited_at?: NonNullable<EdgeRecord["lastCitedAt"]>;
+  access_count?: NonNullable<EdgeRecord["accessCount"]>;
+  last_accessed_at?: NonNullable<EdgeRecord["lastAccessedAt"]>;
+};
+/** Source evidence as recall returns it: the stored chunk fields without queue and lease state. */
+export type ChunkProjection = Pick<IntakeChunkRecord, "id" | "intake_id" | "chunk_index" | "total_chunks" | "content" | "source" | "hints"> & {
+  created_at?: NonNullable<IntakeChunkRecord["created_at"]>;
+  captured_at?: NonNullable<IntakeChunkRecord["captured_at"]>;
+  citation_count?: NonNullable<IntakeChunkRecord["citation_count"]>;
+  last_cited_at?: NonNullable<IntakeChunkRecord["last_cited_at"]>;
+  access_count?: NonNullable<IntakeChunkRecord["access_count"]>;
+  last_accessed_at?: NonNullable<IntakeChunkRecord["last_accessed_at"]>;
+  unprocessed: true;
+};
+export type Context = {
   nodes: Array<NodeProjection>;
+  edges: Array<EdgeProjection>;
   unprocessed: Array<ChunkProjection>;
 };
-export type GraphConnection = { edge: Record<string, unknown>; node: Record<string, unknown> };
+export type RecallResponse = { answer: string; context: Context | null };
+export type SearchResponse = {
+  nodes: Array<NodeView>;
+  unprocessed: Array<UnprocessedView>;
+};
+export type GraphConnection = { edge: EdgeProjection; node: NodeProjection };
 export type GraphResponse = {
-  node: Record<string, unknown>;
+  node: NodeProjection;
   connections: Array<GraphConnection>;
 };
 export type RefreshResult =
-  | { id: string; status: "found"; node: Record<string, unknown>; connections: Array<GraphConnection> }
+  | { id: string; status: "found"; node: NodeProjection; connections: Array<GraphConnection> }
   | { id: string; status: "missing" };
 export type RefreshResponse = { results: Array<RefreshResult> };
 export type DreamJob = {
@@ -29,19 +60,7 @@ export type DreamJob = {
   status: "pending" | "running" | "complete" | "failed";
   error: string | null;
 };
-export type PipelineSnapshot = {
-  ready: number;
-  leased: number;
-  retry_wait: number;
-  paused: number;
-  processed: number;
-  oldest_ready_at: string | null;
-  oldest_retry_at: string | null;
-  worker_count: number;
-  active_leases: number;
-  stuck_intakes: Array<Record<string, unknown>>;
-  recent_errors: Array<Record<string, unknown>>;
-};
+export type PipelineSnapshot = IntakeQueueSnapshot;
 export interface HttpApplication {
   enqueue(request: IntakeBody & { idempotency_key?: string }): Promise<{ chunks_stored: number }>;
   pipelineSnapshot(): Promise<PipelineSnapshot>;
@@ -58,10 +77,10 @@ export interface HttpApplication {
   refreshGraph(ids: ReadonlyArray<string>): Promise<RefreshResponse>;
 }
 export interface RecallEvidenceStore {
-  getNode(id: string): Promise<Record<string, unknown> | undefined>;
-  getEdge(id: string): Promise<Record<string, unknown> | undefined>;
-  getUnprocessed(id: string): Promise<Record<string, unknown> | undefined>;
-  recordCitations(ids: ReadonlyArray<string>, at: string): Promise<number>;
+  getNode(id: string): Promise<NodeProjection | undefined>;
+  getEdge(id: string): Promise<EdgeProjection | undefined>;
+  getUnprocessed(id: string): Promise<ChunkProjection | undefined>;
+  recordCitations(ids: ReadonlyArray<string>, at: Timestamp): Promise<number>;
 }
 export interface RecallAnswerSource {
   run(question: string, signal?: AbortSignal, hints?: ReadonlyArray<string>): Promise<{
@@ -77,10 +96,10 @@ export type RecallServiceOptions = {
 export interface RecallService {
   recall(request: RecallBody): Promise<RecallResponse>;
 }
-async function resolveCitations(ids: ReadonlyArray<string>, read: (id: string) => Promise<Record<string, unknown> | undefined>) {
-  const records = await Promise.all(ids.map(id => read(id)));
+async function resolveCitations<T>(ids: ReadonlyArray<string>, read: (id: string) => Promise<T | undefined>): Promise<{ records: Array<T>; missing: boolean }> {
+  const records: Array<T | undefined> = await Promise.all(ids.map(id => read(id)));
   return {
-    records: records.filter((record): record is Record<string, unknown> => record !== undefined),
+    records: records.filter((record): record is T => record !== undefined),
     missing: records.some(record => record === undefined),
   };
 }

@@ -15,6 +15,7 @@ import type { IntakePipeline, WorkflowClock } from '../workflows/intake-pipeline
 import { createDreamScheduler } from '../workflows/dream-scheduler';
 import type { DreamScheduler } from '../workflows/dream-scheduler';
 import { createRecallService, HttpApplicationError } from "../http/contracts";
+import type { ChunkProjection, EdgeProjection, NodeProjection } from "../http/contracts";
 import { searchMemory } from "../../packages/pi-second-brain/lib/graph";
 import type { CompositionFactories } from "./runtime";
 
@@ -29,7 +30,7 @@ export const systemClock: WorkflowClock = {
     });
   },
 };
-function nodeWire(node: NodeRecord) {
+function nodeWire(node: NodeRecord): NodeProjection {
   const { kind, dreamAge, createdAt, updatedAt, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = node;
   return {
     ...fields,
@@ -43,7 +44,7 @@ function nodeWire(node: NodeRecord) {
     ...(lastAccessedAt !== undefined && { last_accessed_at: lastAccessedAt }),
   };
 }
-function edgeWire(edge: EdgeRecord) {
+function edgeWire(edge: EdgeRecord): EdgeProjection {
   const { edgeType, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt, ...fields } = edge;
   return {
     ...fields,
@@ -56,7 +57,7 @@ function edgeWire(edge: EdgeRecord) {
   };
 }
 /** Raw evidence as recall reads it: stored chunk fields, without queue and lease state. */
-function unprocessedWire(record: IntakeChunkRecord) {
+function unprocessedWire(record: IntakeChunkRecord): ChunkProjection {
   const { id, intake_id, chunk_index, total_chunks, content, source, hints, created_at, captured_at, citation_count, last_cited_at, access_count, last_accessed_at } = record;
   return {
     id,

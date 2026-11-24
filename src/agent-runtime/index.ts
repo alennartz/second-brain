@@ -2,16 +2,36 @@ import type { TSchema } from "@sinclair/typebox";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
-import type { ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-works/pi-coding-agent';
+import type { AgentSessionEvent, ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-works/pi-coding-agent';
 import { Value } from "@sinclair/typebox/value";
 import type { WorkflowModelRef } from "../core/config";
 import type { Logger } from "../core/logger";
-import { isJson } from "../core/json.ts";
+import { asJsonObject, isJson } from "../core/json.ts";
+import type { Json } from "../core/json.ts";
 import { createProviderTraceExtension } from "./provider-trace";
 
 export type { ThinkingLevel, WorkflowModelRef } from "../core/config";
-export type StructuredToolResult = { toolName: string; structuredContent: unknown; isError?: boolean; stop?: boolean };
-export type AgentEvent = { type: string; [key: string]: unknown };
+export type StructuredToolResult = { toolName: string; structuredContent: Json; isError?: boolean; stop?: boolean };
+/** One session event as Pi forwards it; the workflows read the tool call fields. */
+export type AgentEvent = {
+  type: string;
+  toolName?: string;
+  toolCallId?: string;
+  args?: Json;
+  result?: Json;
+  isError?: boolean;
+};
+/** Reads the workflow-facing fields of one session event, keeping only JSON values. */
+function agentEvent(event: AgentSessionEvent): AgentEvent {
+  const projected: AgentEvent = { type: event.type };
+  if ("toolName" in event) {projected.toolName = event.toolName;}
+  if ("toolCallId" in event) {projected.toolCallId = event.toolCallId;}
+  if ("isError" in event) {projected.isError = event.isError;}
+  if ("args" in event) { const args: unknown = event.args; if (isJson(args)) {projected.args = args;} }
+  if ("result" in event) { const result: unknown = event.result; if (isJson(result)) {projected.result = result;} }
+  return projected;
+}
+
 export type AgentTool = {
   name: string;
   label?: string;
@@ -69,10 +89,6 @@ export interface RuntimeSession {
   dispose(): Promise<void>;
 }
 export type SessionFactory = (options: SessionOptions) => Promise<RuntimeSession>;
-/** Whether `value` is a plain record rather than an array or a scalar. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 function removePiDocsSection(prompt: string): string {
   const start = prompt.indexOf("\n<docs>");
   if (start < 0) {return prompt;}
@@ -163,10 +179,11 @@ export function createSdkAgentRuntime(options: SdkAgentRuntimeOptions): AgentRun
     return {
       async prompt(text, execution) {
         const unsubscribe = session.subscribe(event => {
-          execution.onEvent?.(event);
+          execution.onEvent?.(agentEvent(event));
           if (event.type === "tool_execution_end" && (!customNames.has(event.toolName) || !customToolCallIds.has(event.toolCallId))) {
             const eventResult: unknown = event.result;
-            const structuredContent = isRecord(eventResult) ? eventResult.structuredContent ?? eventResult : eventResult;
+            const result = isJson(eventResult) ? eventResult : null;
+            const structuredContent = asJsonObject(result)?.structuredContent ?? result;
             results.push({ toolName: event.toolName, structuredContent, isError: event.isError });
           }
         });

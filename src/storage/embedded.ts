@@ -5,10 +5,27 @@ import type { Embedder } from "../embeddings/embedder.ts";
 import type { EdgeUpdateFields, MutationContext, Storage } from "./storage.ts";
 import { assertTimestamp, maxTimestamp } from "../core/timestamps.ts";
 import { InvalidInputError } from '../core/types.ts';
-import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, UnprocessedEvidence } from '../core/types.ts';
+import type { Json } from '../core/json.ts';
+import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, NodeId, IntakeChunkState, UnprocessedEvidence } from '../core/types.ts';
 import { schema, vectorSchema } from "./schema.ts";
 import { splitIntoChunks } from "../core/chunking.ts";
-export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }type Row = Record<string, any>;
+export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }
+/** A value the adapter sends to the driver: JSON plus the codec values SurrealDB encodes. */
+type BindingValue = Json | Date | RecordId | StringRecordId | undefined | ReadonlyArray<BindingValue> | { [key: string]: BindingValue };
+type Vars = { [key: string]: BindingValue };
+/** One stored row: the columns this adapter reads, as the schema declares them per table. */
+interface Row {
+ id: string; in: string; out: string; context: string; freshness_at: string; created_at: string; updated_at: string;
+ citation_count: number; last_cited_at: string; access_count: number; last_accessed_at: string; dream_age: number;
+ embedding: ReadonlyArray<number>; evidence: ReadonlyArray<string>; content: string; summary: string; source: string;
+ name: string; type: string; description: string; note_id: string; chunk_index: number; total_chunks: number;
+ header: string; intake_id: string; hints: ReadonlyArray<string>; state: IntakeChunkState; attempt_count: number;
+ next_attempt_at: string; lease_token: string; lease_expires_at: string; worker_id: string; last_error: string;
+ idempotency_key: string; paused: boolean; captured_at: string; fingerprint: string; chunk_count: number;
+ score?: number;
+}
+/** One edge field update; callers name the endpoints or the relation columns. */
+type EdgeFieldUpdate = EdgeUpdateFields & { edgeType?: string; fromId?: NodeId; toId?: NodeId };
 
 const NOTE_CHUNK_CHARS_DEFAULT = 2000;
 const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
@@ -143,7 +160,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const noteChunkChars = options.noteChunkChars ?? NOTE_CHUNK_CHARS_DEFAULT;
  if (!Number.isInteger(noteChunkChars) || noteChunkChars <= 0) {throw new Error("Invalid note chunk chars");}
  const scope = (driver: any) => {
-  const query = async (sql: string, vars: Row = {}): Promise<Array<Row>> => plain((await driver.query(sql, vars))[0] ?? []);
+  const query = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await driver.query(sql, vars))[0] ?? []);
   const rows = async (name: string): Promise<Array<Row>> => {
    table(name);
    const info: any = plain((await driver.query("INFO FOR DB"))[0]);
@@ -152,7 +169,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   };
   const get = async (id: string) => (await query("SELECT * FROM $id", { id: rid(id) }))[0];
   const relationTables = async (): Promise<Array<string>> => { const info: any = plain((await driver.query("INFO FOR DB"))[0]); return Object.keys(info.tables ?? {}).filter(name => !nodeTables.has(name)); };
-  const merge = async (id: string, fields: Row) => (await query("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields }))[0];
+  const merge = async (id: string, fields: Vars) => (await query("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields }))[0];
   const remove = async (id: string) => { await query("DELETE $id", { id: rid(id) }); };
   const allEdges = async () => (await Promise.all((await relationTables()).map(rows))).flat().filter(r => r.in && r.out);
  const edgesTouching = async (ids: ReadonlyArray<string>): Promise<Array<Row>> => {
@@ -162,7 +179,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   for (const name of await relationTables()) {found.push(...await query(`SELECT * FROM ${table(name)} WHERE in INSIDE $ids OR out INSIDE $ids`, { ids: targets }));}
   return found.filter(row => row.in && row.out);
  };
-  const create = async (name: string, fields: Row) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0];
+  const create = async (name: string, fields: Vars) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0];
   const writeNoteChunks = async (noteId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
    const planned = planNoteChunks(input, noteChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
@@ -180,7 +197,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   const updateNodeFields = async (id: string, fields: NodeFields, context?: MutationContext) => {
    const old = await get(id); if (!old) {return undefined;}
    const kind = id.split(":")[0];
-   const data: Row = {};
+   const data: Vars = {};
    Object.assign(data, fields);
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
    if (fields.citationCount !== undefined) { data.citation_count = fields.citationCount; delete data.citationCount; }
@@ -220,7 +237,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const stateFilter = name === "intake_chunk" ? " AND state != 'processed'" : "";
     const lexical = await query(`SELECT *, search::score(1) AS score FROM ${table(name)} WHERE ${field} @1@ $text${stateFilter} ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
     const semantic = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM ${table(name)} WHERE embedding != NONE${stateFilter} ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 3 });
-    return [lexical, semantic.filter(r => r.score > 0)];
+    return [lexical, semantic.filter(r => (r.score ?? 0) > 0)];
    }));
    return rankCandidates(candidates.flat(), limit);
   };
@@ -245,7 +262,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const lexical = await query(`SELECT *, search::score(1) AS score FROM note WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
-   for (const hit of hits) { const id = String(hit.note_id); const current = best.get(id); if (hit.score > 0 && (current === undefined || current < hit.score)) {best.set(id, hit.score);} }
+   for (const hit of hits) { const id = String(hit.note_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) {best.set(id, score);} }
    const semantic: Array<Row> = [];
    for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
    return [...lexical, ...semantic];
@@ -257,7 +274,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   const searchEntity = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM entity WHERE name @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const semantic = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM entity WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 3 });
-   return [...lexical, ...semantic.filter(r => r.score > 0)];
+   return [...lexical, ...semantic.filter(r => (r.score ?? 0) > 0)];
   };
   return {
    createNode, updateNodeFields, createIntakeChunks,
@@ -271,7 +288,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     return edge((await query(`RELATE $from->${input.edgeType}->$to CONTENT $fields RETURN AFTER`, { from: rid(input.fromId), to: rid(input.toId), fields }))[0]);
    },
    async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; }, deleteEdge: remove,
-   async updateEdgeFields(id: string, fields: EdgeUpdateFields & Row) {
+   async updateEdgeFields(id: string, fields: EdgeFieldUpdate) {
     const old = await get(id); if (!old) {return undefined;}
     const targetType = fields.edgeType ?? fields.edge_type ?? id.split(":")[0];
     const from = fields.fromId ?? fields.in ?? old.in;
@@ -321,7 +338,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
      semantic = !source.embedding ? [] : (await query(
       `SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM entity WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`,
       { vector: [...source.embedding], limit: limit * 3 },
-     )).filter(row => row.score > 0);
+     )).filter(row => (row.score ?? 0) > 0);
     } else {
      // Best matching child chunk per candidate note, excluding the source note's own chunks.
      const chunks = await query("SELECT embedding FROM note_chunk WHERE note_id = $id AND embedding != NONE", { id });
@@ -330,7 +347,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
       { vector: [...chunk.embedding], id, limit: limit * 6 },
      )));
      const best = new Map<string, number>();
-     for (const list of lists) { for (const hit of list) { const id = String(hit.note_id); const current = best.get(id); if (hit.score > 0 && (current === undefined || current < hit.score)) { best.set(id, hit.score); } } }
+     for (const list of lists) { for (const hit of list) { const id = String(hit.note_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) { best.set(id, score); } } }
      semantic = [];
      for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
     }
@@ -345,7 +362,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
    async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...(Array.isArray(note.evidence) ? note.evidence : []), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
    async releaseIntakeBatch(token: string, error: string, next?: string) { for (const r of await owned(token)) { const paused = r.paused === true; await merge(r.id,{ state: paused ? "paused" : "retry_wait", updated_at: new Date(now()), last_error: error, next_attempt_at: paused ? undefined : (next ? new Date(next) : new Date(now())), attempt_count: (r.attempt_count ?? 0) + 1, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); } },
-   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Row = {}; Object.assign(fields, { paused, updated_at: new Date(now()) }); if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
+   async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Vars = {}; Object.assign(fields, { paused, updated_at: new Date(now()) }); if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
    async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) {await remove(r.id);} return list.length; },
    async intakeQueueSnapshot() { const list = (await rows("intake_chunk")).map(chunk); const count = (state: string) => list.filter(r => r.state === state).length; const errors = new Map<string,any>(); const stuck = new Map<string,any>();
     for (const r of list) {
@@ -390,9 +407,9 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  type TransactionScope = typeof base;
  // Queue and dream writes run inside a transaction, so the scope carries more methods than StorageTransaction.
  const transact = async <T>(callback: (tx: TransactionScope) => Promise<T>): Promise<T> => { const tx = await db.beginTransaction(); try { const result = await callback(scope(tx)); await tx.commit(); return result; } catch (error) { await tx.cancel(); throw error; } };
- const queryDb = async (sql: string, vars: Row = {}): Promise<Array<Row>> => plain((await db.query(sql, vars))[0] ?? []);
+ const queryDb = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await db.query(sql, vars))[0] ?? []);
  const rowsDb = async (name: string): Promise<Array<Row>> => queryDb(`SELECT * FROM ${table(name)}`);
- const mergeDb = async (id: string, fields: Row) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
+ const mergeDb = async (id: string, fields: Vars) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
  const backfillLegacy = async () => {
   for (const name of ["note", "entity"]) { for (const row of await rowsDb(name)) { if (!row.freshness_at && row.created_at) { await mergeDb(row.id, { freshness_at: row.created_at }); } } }
   for (const row of await rowsDb("intake_chunk")) { if (!row.captured_at && row.created_at) { await mergeDb(row.id, { captured_at: row.created_at }); } }

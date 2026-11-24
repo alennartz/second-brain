@@ -1,10 +1,12 @@
 import { maxTimestamp } from "../../../src/core/timestamps.ts";
 import type { Schema, Static } from "@earendil-works/pi-schema";
 import { check, exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput, recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput } from './schemas.ts';
-import type { StoreNodeInput } from './schemas.ts';
+import type { getEvidenceOutput, searchMemoryOutput, StoreNodeInput } from './schemas.ts';
 import type { EdgeId, EdgeRecord, NewNode, NodeFields, NodeId, NodeRecord } from "../../../src/core/types.ts";
 import type { EdgeUpdateFields, MutationContext, Storage, StorageTransaction } from "../../../src/storage/storage.ts";
 import { recordAccessBestEffort } from "../../../src/storage/access.ts";
+import { isJsonObject } from "../../../src/core/json.ts";
+import type { JsonObject } from "../../../src/core/json.ts";
 
 export type EditableNodeField = "name" | "type" | "description" | "content" | "source" | "summary";
 export type StoreEdgeInput = { fromId: NodeId; edgeType: string; toId: NodeId; context?: string };
@@ -19,7 +21,8 @@ export type RenameEdgeTypeResult = { renamed: number; merged: number };
 export type EmbeddedEdge = { id: EdgeId; other: NodeId; edgeType: string; accessCount?: number; lastAccessedAt?: string };
 export type NodeView = NodeRecord & { inbound: ReadonlyArray<EmbeddedEdge>; outbound: ReadonlyArray<EmbeddedEdge> };
 export type GraphResult = { entities: ReadonlyArray<NodeView>; notes: ReadonlyArray<NodeView>; edges: ReadonlyArray<EdgeRecord> };
-export type UnprocessedView = { id: string; intake_id: string; chunk_index: number; total_chunks: number; content: string; source: string; hints: Array<string>; created_at?: string; captured_at?: string; citation_count?: number; last_cited_at?: string; access_count?: number; last_accessed_at?: string };
+export type UnprocessedView = Static<typeof searchMemoryOutput>["unprocessed"][number];
+export type EvidenceChunk = Static<typeof getEvidenceOutput>["chunks"][number];
 export type SearchResult = GraphResult & { unprocessed: ReadonlyArray<UnprocessedView> };
 export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedNoteIds: ReadonlyArray<NodeId> };
 
@@ -30,7 +33,7 @@ export type KnowledgeFunctions = {
   storeEdge(input: StoreEdgeInput): Promise<EdgeWriteResult>;
   updateNode(input: { id: NodeId; field: EditableNodeField; oldText: string; newText: string }): Promise<NodeView>;
   searchMemory(input: { query: string; limit?: number }): Promise<SearchResult>;
-  getEvidence(input: { ids: ReadonlyArray<string> }): Promise<{ chunks: ReadonlyArray<Record<string, unknown>> }>;
+  getEvidence(input: { ids: ReadonlyArray<string> }): Promise<{ chunks: ReadonlyArray<EvidenceChunk> }>;
   getNode(input: { id: NodeId }): Promise<NodeView | undefined>;
   exploreGraph(input: { id: NodeId; depth?: number; limit?: number }): Promise<GraphResult>;
   findSimilar(input: { id: NodeId; limit?: number }): Promise<GraphResult>;
@@ -44,10 +47,6 @@ export type KnowledgeFunctions = {
 
 function assertValid(schema: Schema, name: string, input: unknown): void {
   if (!check(schema, input)) {throw new Error(`Invalid ${name} input`);}
-}
-/** Whether `value` is a plain record rather than an array or a scalar. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 function bounded(value: number | undefined, fallback: number, max = 100): number {
   if (value === undefined) {return fallback;}
@@ -205,7 +204,7 @@ export async function recordCitations(storage: Storage, ids: ReadonlyArray<strin
   return storage.recordCitations([...new Set(ids)], at);
 }
 
-export async function getEvidence(storage: Storage, input: { ids: ReadonlyArray<string> }): Promise<{ chunks: ReadonlyArray<Record<string, unknown>> }> {
+export async function getEvidence(storage: Storage, input: { ids: ReadonlyArray<string> }): Promise<{ chunks: ReadonlyArray<EvidenceChunk> }> {
   assertValid(getEvidenceInput, "getEvidence", input);
   const records = await storage.getIntakeChunks(input.ids);
   const order = new Map(input.ids.map((id, index) => [id, index]));
@@ -428,7 +427,7 @@ export async function renameEdgeType(storage: Storage, input: { fromType: string
 }
 
 /** Trims string arguments and turns numeric strings into numbers before schema validation. */
-export function normalizeArguments(input: Readonly<Record<string, unknown>>) {
+export function normalizeArguments(input: Readonly<JsonObject>) {
   const result = { ...input };
   for (const key of ["id", "fromId", "toId", "survivorId", "edgeType", "fromType", "toType", "query"]) {
     const value = result[key];
@@ -443,7 +442,7 @@ export function normalizeArguments(input: Readonly<Record<string, unknown>>) {
 
 /** Validates raw tool arguments against the tool schema after normalization. */
 export function prepareToolArguments<S extends Schema>(schema: S, args: unknown): Static<S> {
-  if (!isRecord(args)) {throw new Error("Invalid tool arguments");}
+  if (!isJsonObject(args)) {throw new Error("Invalid tool arguments");}
   const normalized = normalizeArguments(args);
   if (!check(schema, normalized)) {throw new Error("Invalid tool arguments");}
   return normalized;

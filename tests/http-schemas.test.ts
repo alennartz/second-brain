@@ -20,8 +20,10 @@ describe("shared HTTP TypeBox schema boundaries", () => {
   });
   test("recall responses keep nullable context and separate unprocessed evidence", () => {
     const schema = createHttpSchemas().recallResponse;
+    const chunk = { id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "raw", source: "api", hints: [], unprocessed: true };
     expect(Value.Check(schema, { answer: "none", context: null })).toBe(true);
-    expect(Value.Check(schema, { answer: "found", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", content: "raw" }] } })).toBe(true);
+    expect(Value.Check(schema, { answer: "found", context: { nodes: [], edges: [], unprocessed: [chunk] } })).toBe(true);
+    expect(Value.Check(schema, { answer: "found", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", content: "raw" }] } })).toBe(false);
     expect(Value.Check(schema, { answer: 1, context: null })).toBe(false);
   });
   test("dream responses expose only the existing job states", () => {
@@ -46,9 +48,12 @@ describe("shared HTTP TypeBox schema boundaries", () => {
     expect(Value.Check(schema, { chunks_stored: 0.5 })).toBe(false);
     expect(Value.Check(schema, { chunks_stored: "2" })).toBe(false);
   });
-  test("graph responses retain node and edge dictionaries without embedding requirements", () => {
+  test("graph responses type the node and edge fields without embedding requirements", () => {
     const schema = createHttpSchemas().graphResponse;
-    expect(Value.Check(schema, { node: { id: "note:1", content: "memory" }, connections: [{ edge: { id: "rel:1", in: "note:1", out: "entity:1", type: "mentions" }, node: { id: "entity:1", name: "Ada" } }] })).toBe(true);
+    expect(Value.Check(schema, { node: { id: "note:1", content: "memory" }, connections: [{ edge: { id: "references:1", from: "note:1", to: "entity:1", table: "references", context: "mentions" }, node: { id: "entity:1", name: "Ada" } }] })).toBe(true);
+    expect(Value.Check(schema, { node: { id: "note:1", embedding: [1, 0, 0] }, connections: [] })).toBe(true);
+    expect(Value.Check(schema, { node: { content: "memory" }, connections: [] })).toBe(false);
+    expect(Value.Check(schema, { node: { id: "note:1" }, connections: [{ edge: { id: "references:1" }, node: { id: "entity:1" } }] })).toBe(false);
     expect(Value.Check(schema, { connections: [] })).toBe(false);
   });
 });

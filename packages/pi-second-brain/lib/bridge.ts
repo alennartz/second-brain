@@ -5,13 +5,12 @@ import { parseSecondBrainConfig, resolveSecret } from './config.ts';
 import type { RawSecondBrainConfig } from './config.ts';
 import { bindKnowledge, cancellableStorage } from './graph.ts';
 import type { KnowledgeContext, KnowledgeFunctions } from './graph.ts';
-
-type BridgeSettings = Record<string, unknown>;
+import type { JsonObject } from "../../../src/core/json.ts";
 
 type BridgeState = {
   storage?: Storage;
   config?: RawSecondBrainConfig;
-  settings?: () => BridgeSettings;
+  settings?: () => JsonObject;
   selfCreated?: Storage;
   selfCreatedEmbedder?: Embedder;
   init?: Promise<Storage>;
@@ -38,9 +37,9 @@ export function injectSecondBrainConfig(config: RawSecondBrainConfig): void {
   state().config = config;
 }
 
-function settingsReader(source: unknown): () => BridgeSettings {
+function settingsReader(source: unknown): () => JsonObject {
   if (!source || typeof source !== "object") {return () => ({});}
-  const read = (source as { getSettings?: () => BridgeSettings }).getSettings;
+  const read = (source as { getSettings?: () => JsonObject }).getSettings;
   return typeof read === "function" ? () => read.call(source) : () => ({});
 }
 

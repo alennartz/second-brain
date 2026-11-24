@@ -70,7 +70,7 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
     getDreamJob: async () => undefined,
     recall: async () => ({ answer: "", context: null }),
     getGraph: async () => undefined,
-    search: async () => ({ nodes: [{ id: "entity:garden", name: "Garden" }], unprocessed: [{ id: "intake_chunk:1", content: "Raw garden thought" }] }),
+    search: async () => ({ nodes: [{ id: "entity:garden", name: "Garden", inbound: [], outbound: [] }], unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "Raw garden thought", source: "mobile", hints: [] }] }),
     refreshGraph: async () => ({ results: [{ id: "entity:garden", status: "found", node: { id: "entity:garden", name: "Garden" }, connections: [] }, { id: "entity:deleted", status: "missing" }] }),
     ...overrides,
   };
@@ -104,8 +104,8 @@ describe("Android workflow server boundary", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      nodes: [{ id: "entity:garden", name: "Garden" }],
-      unprocessed: [{ id: "intake_chunk:1", content: "Raw garden thought" }],
+      nodes: [{ id: "entity:garden", name: "Garden", inbound: [], outbound: [] }],
+      unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "Raw garden thought", source: "mobile", hints: [] }],
     });
   });
 

@@ -1,15 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { chooseEntityCandidate, formatAssertionEvidence, targetsForAssertion } from "../experiments/benchmark-evidence.ts";
+import { isJsonObject } from "../src/core/json.ts";
 
 const corpus = await Bun.file(new URL("../experiments/data/16-muse-glimmer-xhigh/corpus.json", import.meta.url)).json();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 /** One string list in the benchmark corpus. */
 function assertions(source: unknown, key: string): Array<string> {
-  if (!isRecord(source)) {throw new Error("Invalid benchmark corpus");}
+  if (!isJsonObject(source)) {throw new Error("Invalid benchmark corpus");}
   const listed = source[key];
   if (!Array.isArray(listed)) {throw new Error(`Missing corpus list: ${key}`);}
   return listed.filter((item): item is string => typeof item === "string");

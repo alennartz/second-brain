@@ -7,6 +7,8 @@ import type { WorkflowModelRef } from "../core/config";
 import { errorReporter } from "../core/logger";
 import type { Logger } from "../core/logger";
 import { InvalidInputError } from '../core/types';
+import { asJsonObject, isJson } from '../core/json';
+import type { Json, JsonObject } from '../core/json';
 import type { EdgeId, NodeId } from '../core/types';
 import { maxTimestamp } from "../core/timestamps";
 import { withKnowledgeContext } from "../../packages/pi-second-brain/lib/bridge.ts";
@@ -51,43 +53,38 @@ const ingestMutationTools = new Set(["memory_store_node", "memory_store_edge", "
 const dreamMutationTools = new Set(["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type"]);
 /** The runtime refuses to execute a call whose arguments the output token limit truncated. Nothing mutated, so it is not a mutation failure. */
 const refusedCallMarker = "was not executed: the response hit the output token limit";
-function refusedCall(result: { structuredContent?: unknown }): boolean {
+function refusedCall(result: { structuredContent?: Json }): boolean {
   const value = result.structuredContent;
   return (typeof value === "string" ? value : JSON.stringify(value ?? "")).includes(refusedCallMarker);
 }
 const editableFields = new Set(["name", "type", "description", "content", "source", "summary"]);
-/** Whether `value` is a plain record rather than an array or a scalar. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-function record(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
 /** The domain kind named by a node ID prefix. */
 function kindFromId(id: string | undefined): "note" | "entity" | undefined {
   const kind = id?.split(":")[0];
   return kind === "note" || kind === "entity" ? kind : undefined;
 }
-function argumentsRecord(value: unknown): Record<string, unknown> {
+function argumentsRecord(value: Json | undefined): JsonObject {
   if (typeof value === "string") {
-    try { return record(JSON.parse(value)) ?? {}; }
-    catch { return {}; }
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return isJson(parsed) ? asJsonObject(parsed) ?? {} : {};
+    } catch { return {}; }
   }
-  return record(value) ?? {};
+  return asJsonObject(value) ?? {};
 }
 function serializedArguments(value: unknown): string {
   try { return JSON.stringify(value) ?? String(value); }
   catch { return String(value); }
 }
 function diagnosticError(event: AgentEvent): string {
-  const result = record(event.result);
-  const structured = result?.structuredContent ?? event.result;
-  const details = record(structured);
+  const result = asJsonObject(event.result);
+  const structured = result?.structuredContent ?? event.result ?? null;
+  const details = asJsonObject(structured);
   const message = typeof details?.error === "string" ? details.error : "Tool execution failed";
   const normalized = message.replaceAll(/\\s+/g, " ").trim();
   return normalized.length > 240 ? `${normalized.slice(0, 240)}…` : normalized;
 }
-function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<string, unknown>): IngestMutationDiagnostic {
+function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: JsonObject): IngestMutationDiagnostic {
   const rawId = args.id ?? args.survivorId;
   const nodeId = typeof rawId === "string" && /^(note|entity):[a-zA-Z0-9_⟨⟩-]+$/.test(rawId) ? rawId : undefined;
   const kind = args.kind === "note" || args.kind === "entity" ? args.kind : kindFromId(nodeId);
@@ -108,7 +105,7 @@ function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<
     error: diagnosticError(event),
   };
 }
-function resultErrors(result: Awaited<ReturnType<WorkflowRuntime["run"]>>, mutationTools?: ReadonlySet<string>, tolerated?: (result: { structuredContent?: unknown }) => boolean) {
+function resultErrors(result: Awaited<ReturnType<WorkflowRuntime["run"]>>, mutationTools?: ReadonlySet<string>, tolerated?: (result: { structuredContent?: Json }) => boolean) {
   const toolErrors = result.toolResults.filter(t => t.isError && (!mutationTools || mutationTools.has(t.toolName)) && !tolerated?.(t));
   return [...toolErrors.map(t => JSON.stringify(t.structuredContent) ?? "Tool execution failed"), ...(!result.settled ? ["Run did not settle"] : [])];
 }
@@ -122,19 +119,19 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
   const systemPrompt = `${ingestPrompt}\n\n${guidance}`;
   return { async run(batch, signal) {
     const diagnostics: Array<IngestMutationDiagnostic> = [];
-    const pendingArguments = new Map<string, unknown>();
+    const pendingArguments = new Map<string, Json>();
     const touchedNotes = new Set<string>();
     const report = d.onIngestDiagnostic ?? errorReporter("Ingest mutation failed", d.logger);
     const onEvent = (event: AgentEvent) => {
       if (!ingestMutationTools.has(String(event.toolName))) {return;}
       const callId = typeof event.toolCallId === "string" ? event.toolCallId : undefined;
       if (event.type === "tool_execution_start") {
-        if (callId) {pendingArguments.set(callId, event.args);}
+        if (callId) {pendingArguments.set(callId, event.args ?? null);}
         return;
       }
       if (event.type !== "tool_execution_end") {return;}
       if (!event.isError) {
-        const id = record(record(event.result)?.structuredContent)?.id;
+        const id = asJsonObject(asJsonObject(event.result)?.structuredContent)?.id;
         if (typeof id === "string" && id.startsWith("note:")) {touchedNotes.add(id);}
         if (callId) {pendingArguments.delete(callId);}
         return;
@@ -191,9 +188,11 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
     const nodes = new Set<string>(), edges = new Set<string>(), raw = new Set<string>();
     // Citable IDs are records a read returned, including embedded edge stubs.
     const collectEmbeddedEdges = (value: unknown) => {
-      if (!isRecord(value)) {return;}
+      if (!isJson(value)) {return;}
+      const record = asJsonObject(value);
+      if (!record) {return;}
       for (const key of ["inbound", "outbound"] as const) {
-        const embedded = value[key];
+        const embedded = record[key];
         if (Array.isArray(embedded)) {
           for (const item of embedded) {
             const id = citedId(item);
@@ -205,9 +204,11 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
       }
     };
     const collect = (value: unknown) => {
-      if (!isRecord(value)) {return;}
+      if (!isJson(value)) {return;}
+      const record = asJsonObject(value);
+      if (!record) {return;}
       for (const [key, set] of [["entities", nodes], ["notes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
-        const listed = value[key];
+        const listed = record[key];
         if (Array.isArray(listed)) {
           for (const item of listed) {
             const id = citedId(item);
@@ -220,16 +221,16 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
           }
         }
       }
-      const id = value.id;
+      const id = record.id;
       if (typeof id === "string" && /^(note|entity):/.test(id)) {
         nodes.add(id);
-        collectEmbeddedEdges(value);
+        collectEmbeddedEdges(record);
       }
     };
     const tools: Array<WorkflowTool> = [];
     const onEvent = (event: AgentEvent) => {
       if (event.type !== "tool_execution_end" || event.isError || typeof event.toolName !== "string" || !readNames.includes(event.toolName)) {return;}
-      collect(record(event.result)?.structuredContent);
+      collect(asJsonObject(event.result)?.structuredContent);
     };
     tools.push({ name: "answerRecall", label: "Answer Recall",
       description: "Submit the final answer and any citation IDs. The workflow validates each citation against this session's read-tool results.",
@@ -294,8 +295,8 @@ export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuid
       const touched = new Set<string>();
       for (const tool of result.toolResults) {
         if (tool.isError) {continue;}
-        const structured = record(tool.structuredContent);
-        const id = record(structured?.survivor)?.id ?? structured?.id;
+        const structured = asJsonObject(tool.structuredContent);
+        const id = asJsonObject(structured?.survivor)?.id ?? structured?.id;
         if (typeof id === "string" && /^(note|entity):/.test(id)) {touched.add(id);}
       }
       return { aborted: result.aborted || !!signal?.aborted, errors: resultErrors(result, dreamMutationTools, refusedCall), touchedNodeIds: [...touched] };

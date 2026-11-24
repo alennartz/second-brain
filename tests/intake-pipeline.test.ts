@@ -96,11 +96,11 @@ describe("intake pipeline controls", () => {
   });
   test("reports queued retries and errors through the public snapshot", async () => {
     const deps = dependencies();
-    deps.queue.intakeQueueSnapshot = async () => ({ ...empty, ready: 2, retry_wait: 1, recent_errors: [{ intake_id: "capture", error: "failed" }] });
+    deps.queue.intakeQueueSnapshot = async () => ({ ...empty, ready: 2, retry_wait: 1, recent_errors: [{ intake_id: "capture", error: "failed", at: "2026-01-01T00:00:00.000Z" }] });
     const result = await createIntakePipeline(deps).snapshot();
     expect(result.ready).toBe(2);
     expect(result.retry_wait).toBe(1);
-    expect(result.recent_errors).toEqual([{ intake_id: "capture", error: "failed" }]);
+    expect(result.recent_errors).toEqual([{ intake_id: "capture", error: "failed", at: "2026-01-01T00:00:00.000Z" }]);
   });
   test("start and stop are safe when repeated and stop exposes no live workers", async () => {
     const pipeline = createIntakePipeline(dependencies());

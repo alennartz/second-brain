@@ -6,6 +6,7 @@ export default defineConfig({
 	env: cloudflare.env,
 	ignorePatterns: [...cloudflare.ignorePatterns, '.venv'],
 	rules: {
+		// The storage adapter normalizes in-process SurrealDB SDK class instances by identity.
 		'@nkzw/no-instanceof': 'off',
 		// The server reports failures to stderr and ships no logger abstraction.
 		'no-console': 'off',

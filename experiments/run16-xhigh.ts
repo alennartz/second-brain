@@ -268,9 +268,9 @@ async function ingestPhase(): Promise<void> {
       row.chunks_stored = payload.chunks_stored;
       row.stage_elapsed_s = Number(((Date.now() - t0) / 1000).toFixed(2));
       console.log(`  [${index + 1}/${SNIPPETS.length} ${snippet.domain}] ${row.stage_elapsed_s}s ✓ (${row.chunks_stored} chunks)`);
-    } catch (err) {
+    } catch (error) {
       // Leave chunks_stored null: retry on resume is safe via the idempotency key.
-      console.log(`  [${index + 1}/${SNIPPETS.length}] stage failed: ${err}`);
+      console.log(`  [${index + 1}/${SNIPPETS.length}] stage failed: ${error}`);
     }
     const old = state.ingest.find((r) => r.index === index);
     if (old) {Object.assign(old, row);} else {state.ingest.push(row);}
@@ -300,8 +300,8 @@ async function drainPhase(): Promise<void> {
       const resp = await fetch(`${BASE}/ingest/pipeline`, { signal: AbortSignal.timeout(30_000) });
       if (!resp.ok) {throw new Error(`HTTP ${resp.status}`);}
       snapshot = (await resp.json()) as Record<string, unknown>;
-    } catch (err) {
-      console.log(`  pipeline status request failed: ${err}`);
+    } catch (error) {
+      console.log(`  pipeline status request failed: ${error}`);
       await sleep(PIPELINE_POLL_MS);
       continue;
     }
@@ -355,8 +355,8 @@ async function recallPhase(): Promise<void> {
         if (!resp.ok) {throw new Error(`POST /recall returned HTTP ${resp.status}`);}
         record = (await resp.json()) as RecallRow;
         break;
-      } catch (err) {
-        console.log(`  recall ${i + 1} attempt ${attempt} failed: ${err}`);
+      } catch (error) {
+        console.log(`  recall ${i + 1} attempt ${attempt} failed: ${error}`);
         await sleep(10_000);
       }
     }
@@ -399,7 +399,7 @@ async function findEntityId(name: string): Promise<string> {
         }
         lastError = `POST /recall returned no cited entity matching ${JSON.stringify(name)}`;
       }
-    } catch (err) { lastError = String(err); }
+    } catch (error) { lastError = String(error); }
     if (attempt < 3) {await sleep(5000);}
   }
   throw new Error(`Could not resolve ${JSON.stringify(name)} after 3 recall attempts: ${lastError}`);
@@ -422,9 +422,9 @@ async function graphPhase(): Promise<void> {
       const data = (await resp.json()) as { node: Record<string, unknown>; connections: Array<Record<string, unknown>> };
       record = { ...record, node: data.node, connections: data.connections };
       console.log(`  ${probe.name} [${probe.domain}]: ${data.connections.length} connections (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
-    } catch (err) {
-      record.error = String(err);
-      record.status = String(err).includes("Could not resolve") ? "lookup_failed" : "graph_fetch_failed";
+    } catch (error) {
+      record.error = String(error);
+      record.status = String(error).includes("Could not resolve") ? "lookup_failed" : "graph_fetch_failed";
       console.log(`  ⚠ ${probe.name} [${probe.domain}]: ${record.status}`);
     }
     record.elapsed_s = Number(((Date.now() - t0) / 1000).toFixed(2));
@@ -630,8 +630,8 @@ async function judgePhase(): Promise<void> {
     if (!piCli) {throw new Error("Pi CLI was not found on PATH");}
     state.judge_model = { tier: "cheap", model: modelRef };
     console.log(`  Judge model: Pi tier cheap (${modelRef})`);
-  } catch (err) {
-    configError = String(err);
+  } catch (error) {
+    configError = String(error);
     state.judge_model = { tier: "cheap", error: configError };
   }
   for (const [key, label, assertions] of sections) {
@@ -647,10 +647,10 @@ async function judgePhase(): Promise<void> {
       }).join("\n\n");
       const prompt = `Each assertion below has its own targeted graph evidence. Judge an assertion only from the evidence in that assertion's block. Do not use outside knowledge or infer an unstated connection. A relationship passes only when the supplied evidence shows a direct edge in either direction, or a path of one or two edges.\n\n## ${label} — Assertions and targeted evidence\n\n${evidenceText}\n\nReturn a JSON array with exactly one object per assertion, in assertion-number order. Each object must contain integer "n", boolean "pass", and a brief string "reason" citing the supporting edge/path or stating what is missing.`;
       state.judge[key] = parseJudgeOutput(runPiJudge(prompt, modelRef, piCli), assertions.length);
-    } catch (err) {
+    } catch (error) {
       delete state.judge[key];
-      state.judge_errors[key] = String(err);
-      console.log(`    ⚠ judge call failed: ${err}`);
+      state.judge_errors[key] = String(error);
+      console.log(`    ⚠ judge call failed: ${error}`);
     }
     save();
   }

@@ -7,7 +7,6 @@ export default defineConfig({
 	ignorePatterns: [...cloudflare.ignorePatterns, '.venv'],
 	rules: {
 		'@nkzw/no-instanceof': 'off',
-		'eqeqeq': 'off',
 		'import/no-namespace': 'off',
 		'no-console': 'off',
 		'no-unused-vars': 'off',

@@ -14,7 +14,8 @@ const NOTE_CHUNK_CHARS_DEFAULT = 2000;
 const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
-function plain(value: any): any { if (value == null) {return null;} if (value instanceof RecordId) {return value.toString();} if (value instanceof Date) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
+function nullish(value: unknown): value is null | undefined { return value === null || value === undefined; }
+function plain(value: any): any { if (nullish(value)) {return null;} if (value instanceof RecordId) {return value.toString();} if (value instanceof Date) {return value.toISOString();} if (Array.isArray(value)) {return value.map(plain);} if (typeof value === "object") { if (typeof value.toISOString === "function") {return value.toISOString();} return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,plain(v)])); } return value; }
 function isTransactionConflict(error: unknown): boolean {
  const details = error && typeof error === "object" ? (error as { details?: unknown }).details : undefined;
  return !!details && typeof details === "object" && (details as { kind?: unknown }).kind === "TransactionConflict";
@@ -40,10 +41,10 @@ function node(row: Row): NodeRecord {
   ...(created_at ? { createdAt: created_at } : {}),
   ...(updated_at ? { updatedAt: updated_at } : {}),
   ...(freshness_at ? { freshnessAt: freshness_at } : {}),
-  ...(citation_count != null ? { citationCount: citation_count } : {}),
-  ...(last_cited_at != null ? { lastCitedAt: last_cited_at } : {}),
-  ...(access_count != null ? { accessCount: access_count } : {}),
-  ...(last_accessed_at != null ? { lastAccessedAt: last_accessed_at } : {}),
+  ...(!nullish(citation_count) ? { citationCount: citation_count } : {}),
+  ...(!nullish(last_cited_at) ? { lastCitedAt: last_cited_at } : {}),
+  ...(!nullish(access_count) ? { accessCount: access_count } : {}),
+  ...(!nullish(last_accessed_at) ? { lastAccessedAt: last_accessed_at } : {}),
  } as NodeRecord;
 }
 function edge(row: Row): EdgeRecord {
@@ -52,12 +53,12 @@ function edge(row: Row): EdgeRecord {
   from: row.in,
   to: row.out,
   edgeType: row.id.split(":")[0],
-  ...(row.context != null ? { context: row.context } : {}),
-  ...(row.freshness_at != null ? { freshnessAt: row.freshness_at } : {}),
-  ...(row.citation_count != null ? { citationCount: row.citation_count } : {}),
-  ...(row.last_cited_at != null ? { lastCitedAt: row.last_cited_at } : {}),
-  ...(row.access_count != null ? { accessCount: row.access_count } : {}),
-  ...(row.last_accessed_at != null ? { lastAccessedAt: row.last_accessed_at } : {}),
+  ...(!nullish(row.context) ? { context: row.context } : {}),
+  ...(!nullish(row.freshness_at) ? { freshnessAt: row.freshness_at } : {}),
+  ...(!nullish(row.citation_count) ? { citationCount: row.citation_count } : {}),
+  ...(!nullish(row.last_cited_at) ? { lastCitedAt: row.last_cited_at } : {}),
+  ...(!nullish(row.access_count) ? { accessCount: row.access_count } : {}),
+  ...(!nullish(row.last_accessed_at) ? { lastAccessedAt: row.last_accessed_at } : {}),
  };
 }
 const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
@@ -83,10 +84,10 @@ function chunk(row: Row): IntakeChunkRecord {
  const { embedding, worker_id, paused, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
  return {
   ...rest,
-  ...(citation_count != null ? { citation_count } : {}),
-  ...(last_cited_at != null ? { last_cited_at } : {}),
-  ...(access_count != null ? { access_count } : {}),
-  ...(last_accessed_at != null ? { last_accessed_at } : {}),
+  ...(!nullish(citation_count) ? { citation_count } : {}),
+  ...(!nullish(last_cited_at) ? { last_cited_at } : {}),
+  ...(!nullish(access_count) ? { access_count } : {}),
+  ...(!nullish(last_accessed_at) ? { last_accessed_at } : {}),
   state: paused ? "paused" : row.state,
   next_attempt_at: row.next_attempt_at ?? null,
   lease_token: row.lease_token ?? null,
@@ -96,7 +97,7 @@ function chunk(row: Row): IntakeChunkRecord {
   captured_at: row.captured_at ?? row.created_at ?? null,
  } as IntakeChunkRecord;
 }
-const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].filter(k => r[k] != null).map(k => [k, r[k]]));
+const evidence = (r: Row) => Object.fromEntries(["id", "intake_id", "chunk_index", "total_chunks", "content", "source", "hints", "created_at", "captured_at", "citation_count", "last_cited_at", "access_count", "last_accessed_at"].filter(k => !nullish(r[k])).map(k => [k, r[k]]));
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
@@ -247,7 +248,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const lastCitedAt = maxTimestamp([old.last_cited_at, fields.lastCitedAt]);
     const accessCount = fields.accessCount ?? old.access_count;
     const lastAccessedAt = maxTimestamp([old.last_accessed_at, fields.lastAccessedAt]);
-    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(citationCount != null ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}), ...(accessCount != null ? { access_count: accessCount } : {}), ...(lastAccessedAt ? { last_accessed_at: lastAccessedAt } : {}) };
+    const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined ? { context: old.context } : {}), freshness_at: freshness, ...(!nullish(citationCount) ? { citation_count: citationCount } : {}), ...(lastCitedAt ? { last_cited_at: lastCitedAt } : {}), ...(!nullish(accessCount) ? { access_count: accessCount } : {}), ...(lastAccessedAt ? { last_accessed_at: lastAccessedAt } : {}) };
     if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
      const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0];
      await remove(id); return edge(created);

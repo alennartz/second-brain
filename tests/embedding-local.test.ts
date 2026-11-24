@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createEmbedder } from "../src/embeddings/embedder.ts";
-import {
-  createLocalEmbeddingProvider,
-  LOCAL_DEFAULT_EMBEDDING_DIMENSIONS,
-  LOCAL_DEFAULT_EMBEDDING_MODEL,
-  prepareBatchInputs,
-  type LocalLoadedModel,
-  type PreparedBatch,
-} from "../src/embeddings/local.ts";
+import { createLocalEmbeddingProvider, LOCAL_DEFAULT_EMBEDDING_DIMENSIONS, LOCAL_DEFAULT_EMBEDDING_MODEL, prepareBatchInputs } from '../src/embeddings/local.ts';
+import type { LocalLoadedModel, PreparedBatch } from '../src/embeddings/local.ts';
 import { parseSecondBrainConfig } from "../packages/pi-second-brain/lib/config.ts";
 
 function fakeLoadedModel(options?: {

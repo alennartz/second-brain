@@ -4,7 +4,8 @@ import { Value } from "@sinclair/typebox/value";
 import { ingestPrompt, recallPrompt, distillPrompt, dedupPrompt, connectPrompt } from "./prompts";
 import type { AgentEvent, AgentRuntime, AgentTool } from "../agent-runtime";
 import type { WorkflowModelRef } from "../core/config";
-import { InvalidInputError, type EdgeId, type NodeId } from "../core/types";
+import { InvalidInputError } from '../core/types';
+import type { EdgeId, NodeId } from '../core/types';
 import { maxTimestamp } from "../core/timestamps";
 import { withKnowledgeContext } from "../../packages/pi-second-brain/lib/bridge.ts";
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { startApplication, type CompositionFactories } from "../src/application/runtime";
+import { startApplication } from '../src/application/runtime';
+import type { CompositionFactories } from '../src/application/runtime';
 import type { HttpApplication } from "../src/http/contracts";
 
 function fixture(failure?: "init" | "pipeline-start" | "pipeline-stop") {

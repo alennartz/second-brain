@@ -2,14 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  EmbedderStub,
-  type EmbedderResolver,
-} from "../src/embeddings/embedder.ts";
-import {
-  createEmbeddedStorage,
-  type EmbeddedStorageOptions,
-} from "../src/storage/embedded.ts";
+import { EmbedderStub } from '../src/embeddings/embedder.ts';
+import type { EmbedderResolver } from '../src/embeddings/embedder.ts';
+import { createEmbeddedStorage } from '../src/storage/embedded.ts';
+import type { EmbeddedStorageOptions } from '../src/storage/embedded.ts';
 import type { Storage } from "../src/storage/storage.ts";
 
 const note = (content: string, source = "api") => ({

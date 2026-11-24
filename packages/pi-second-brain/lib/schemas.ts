@@ -1,4 +1,5 @@
-import { arr, bool, compile, int, lit, nullable, obj, oneOf, opt, str, union, type Schema, type Static, type Validator } from "@earendil-works/pi-schema";
+import { arr, bool, compile, int, lit, nullable, obj, oneOf, opt, str, union } from '@earendil-works/pi-schema';
+import type { Schema, Static, Validator } from '@earendil-works/pi-schema';
 
 const nodeIdPattern = "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";
 const edgeIdPattern = "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";

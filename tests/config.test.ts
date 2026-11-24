@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import {
-  parseSettings,
-  parseWorkflowModelRef,
-  type Settings,
-} from "../src/core/config.ts";
+import { parseSettings, parseWorkflowModelRef } from '../src/core/config.ts';
+import type { Settings } from '../src/core/config.ts';
 
 describe("configuration contracts", () => {
   test("provider tracing is opt-in and validates its setting", () => {

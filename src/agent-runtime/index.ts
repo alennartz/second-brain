@@ -1,7 +1,8 @@
 import type { TSchema } from "@sinclair/typebox";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager, type ExtensionFactory, type ModelRuntime, type ToolAnnotations } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
+import type { ExtensionFactory, ModelRuntime, ToolAnnotations } from '@earendil-works/pi-coding-agent';
 import { Value } from "@sinclair/typebox/value";
 import type { ThinkingLevel, WorkflowModelRef } from "../core/config";
 import { createProviderTraceExtension } from "./provider-trace";

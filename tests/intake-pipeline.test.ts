@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createIntakePipeline, type IntakePipelineDependencies, type PipelineSnapshot } from "../src/workflows/intake-pipeline";
+import { createIntakePipeline } from '../src/workflows/intake-pipeline';
+import type { IntakePipelineDependencies, PipelineSnapshot } from '../src/workflows/intake-pipeline';
 import type { IngestOutcome } from "../src/workflows/workflows";
 
 function deferred<T>() {

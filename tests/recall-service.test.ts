@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createRecallService, type RecallEvidenceStore } from "../src/http/contracts";
+import { createRecallService } from '../src/http/contracts';
+import type { RecallEvidenceStore } from '../src/http/contracts';
 
 const evidence: RecallEvidenceStore = {
   getNode: async id => id === "note:a" ? { id, content: "live content" } : undefined,

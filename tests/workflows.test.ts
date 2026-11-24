@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import {
-  createDreamWorkflow, createIngestWorkflow as createIngestWithGuidance, createRecallWorkflow as createRecallWithGuidance,
-  type WorkflowDependencies, type WorkflowRuntime,
-} from "../src/workflows/workflows";
+import { createDreamWorkflow, createIngestWorkflow as createIngestWithGuidance, createRecallWorkflow as createRecallWithGuidance } from '../src/workflows/workflows';
+import type { WorkflowDependencies, WorkflowRuntime } from '../src/workflows/workflows';
 
 const model = { provider: "test", model: "model", thinkingLevel: "off" as const };
 const ingestGuidance = readFileSync(new URL("../packages/pi-second-brain/skills/memory/ingest.md", import.meta.url), "utf8");

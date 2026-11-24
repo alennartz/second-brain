@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHttpServer } from "../src/http/server";
-import { HttpApplicationError, type HttpApplication, type PipelineSnapshot } from "../src/http/contracts";
+import { HttpApplicationError } from '../src/http/contracts';
+import type { HttpApplication, PipelineSnapshot } from '../src/http/contracts';
 
 const snapshot: PipelineSnapshot = {
   ready: 2, leased: 1, retry_wait: 0, paused: 0, processed: 3,

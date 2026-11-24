@@ -1,8 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Embedder } from "../../../src/embeddings/embedder.ts";
 import type { Storage } from "../../../src/storage/storage.ts";
-import { parseSecondBrainConfig, resolveSecret, type RawSecondBrainConfig } from "./config.ts";
-import { bindKnowledge, cancellableStorage, type KnowledgeContext, type KnowledgeFunctions } from "./graph.ts";
+import { parseSecondBrainConfig, resolveSecret } from './config.ts';
+import type { RawSecondBrainConfig } from './config.ts';
+import { bindKnowledge, cancellableStorage } from './graph.ts';
+import type { KnowledgeContext, KnowledgeFunctions } from './graph.ts';
 
 type BridgeState = {
   storage?: Storage;

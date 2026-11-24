@@ -11,13 +11,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, appendFileSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import {
-  chooseEntityCandidate,
-  formatAssertionEvidence,
-  targetsForAssertion,
-  type AssertionEvidence,
-  type EntityCandidate,
-} from "./benchmark-evidence.ts";
+import { chooseEntityCandidate, formatAssertionEvidence, targetsForAssertion } from './benchmark-evidence.ts';
+import type { AssertionEvidence, EntityCandidate } from './benchmark-evidence.ts';
 
 // ── Run configuration ──────────────────────────────────────────────────────
 

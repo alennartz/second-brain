@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createIntakePipeline, type IntakePipelineDependencies } from "../src/workflows/intake-pipeline";
+import { createIntakePipeline } from '../src/workflows/intake-pipeline';
+import type { IntakePipelineDependencies } from '../src/workflows/intake-pipeline';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

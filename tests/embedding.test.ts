@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createEmbedder, type EmbeddingProvider } from "../src/embeddings/embedder.ts";
+import { createEmbedder } from '../src/embeddings/embedder.ts';
+import type { EmbeddingProvider } from '../src/embeddings/embedder.ts';
 
 function fixture(provider: EmbeddingProvider) {
   return createEmbedder({ model: "compatible", dimensions: 3, provider });

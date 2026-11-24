@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Type } from "@sinclair/typebox";
-import { createAgentRuntime, type AgentRunRequest, type AgentRunResult, type RuntimeSession, type SessionOptions } from "../src/agent-runtime/index.ts";
+import { createAgentRuntime } from '../src/agent-runtime/index.ts';
+import type { AgentRunRequest, AgentRunResult, RuntimeSession, SessionOptions } from '../src/agent-runtime/index.ts';
 
 const result: AgentRunResult = { settled: true, aborted: false, lastAssistantText: "done", toolResults: [{ toolName: "searchMemory", structuredContent: { nodes: [] } }] };
 const request: AgentRunRequest = { workflow: "recall", model: { provider: "test", model: "model", thinkingLevel: "high" }, systemPrompt: "domain only", prompt: "find evidence", toolNames: [] };

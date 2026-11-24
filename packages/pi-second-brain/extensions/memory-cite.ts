@@ -1,4 +1,5 @@
-import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { defineTool } from '@earendil-works/pi-coding-agent';
+import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import type { Static } from "@earendil-works/pi-schema";
 import { InvalidInputError } from "../../../src/core/types.ts";
 import { createCitationTurnRecorder } from "../lib/citation-turn.ts";

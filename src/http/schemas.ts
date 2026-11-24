@@ -1,4 +1,5 @@
-import { Type, type TUnsafe } from "@sinclair/typebox";
+import { Type } from '@sinclair/typebox';
+import type { TUnsafe } from '@sinclair/typebox';
 import type { DreamJob, GraphResponse, IntakeBody, PipelineSnapshot, RecallBody, RecallResponse, RefreshResponse, SearchResponse } from "./contracts";
 import { timestampPattern } from "../core/timestamps";
 

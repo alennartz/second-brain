@@ -2,25 +2,12 @@ import { mkdtemp, rm, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
-import {
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-  getCurrentTools,
-  type FauxProviderHandle,
-  type FauxResponseStep,
-} from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall, getCurrentTools } from '@earendil-works/pi-ai';
+import type { FauxProviderHandle, FauxResponseStep } from '@earendil-works/pi-ai';
 import { ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
-import {
-  createSdkAgentRuntime,
-  type AgentEvent,
-  type AgentRunRequest,
-  type AgentRuntime,
-  type AgentTool,
-  type StructuredToolResult,
-  type WorkflowModelRef,
-} from "../../src/agent-runtime/index.ts";
+import { createSdkAgentRuntime } from '../../src/agent-runtime/index.ts';
+import type { AgentEvent, AgentRunRequest, AgentRuntime, AgentTool, StructuredToolResult, WorkflowModelRef } from '../../src/agent-runtime/index.ts';
 import { injectSecondBrainStorage, withKnowledgeContext } from "../../packages/pi-second-brain/lib/bridge.ts";
 import { createEmbeddedStorage } from "../../src/storage/embedded.ts";
 import type { Storage } from "../../src/storage/storage.ts";

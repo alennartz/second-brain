@@ -1,7 +1,9 @@
 import { Elysia } from "elysia";
 import { Type } from "@sinclair/typebox";
-import { HttpApplicationError, type HttpApplication } from "./contracts";
-import { createHttpSchemas, type HttpSchemas } from "./schemas";
+import { HttpApplicationError } from './contracts';
+import type { HttpApplication } from './contracts';
+import { createHttpSchemas } from './schemas';
+import type { HttpSchemas } from './schemas';
 import { InvalidInputError } from "../core/types";
 
 function applicationError(error: unknown): HttpApplicationError {

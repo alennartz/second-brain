@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createDreamScheduler, type DreamSchedulerDependencies } from "../src/workflows/dream-scheduler";
+import { createDreamScheduler } from '../src/workflows/dream-scheduler';
+import type { DreamSchedulerDependencies } from '../src/workflows/dream-scheduler';
 
 function dependencies(): DreamSchedulerDependencies {
   return {

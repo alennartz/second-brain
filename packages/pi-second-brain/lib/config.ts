@@ -1,7 +1,8 @@
 import { execSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { int, obj, opt, str, type Static } from "@earendil-works/pi-schema";
+import { int, obj, opt, str } from '@earendil-works/pi-schema';
+import type { Static } from '@earendil-works/pi-schema';
 import {
   isLocalEmbeddingModel,
   resolveEmbeddingSelection,

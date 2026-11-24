@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { bindKnowledge, cancellableStorage, type KnowledgeFunctions } from "../packages/pi-second-brain/lib/graph.ts";
+import { bindKnowledge, cancellableStorage } from '../packages/pi-second-brain/lib/graph.ts';
+import type { KnowledgeFunctions } from '../packages/pi-second-brain/lib/graph.ts';
 import type { Storage } from "../src/storage/storage.ts";
 import { check, exploreGraphOutput, findSimilarOutput, searchMemoryOutput, storeNodeOutput } from "../packages/pi-second-brain/lib/schemas.ts";
 import { createEmbeddedStorage } from "../src/storage/embedded.ts";

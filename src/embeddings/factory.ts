@@ -7,7 +7,8 @@ import {
   LOCAL_DEFAULT_EMBEDDING_MODEL,
   resolveEmbeddingSelection,
 } from "../core/config.ts";
-import { createEmbedder, type Embedder } from "./embedder.ts";
+import { createEmbedder } from './embedder.ts';
+import type { Embedder } from './embedder.ts';
 import { createLocalEmbeddingProvider, resolveLocalModelSpec } from "./local.ts";
 import { createOpenAIEmbeddingProvider } from "./openai.ts";
 

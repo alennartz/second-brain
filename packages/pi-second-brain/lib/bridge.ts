@@ -6,10 +6,12 @@ import type { RawSecondBrainConfig } from './config.ts';
 import { bindKnowledge, cancellableStorage } from './graph.ts';
 import type { KnowledgeContext, KnowledgeFunctions } from './graph.ts';
 
+type BridgeSettings = { secondBrain?: unknown };
+
 type BridgeState = {
   storage?: Storage;
   config?: RawSecondBrainConfig;
-  settings?: () => unknown;
+  settings?: () => BridgeSettings;
   selfCreated?: Storage;
   selfCreatedEmbedder?: Embedder;
   init?: Promise<Storage>;
@@ -35,7 +37,7 @@ export function injectSecondBrainConfig(config: RawSecondBrainConfig): void {
 }
 
 export function registerBridgeSettings(source: { getSettings(): unknown }): void {
-  state().settings = () => source.getSettings();
+  state().settings = () => source.getSettings() as BridgeSettings;
 }
 
 export function withKnowledgeContext<T>(context: KnowledgeContext, operation: () => Promise<T>): Promise<T> {
@@ -73,7 +75,7 @@ async function resolveStorage(): Promise<Storage> {
   if (bridge.storage) {return bridge.storage;}
   if (bridge.config) {return bridge.init ??= initStorage(bridge.config).then(storage => bridge.selfCreated = storage);}
   const settings = bridge.settings?.();
-  const raw = (settings as { secondBrain?: unknown } | undefined)?.secondBrain;
+  const raw = settings?.secondBrain;
   if (raw) {return bridge.init ??= initStorage(parseSecondBrainConfig(raw)).then(storage => bridge.selfCreated = storage);}
   throw new Error("Second Brain tools are not configured: inject a storage instance, inject configuration, or set the secondBrain key in Pi settings");
 }

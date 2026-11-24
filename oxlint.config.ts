@@ -26,8 +26,6 @@ export default defineConfig({
 		'quality/no-unsafe-dictionary-type': 'off',
 		// bun-types types expect().rejects as void, but the assertion must be awaited.
 		'typescript/await-thenable': 'off',
-		// The adapter carries every use; it erases the SurrealDB driver surface at one boundary.
-		'typescript/no-explicit-any': 'off',
 		// JSON payloads carry no owned schema, so callers assert the shape they already validated.
 		'typescript/no-unsafe-type-assertion': 'off',
 		// Helpers stay beside the test or factory that reads them; three tests reuse one name.
@@ -38,6 +36,7 @@ export default defineConfig({
 			// The adapter erases the untyped SurrealDB driver, and scratch scripts stay outside tsconfig.
 			files: ['src/storage/embedded.ts', 'experiments/**'],
 			rules: {
+				'typescript/no-explicit-any': 'off',
 				'typescript/no-unsafe-argument': 'off',
 				'typescript/no-unsafe-assignment': 'off',
 				'typescript/no-unsafe-call': 'off',

@@ -225,7 +225,7 @@ export const ASSERTION_TARGETS: Readonly<Record<string, ReadonlyArray<BenchmarkT
 };
 
 function normalized(value: string): string {
-  return value.toLocaleLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  return value.toLocaleLowerCase().replaceAll(/[’']/g, "'").replaceAll(/[^a-z0-9]+/g, " ").trim().replaceAll(/\s+/g, " ");
 }
 
 function candidateScore(query: string, name: string): number {

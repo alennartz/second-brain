@@ -335,7 +335,7 @@ describe("KnowledgeGraph", () => {
   test("registers one extension file per knowledge tool for pi discovery", () => {
     const names = ["memory_search", "memory_get_node", "memory_explore", "memory_store_node", "memory_store_edge", "memory_update_node", "memory_find_similar", "memory_suggest_edges", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];
     for (const name of names) {
-      const kebab = name.replace(/_/g, "-");
+      const kebab = name.replaceAll('_', "-");
       const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
       expect(existsSync(file)).toBe(true);
     }
@@ -344,7 +344,7 @@ describe("KnowledgeGraph", () => {
     const readTools = ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_suggest_edges"];
     const mutationTools = ["memory_store_node", "memory_store_edge", "memory_update_node", "memory_merge_nodes", "memory_merge_edges", "memory_remove_edge", "memory_rename_edge_type", "memory_cite"];
     for (const name of [...mutationTools, ...readTools]) {
-      const kebab = name.replace(/_/g, "-");
+      const kebab = name.replaceAll('_', "-");
       const file = join(import.meta.dir, "..", "packages", "pi-second-brain", "extensions", `${kebab}.ts`);
       const captured: Array<{ name: string; executionMode?: string }> = [];
       const pi = { registerTool: (definition: { name: string; executionMode?: string }) => captured.push(definition), getSettings: () => ({}), on: () => {} };

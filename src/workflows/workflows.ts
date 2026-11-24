@@ -72,7 +72,7 @@ function diagnosticError(event: AgentEvent): string {
   const structured = result?.structuredContent ?? event.result;
   const details = record(structured);
   const message = typeof details?.error === "string" ? details.error : "Tool execution failed";
-  const normalized = message.replace(/\\s+/g, " ").trim();
+  const normalized = message.replaceAll(/\\s+/g, " ").trim();
   return normalized.length > 240 ? `${normalized.slice(0, 240)}…` : normalized;
 }
 function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: Record<string, unknown>): IngestMutationDiagnostic {

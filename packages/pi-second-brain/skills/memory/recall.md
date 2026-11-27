@@ -1,31 +1,31 @@
 # Evidence research
 
 1. Search with `memory_search` using the question and relevant hints.
-2. Read promising records with `memory_get_node`. Each node read lists its
-   inbound and outbound edges, so reach the next node with `memory_get_node`.
-   Use `memory_explore` only to sweep several hops at once.
+2. Read promising records with `memory_get_node`. Follow inline entity links
+   in articles and explicit edges to relevant records with `memory_get_node`.
+   Use `memory_explore` to inspect several hops at once.
 3. Refine the search when evidence is incomplete or ambiguous.
 4. Answer from the inspected evidence. Distinguish established facts, conflicting
    claims, and gaps.
 
 ## Embedded edges
 
-Every node returned by a read carries `inbound` and `outbound` lists. Each entry
-names the edge `id`, the `other` endpoint, and the `edgeType`. `other` names the
-node at the far end: the source for an inbound edge, the target for an outbound
-one.
+A node's `inbound` and `outbound` lists show its explicit edges. Each entry
+names the edge `id`, the `other` endpoint, and the `edgeType`. The `other` ID
+names the source for an inbound edge and the target for an outbound edge.
 
-The result also carries an `edges` array with the full record for every edge that
-touches a returned node, including `context` and `freshnessAt`. Look up an
-embedded edge by its `id` in that array when you need those fields.
+When a result includes an `edges` array, look up the explicit edge there for
+fields such as `context` and `freshnessAt`.
 
 An edge can name an `other` node that the result does not include. Read that node
 with `memory_get_node` before reasoning about it or citing it.
 
 ## Evidence and precedence
 
-Search returns note summaries, not full content. Fetch the full note with
-`memory_get_node` before quoting details or reasoning over the complete text.
+Search returns article summaries, not full content. Fetch the article with
+`memory_get_node` to read its text and inline entity links (`[[Name|entity:id]]`).
+Read linked entities before relying on them. The read tools do not list article
+references as edge records.
 
 Search returns graph nodes and unprocessed intake evidence separately. Treat
 unprocessed intake as source evidence, not organized knowledge. It can support

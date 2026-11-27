@@ -35,13 +35,41 @@ void main() {
     expect(find.text('Stale question'), findsNothing);
   });
 
-  testWidgets('saved answers open without a network gateway', (tester) async {
-    final answers = _Answers()
-      ..saved = [snapshot('answer', 'Offline question')];
+  testWidgets('saved answers with legacy article IDs open offline',
+      (tester) async {
+    final saved = AnswerSnapshot(
+      id: 'answer',
+      question: 'Offline question',
+      answer: 'Lay the garden beds behind the shed.',
+      answeredAt: DateTime.utc(2026),
+      evidence: decodeEvidenceJson('''[
+        {
+          "kind": "graph_node",
+          "node": {
+            "id": "note:layout",
+            "table": "note",
+            "summary": "Garden layout",
+            "content": "Place the beds behind the shed."
+          },
+          "links": [{
+            "id": "references:1",
+            "table": "references",
+            "from": "note:layout",
+            "to": "entity:garden"
+          }]
+        }
+      ]'''),
+    );
+    final answers = _Answers()..saved = [saved];
     await _show(tester, answers);
     await tester.tap(find.text('Offline question'));
     await tester.pumpAndSettle();
-    expect(find.text('Saved answer for Offline question'), findsOneWidget);
+    expect(find.text(saved.answer), findsOneWidget);
+    expect(find.text('Garden layout'), findsOneWidget);
+    expect(find.text('Article'), findsOneWidget);
+    expect(find.text('Place the beds behind the shed.'), findsOneWidget);
+    expect(
+        find.textContaining('note:layout', findRichText: true), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

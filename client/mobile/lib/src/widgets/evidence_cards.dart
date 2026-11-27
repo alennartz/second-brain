@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../gateway/models.dart';
+import 'article_text.dart';
 import 'memory_labels.dart';
 
 /// A grouped evidence section with one card per graph node or raw chunk.
@@ -14,7 +15,7 @@ final class EvidenceCards extends StatefulWidget {
 
   final List<EvidenceItem> evidence;
 
-  /// Opens a graph evidence item in the current Explore workspace.
+  /// Opens graph evidence or an inline link in the current Explore workspace.
   ///
   /// Raw evidence never receives this callback. The caller owns the source
   /// Brain selection, so snapshot links cannot follow the active Brain by
@@ -111,6 +112,7 @@ final class _GraphCard extends StatelessWidget {
     final node = evidence.node;
     final title = memoryTitle(node);
     final description = _nodeDescription(node, title);
+    final open = onOpenGraphNode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -122,18 +124,27 @@ final class _GraphCard extends StatelessWidget {
         Text(title, style: Theme.of(context).textTheme.titleMedium),
         if (description.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(description),
+          if (node.isArticle)
+            ArticleText(
+              description,
+              onOpenEntity: open == null
+                  ? null
+                  : (id) =>
+                      open(nodes[id] ?? GraphNode(id: id, table: 'entity')),
+            )
+          else
+            Text(description),
         ],
         if (evidence.links.isNotEmpty) ...[
           const Divider(height: 24),
           ...evidence.links.map((link) => _LinkRow(link: link, nodes: nodes)),
         ],
-        if (onOpenGraphNode != null) ...[
+        if (open != null) ...[
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: () => onOpenGraphNode!(node),
+              onPressed: () => open(node),
               icon: const Icon(Icons.account_tree_outlined, size: 18),
               label: const Text('Explore current graph'),
             ),

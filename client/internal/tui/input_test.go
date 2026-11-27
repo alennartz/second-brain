@@ -31,7 +31,7 @@ func TestFilterSuggestions(t *testing.T) {
 		{ID: "entity:1", Table: "entity", Name: "GTD"},
 		{ID: "entity:2", Table: "entity", Name: "Agile"},
 		{ID: "entity:3", Table: "entity", Name: "Scrum"},
-		{ID: "note:1", Table: "note", Content: "Getting things done overview"},
+		{ID: "article:1", Table: "article", Content: "Getting things done overview"},
 	}
 	suggestions := filterSuggestions(nodes, "G")
 	if len(suggestions) != 3 {

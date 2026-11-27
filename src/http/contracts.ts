@@ -18,7 +18,7 @@ export type NodeProjection = Pick<NodeRecord, "id" | "table" | "content" | "sour
   last_accessed_at?: NonNullable<NodeRecord["lastAccessedAt"]>;
 };
 /** A relationship as the wire carries it; `table` repeats the type prefix of the ID. */
-export type EdgeProjection = Pick<EdgeRecord, "id" | "from" | "to" | "context" | "createdAt" | "updatedAt"> & {
+export type EdgeProjection = Pick<EdgeRecord, "id" | "from" | "to" | "context" | "count" | "createdAt" | "updatedAt"> & {
   table: string;
   freshness_at?: NonNullable<EdgeRecord["freshnessAt"]>;
   citation_count?: NonNullable<EdgeRecord["citationCount"]>;

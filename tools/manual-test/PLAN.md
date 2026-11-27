@@ -71,7 +71,7 @@ Run this journey later in an Android emulator or real-phone environment:
 
 - A node-field validation failure is non-retryable. The worker pauses the intake
   before releasing its lease, so the same model error does not create unbounded
-  duplicate notes. Resume the intake after correcting the model or data.
+  duplicate articles. Resume the intake after correcting the model or data.
 - Other provider failures retain at-least-once retry behavior. A successful graph
   mutation can replay before a later failed mutation or lease loss.
 - Dream cycles have a bounded timeout. A timed-out cycle reports a failed dream

@@ -63,7 +63,7 @@ func TestRecallRetainsUnprocessedContextApartFromGraph(t *testing.T) {
 		_, _ = io.WriteString(w, `{
 			"answer":"This source is not organized yet.",
 			"context":{
-				"nodes":[{"id":"note:organized","table":"note"}],
+				"nodes":[{"id":"article:organized","table":"article"}],
 				"edges":[],
 				"unprocessed":[{"id":"intake_chunk:pending","intake_id":"intake-1","chunk_index":0,"total_chunks":1,"content":"Pending source","source":"cli","unprocessed":true}]
 			}
@@ -78,7 +78,7 @@ func TestRecallRetainsUnprocessedContextApartFromGraph(t *testing.T) {
 	if response.Context == nil {
 		t.Fatal("expected recall context")
 	}
-	if len(response.Context.Nodes) != 1 || response.Context.Nodes[0].ID != "note:organized" || len(response.Context.Edges) != 0 {
+	if len(response.Context.Nodes) != 1 || response.Context.Nodes[0].ID != "article:organized" || len(response.Context.Edges) != 0 {
 		t.Fatalf("intake evidence changed graph arrays: %+v", response.Context)
 	}
 	if len(response.Context.Unprocessed) != 1 || response.Context.Unprocessed[0].ID != "intake_chunk:pending" {

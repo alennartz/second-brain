@@ -7,14 +7,14 @@ import 'package:second_brain_mobile/src/screens/graph_node_detail_screen.dart';
 import 'package:second_brain_mobile/src/widgets/evidence_cards.dart';
 import 'package:second_brain_mobile/src/widgets/memory_labels.dart';
 
-const _planId = 'note:database-plan-731';
+const _planId = 'article:database-plan-731';
 const _gardenId = 'entity:database-garden-842';
-const _layoutId = 'note:database-layout-953';
+const _layoutId = 'article:database-layout-953';
 const _untitledId = 'private_nodes:database-untitled-386';
 
 const _plan = GraphNode(
   id: _planId,
-  table: 'note',
+  table: 'article',
   name: 'Seed plan',
   summary: 'Spring planting',
   content: 'Plant seeds near the shed. Keep the path clear.',
@@ -26,9 +26,18 @@ const _garden = GraphNode(
 );
 const _layout = GraphNode(
   id: _layoutId,
-  table: 'note',
+  table: 'article',
   summary: 'Shed layout',
   content: 'Leave room for tools.',
+);
+const _eastMapleId = 'entity:east-maple';
+const _westMapleId = 'entity:⟨west-maple⟩';
+const _linkedArticle = GraphNode(
+  id: 'article:trees',
+  table: 'article',
+  summary: 'Tree locations',
+  content:
+      'Compare [[Maple|$_eastMapleId]] and [[Maple|$_westMapleId]] near the shed.',
 );
 const _gardenLink = LinkedEdge(
   id: 'located_in:database-edge-164',
@@ -38,8 +47,8 @@ const _gardenLink = LinkedEdge(
   context: '  Plant vegetables here.\nLeave a path.  ',
 );
 const _layoutLink = LinkedEdge(
-  id: 'supports_plan:database-edge-275',
-  table: 'supports_plan',
+  id: 'relates_to:database-edge-275',
+  table: 'relates_to',
   from: _layoutId,
   to: _planId,
   context: 'The shed layout guides planting.',
@@ -76,11 +85,12 @@ void main() {
     expect(memoryTitle(_layout), 'Shed layout');
     expect(
       memoryTitle(const GraphNode(
-        id: 'note:database-content-only',
-        table: 'note',
+        id: 'article:database-content-only',
+        table: 'article',
         name: ' ',
         summary: '\n',
-        content: '  Behind the shed. Keep the gate clear.  ',
+        content:
+            '  Behind the [[shed|entity:private-shed]]. Keep the gate clear.  ',
       )),
       'Behind the shed',
     );
@@ -94,9 +104,17 @@ void main() {
     );
     expect(memoryTitle(_untitled), 'Untitled memory');
     expect(
-      memoryTitle(const GraphNode(id: 'note:database-empty', table: 'note')),
+      memoryTitle(
+          const GraphNode(id: 'article:database-empty', table: 'article')),
       'Untitled memory',
     );
+    expect(
+        connectedMemoryTitle(const GraphNode(
+          id: 'article:planting',
+          table: 'article',
+          summary: 'Water the [[Maple|$_westMapleId]] at dawn',
+        )),
+        'Water the Maple at dawn');
     expect(connectedMemoryTitle(null), 'Connected memory');
     expect(connectedMemoryTitle(_untitled), 'Connected memory');
     expect(connectedMemoryTitle(_garden), 'Garden');
@@ -105,8 +123,8 @@ void main() {
   test('Content titles remain short', () {
     final content = '${List.filled(40, 'Plant seeds').join(' ')}. Water them.';
     final title = memoryTitle(GraphNode(
-      id: 'note:database-long-content',
-      table: 'note',
+      id: 'article:database-long-content',
+      table: 'article',
       content: content,
     ));
     expect(title, startsWith('Plant seeds'));
@@ -115,7 +133,7 @@ void main() {
   });
 
   test('Memory kinds and relationship titles use human language', () {
-    expect(memoryKind(_plan), 'Note');
+    expect(memoryKind(_plan), 'Article');
     expect(memoryKind(_garden), 'Concept');
     expect(memoryKind(_untitled), 'Memory');
     expect(
@@ -152,11 +170,11 @@ void main() {
         ));
 
     expect(find.text('Seed plan'), findsOneWidget);
-    expect(find.text('Note'), findsOneWidget);
+    expect(find.text('Article'), findsOneWidget);
     expect(find.textContaining('Garden'), findsOneWidget);
     expect(find.textContaining('Shed layout'), findsOneWidget);
     expect(find.textContaining('Located in'), findsOneWidget);
-    expect(find.textContaining('Supports plan'), findsOneWidget);
+    expect(find.textContaining('Relates to'), findsOneWidget);
     expect(find.text(_plan.content!), findsOneWidget);
     expect(find.text(_gardenLink.context!), findsOneWidget);
     expect(find.text(_layoutLink.context!), findsOneWidget);
@@ -168,6 +186,40 @@ void main() {
       _gardenLink.id,
       _layoutLink.id,
     ]);
+  });
+
+  testWidgets('Article links open the exact entity when names match',
+      (tester) async {
+    final controller = _LoadedWorkspace(
+      nodes: const [WorkspaceNode(node: _linkedArticle)],
+      edges: const [],
+      available: const {
+        _eastMapleId: GraphNode(
+          id: _eastMapleId,
+          table: 'entity',
+          name: 'Maple',
+          description: 'The tree at the east gate.',
+        ),
+        _westMapleId: GraphNode(
+          id: _westMapleId,
+          table: 'entity',
+          name: 'Maple',
+          description: 'The tree at the west gate.',
+        ),
+      },
+    );
+    await _show(
+        tester,
+        GraphNodeDetailScreen(
+          controller: controller,
+          nodeId: _linkedArticle.id,
+        ));
+
+    expect(find.text('Compare Maple and Maple near the shed.'), findsOneWidget);
+    _expectNoIds([_eastMapleId, _westMapleId]);
+    await tester.tapOnText(find.textRange.ofSubstring('Maple').last);
+    await tester.pumpAndSettle();
+    expect(find.text('The tree at the west gate.'), findsOneWidget);
   });
 
   testWidgets('Detail resolves workspace and supplied connection names',
@@ -257,10 +309,10 @@ void main() {
     expect(find.text('Seed plan'), findsOneWidget);
     expect(find.text('Garden'), findsOneWidget);
     expect(find.text('Shed layout'), findsOneWidget);
-    expect(find.text('Note'), findsWidgets);
+    expect(find.text('Article'), findsWidgets);
     expect(find.text('Concept'), findsOneWidget);
     expect(find.textContaining('Located in'), findsOneWidget);
-    expect(find.textContaining('Supports plan'), findsOneWidget);
+    expect(find.textContaining('Relates to'), findsOneWidget);
     expect(find.textContaining('Connected memory'), findsNothing);
     expect(find.text(_plan.content!), findsOneWidget);
     expect(find.text(_gardenLink.context!), findsOneWidget);
@@ -292,8 +344,8 @@ void main() {
       context: 'Preserve this useful explanation.',
     );
     const contentNode = GraphNode(
-      id: 'note:database-content-275',
-      table: 'note',
+      id: 'article:database-content-275',
+      table: 'article',
       content: 'Water seedlings daily. Keep the soil moist.',
     );
     await _show(
@@ -328,8 +380,8 @@ void main() {
             child: EvidenceCards(evidence: [
               GraphNodeEvidence(
                 node: GraphNode(
-                  id: 'note:database-full-content-386',
-                  table: 'note',
+                  id: 'article:database-full-content-386',
+                  table: 'article',
                   content: content,
                 ),
                 links: const [],
@@ -339,7 +391,26 @@ void main() {
         ));
 
     expect(find.text(content), findsOneWidget);
-    _expectNoIds(['note:database-full-content-386']);
+    _expectNoIds(['article:database-full-content-386']);
+  });
+
+  testWidgets('Article evidence can open an entity not cited in the answer',
+      (tester) async {
+    String? openedId;
+    await _show(
+        tester,
+        Scaffold(
+          body: EvidenceCards(
+            evidence: const [
+              GraphNodeEvidence(node: _linkedArticle, links: [])
+            ],
+            onOpenGraphNode: (node) => openedId = node.id,
+          ),
+        ));
+    expect(find.text('Compare Maple and Maple near the shed.'), findsOneWidget);
+    _expectNoIds([_eastMapleId, _westMapleId]);
+    await tester.tapOnText(find.textRange.ofSubstring('Maple').first);
+    expect(openedId, _eastMapleId);
   });
 }
 
@@ -360,16 +431,30 @@ final class _LoadedWorkspace implements ExploreWorkspaceController {
   _LoadedWorkspace({
     required List<WorkspaceNode> nodes,
     required List<WorkspaceEdge> edges,
+    this.available = const {},
   }) : _state = ExploreWorkspaceState(
           status: WorkspaceItemStatus.loaded,
           nodes: nodes,
           edges: edges,
         );
 
+  final Map<String, GraphNode> available;
   ExploreWorkspaceState _state;
 
   @override
   ExploreWorkspaceState get state => _state;
+
+  @override
+  Future<void> openNode(String recordId) async {
+    final node = available[recordId];
+    if (node == null) throw StateError('This memory is not available.');
+    _state = ExploreWorkspaceState(
+      status: _state.status,
+      nodes: [..._state.nodes, WorkspaceNode(node: node)],
+      edges: _state.edges,
+      selectedNodeId: recordId,
+    );
+  }
 
   @override
   void selectNode(String recordId) {

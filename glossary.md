@@ -22,17 +22,27 @@ _Avoid_: answer cache, consultation record
 The per-profile set of loaded graph nodes and connections that survives app restarts until cleared.
 _Avoid_: exploration graph, map cache
 
+### Knowledge and intake
+
+**Article**:
+A topic page that organizes related facts, context, and source attribution. Its text can link to entities.
+_Avoid_: note, fact fragment
+
+**Entity reference**:
+A link from an article to a named entity, written as `[[Name|entity:id]]`. A reference count records how many times the article links to that entity.
+_Avoid_: entity edge, citation
+
 **Intake document**:
 A logical source submission represented by an ordered set of document chunks while the ingestion pipeline processes it.
 _Avoid_: queue item, ingest job, unprocessed document
 
 **Document chunk**:
 An ordered segment of an intake document, stored and indexed for hybrid search until processed. Processed chunks stay stored as raw provenance and leave hybrid search.
-_Avoid_: staging chunk, unprocessed note
+_Avoid_: staging chunk, unprocessed article
 
-**Note chunk**:
-An ordered segment of note content that carries its own embedding vector, so long notes stay searchable by their parts. Each chunk embeds with a context header naming the note summary and source.
-_Avoid_: note slice, note fragment, child note
+**Article chunk**:
+A search-indexed segment of an article. Its embedding includes the article summary and source.
+_Avoid_: article fragment, child article
 
 **Capture time**:
 The client-supplied RFC 3339 time, including its numeric UTC offset, when a user records an intake document. It describes recording time, not the event described by the document.
@@ -52,11 +62,11 @@ _Avoid_: ingest job
 
 **Unprocessed evidence**:
 Document chunks that remain searchable before graph organization and appear separately from graph nodes and edges.
-_Avoid_: unprocessed note, unprocessed document
+_Avoid_: unprocessed article, unprocessed document
 
-**Note evidence**:
-The document chunk IDs a note was organized from. The pipeline records them on the notes a clean batch created or updated, and `memory_get_evidence` fetches the chunks.
-_Avoid_: source chunks, provenance list
+**Article evidence**:
+The document chunks from which the article draws its claims. The pipeline records their IDs on articles written in a clean batch.
+_Avoid_: provenance list, entity reference
 
 **Recall citation**:
 A memory record ID an agent declares as support for an answer. Server recall validates IDs against reads from that run. Raw Pi citations remain agent-declared.
@@ -67,11 +77,11 @@ A successful explicit fetch of a node, edge, or document chunk. It updates acces
 _Avoid_: citation, search exposure
 
 **Embedded edge**:
-The reduced form of one edge carried inside a node record: its edge ID, the far endpoint as `other`, and the edge type. Inbound and outbound lists hold them, so a node read shows its relationships without a second call.
+The ID, type, and far endpoint of an explicit edge carried in a node read.
 _Avoid_: inlined relationship, edge stub
 
 **Distillation**:
-The dream phase that reads notes, creates entities the notes identify, and links notes to entities with references edges. It runs before deduplication and connection in a dream cycle.
+The dream phase that identifies entities and adds verified entity references to article text.
 _Avoid_: entity extraction pass, second ingestion
 
 **Pipeline snapshot**:
@@ -90,8 +100,9 @@ _Avoid_: ingestion increment, chunk batch
 - An **intake document** has one **capture time**, copied to each of its **document chunks**.
 - The **ingestion pipeline** packs eligible **document chunks** into one **processing batch**.
 - A **document chunk** is **unprocessed evidence** until the pipeline acknowledges a clean processing batch, then becomes a processed chunk retained for provenance.
-- Clean acknowledgement marks a **processing batch's** chunks processed and records their IDs as **note evidence** on the notes the batch touched.
-- **Distillation** selects notes with the oldest dream age and may consult their **note evidence**.
+- Clean acknowledgement marks a **processing batch's** chunks processed and records their IDs as **article evidence** on the articles the batch touched.
+- An **article** can include multiple **entity references** to the same entity. They count toward one relationship.
+- **Distillation** selects articles with the oldest dream age and can consult their **article evidence**.
 - A successful explicit fetch increments each returned record's access counter once.
-- A node read carries one **embedded edge** per incident relationship, grouped by direction.
+- The Pi node read carries one **embedded edge** per explicit relationship, grouped by direction.
 - An **Answer snapshot** records graph record IDs, but does not depend on them to display its evidence.

@@ -9,7 +9,7 @@ export class InvalidInputError extends Error {
   }
 }
 
-export type NodeKind = "note" | "entity";
+export type NodeKind = "article" | "entity";
 
 export interface NodeFields {
   content?: string;
@@ -25,7 +25,7 @@ export interface NodeFields {
   /** System-maintained access metadata; not editable through memory_update_node. */
   accessCount?: number;
   lastAccessedAt?: Timestamp;
-  /** Document chunk IDs this note was organized from. Recorded by the pipeline, not agent-editable. */
+  /** Document chunk IDs this article was organized from. Recorded by the pipeline, not agent-editable. */
   evidence?: ReadonlyArray<string>;
 }
 
@@ -37,7 +37,7 @@ export type NewNode =
       description?: string;
     }
   | {
-      kind: "note";
+      kind: "article";
       content: string;
       source?: string;
       summary?: string;
@@ -67,6 +67,8 @@ export interface EdgeRecord {
   to: NodeId;
   /** Canonical edge type. Storage may also expose this as `table`. */
   edgeType: string;
+  /** Inline occurrences of the entity in the article, for references only. */
+  count?: number;
   table?: string;
   context?: string;
   createdAt?: Timestamp;
@@ -84,7 +86,7 @@ export interface RankedSearchCandidates {
 }
 
 export interface MemorySearchCandidates {
-  note: RankedSearchCandidates;
+  article: RankedSearchCandidates;
   entity: RankedSearchCandidates;
   intake_chunk: RankedSearchCandidates;
 }

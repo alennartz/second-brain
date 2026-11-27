@@ -10,9 +10,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_update_node",
     label: "Update Node",
-    description: "Apply one exact text edit to a single field of a node. oldText must match the current field value exactly once, or the call fails and nothing changes.",
-    promptSnippet: "Apply one exact text edit to an existing node field.",
-    promptGuidelines: ["Before calling memory_update_node, read the current field value with memory_get_node.", "Notes allow content, source, and summary only. Entities allow name, type, and description only."],
+    description: "Apply one exact text edit to a node field and return the updated node. The call fails if oldText does not match exactly once or an article link contains an unknown or non-entity ID.",
+    promptSnippet: "Extend an existing article or correct a node field.",
+    promptGuidelines: ["Before calling memory_update_node, read the current field value with memory_get_node.", "Before adding an inline [[Name|entity:id]] link with memory_update_node, verify the entity ID with memory_get_node."],
     parameters: updateNodeInput,
     outputSchema: updateNodeOutput,
     annotations: { destructiveHint: false },

@@ -10,7 +10,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_get_node",
     label: "Get Node",
-    description: "Fetch one note or entity by canonical ID. Return its inbound and outbound edges or null when missing, and record node and edge access on success. Counter writes are best-effort, and returned accessCount and lastAccessedAt reflect state before this fetch.",
+    description: "Fetch one article or entity, with full article text and its inline links. Return explicit inbound and outbound edges, or null for a missing node. The returned access counters predate this fetch.",
     promptSnippet: "Fetch one node by canonical ID when the ID is known.",
     parameters: getNodeInput,
     outputSchema: getNodeOutput,

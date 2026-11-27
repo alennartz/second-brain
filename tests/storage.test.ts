@@ -9,8 +9,8 @@ import { createEmbeddedStorage } from '../src/storage/embedded.ts';
 import type { EmbeddedStorageOptions } from '../src/storage/embedded.ts';
 import type { Storage } from "../src/storage/storage.ts";
 
-const note = (content: string, source = "api") => ({
-  kind: "note" as const,
+const article = (content: string, source = "api") => ({
+  kind: "article" as const,
   content,
   source,
 });
@@ -73,16 +73,16 @@ describe("Storage graph boundary", () => {
     });
   });
 
-  test("persists independent note and entity records with canonical IDs", async () => {
+  test("persists independent article and entity records with canonical IDs", async () => {
     await withStorage(async ({ storage }) => {
-      const createdNote = await storage.createNode(note("Ada writes programs"));
+      const createdArticle = await storage.createNode(article("Ada writes programs"));
       const createdEntity = await storage.createNode(entity("Ada"));
 
-      expect(createdNote.id).toMatch(/^note:/);
+      expect(createdArticle.id).toMatch(/^article:/);
       expect(createdEntity.id).toMatch(/^entity:/);
-      expect(createdNote.id).not.toBe(createdEntity.id);
-      expect(createdNote).toMatchObject({
-        kind: "note",
+      expect(createdArticle.id).not.toBe(createdEntity.id);
+      expect(createdArticle).toMatchObject({
+        kind: "article",
         content: "Ada writes programs",
         source: "api",
       });
@@ -91,41 +91,41 @@ describe("Storage graph boundary", () => {
         name: "Ada",
         type: "person",
       });
-      expect(await storage.getNode(createdNote.id)).toEqual(createdNote);
+      expect(await storage.getNode(createdArticle.id)).toEqual(createdArticle);
       expect(await storage.getNode(createdEntity.id)).toEqual(createdEntity);
-      expect(JSON.stringify(createdNote)).not.toMatch(/embedding|RecordID|datetime/);
+      expect(JSON.stringify(createdArticle)).not.toMatch(/embedding|RecordID|datetime/);
     });
   });
 
   test("records unique citations on nodes, edges, and processed document chunks", async () => {
     await withStorage(async ({ storage }) => {
-      const noteRecord = await storage.createNode(note("Citation target"));
       const entityRecord = await storage.createNode(entity("Ada"));
-      const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
+      const articleRecord = await storage.createNode(article(`Citation target [[Ada|${entityRecord.id}]]`));
+      const [edgeRecord] = await storage.getOutgoingEdges(articleRecord.id);
       await storage.createIntakeChunks("citation-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw source evidence" }]);
       const batch = await storage.claimIntakeBatch("worker", 1000, 60);
       const chunkId = batch!.chunks[0].id;
       await storage.completeIntakeBatch(batch!.lease_token);
       const firstAt = "2026-11-21T12:00:00.000Z";
 
-      expect(await storage.recordCitations([noteRecord.id, noteRecord.id, entityRecord.id, edgeRecord.id, chunkId, "note:missing"], firstAt)).toBe(4);
-      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
+      expect(await storage.recordCitations([articleRecord.id, articleRecord.id, entityRecord.id, edgeRecord.id, chunkId, "article:missing"], firstAt)).toBe(4);
+      expect(await storage.getNode(articleRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
       expect(await storage.getNode(entityRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
       expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ citationCount: 1, lastCitedAt: firstAt });
       expect((await storage.getIntakeChunks([chunkId]))[0]).toMatchObject({ state: "processed", citation_count: 1, last_cited_at: firstAt });
 
       const secondAt = "2026-11-21T13:00:00.000Z";
-      expect(await storage.recordCitations([noteRecord.id, edgeRecord.id], secondAt)).toBe(2);
-      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 2, lastCitedAt: secondAt });
+      expect(await storage.recordCitations([articleRecord.id, edgeRecord.id], secondAt)).toBe(2);
+      expect(await storage.getNode(articleRecord.id)).toMatchObject({ citationCount: 2, lastCitedAt: secondAt });
       expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ citationCount: 2, lastCitedAt: secondAt });
-      expect(await storage.recordCitations([noteRecord.id], firstAt)).toBe(1);
-      expect(await storage.getNode(noteRecord.id)).toMatchObject({ citationCount: 3, lastCitedAt: secondAt });
+      expect(await storage.recordCitations([articleRecord.id], firstAt)).toBe(1);
+      expect(await storage.getNode(articleRecord.id)).toMatchObject({ citationCount: 3, lastCitedAt: secondAt });
     });
   });
 
   test("preserves concurrent citation increments", async () => {
     await withStorage(async ({ storage }) => {
-      const target = await storage.createNode(note("Concurrent citation target"));
+      const target = await storage.createNode(article("Concurrent citation target"));
       const at = "2026-11-21T12:00:00.000Z";
       await Promise.all(Array.from({ length: 8 }, () => storage.recordCitations([target.id], at)));
       expect(await storage.getNode(target.id)).toMatchObject({ citationCount: 8, lastCitedAt: at });
@@ -134,31 +134,31 @@ describe("Storage graph boundary", () => {
 
   test("records unique access counts on nodes, edges, and document chunks", async () => {
     await withStorage(async ({ storage }) => {
-      const noteRecord = await storage.createNode(note("Access target"));
       const entityRecord = await storage.createNode(entity("Ada"));
-      const edgeRecord = await storage.createEdge({ fromId: noteRecord.id, edgeType: "knows", toId: entityRecord.id });
+      const articleRecord = await storage.createNode(article(`Access target [[Ada|${entityRecord.id}]]`));
+      const [edgeRecord] = await storage.getOutgoingEdges(articleRecord.id);
       await storage.createIntakeChunks("access-source", [{ chunk_index: 0, total_chunks: 1, content: "Raw access evidence" }]);
       const batch = await storage.claimIntakeBatch("worker", 1000, 60);
       const chunkId = batch!.chunks[0].id;
       const firstAt = "2026-11-21T12:00:00.000Z";
 
-      expect(await storage.recordAccess([noteRecord.id, noteRecord.id, entityRecord.id, edgeRecord.id, chunkId, "note:missing"], firstAt)).toBe(4);
-      expect(await storage.getNode(noteRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
+      expect(await storage.recordAccess([articleRecord.id, articleRecord.id, entityRecord.id, edgeRecord.id, chunkId, "article:missing"], firstAt)).toBe(4);
+      expect(await storage.getNode(articleRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
       expect(await storage.getNode(entityRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
       expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ accessCount: 1, lastAccessedAt: firstAt });
       expect((await storage.getIntakeChunks([chunkId]))[0]).toMatchObject({ access_count: 1, last_accessed_at: firstAt });
 
       const secondAt = "2026-11-21T13:00:00.000Z";
-      await storage.recordAccess([noteRecord.id, edgeRecord.id], secondAt);
-      await storage.recordAccess([noteRecord.id], "2026-11-21T15:00:00+03:00");
-      expect(await storage.getNode(noteRecord.id)).toMatchObject({ accessCount: 3, lastAccessedAt: secondAt });
+      await storage.recordAccess([articleRecord.id, edgeRecord.id], secondAt);
+      await storage.recordAccess([articleRecord.id], "2026-11-21T15:00:00+03:00");
+      expect(await storage.getNode(articleRecord.id)).toMatchObject({ accessCount: 3, lastAccessedAt: secondAt });
       expect(await storage.getEdge(edgeRecord.id)).toMatchObject({ accessCount: 2, lastAccessedAt: secondAt });
     });
   });
 
   test("preserves concurrent access increments", async () => {
     await withStorage(async ({ storage }) => {
-      const target = await storage.createNode(note("Concurrent access target"));
+      const target = await storage.createNode(article("Concurrent access target"));
       const at = "2026-11-21T12:00:00.000Z";
       await Promise.all(Array.from({ length: 8 }, () => storage.recordAccess([target.id], at)));
       expect(await storage.getNode(target.id)).toMatchObject({ accessCount: 8, lastAccessedAt: at });
@@ -167,7 +167,7 @@ describe("Storage graph boundary", () => {
 
   test("updates fields without replacing unrelated state and re-embeds searchable text", async () => {
     await withStorage(async ({ storage, embedder }) => {
-      const created = await storage.createNode(note("Original text", "cli"));
+      const created = await storage.createNode(article("Original text", "cli"));
       const callsBeforeSummary = embedder.calls.length;
 
       const withSummary = await storage.updateNodeFields(created.id, {
@@ -199,26 +199,26 @@ describe("Storage graph boundary", () => {
     });
   });
 
-  test("embeds a short note as a single chunk and finds it by search", async () => {
+  test("embeds a short article as a single chunk and finds it by search", async () => {
     await withStorage(async ({ storage, embedder }) => {
-      const created = await storage.createNode(note("Compact thought", "cli"));
+      const created = await storage.createNode(article("Compact thought", "cli"));
       expect(embedder.calls).toHaveLength(1);
       expect(embedder.calls[0]?.text).toBe("source: cli\nCompact thought");
       const found = await storage.searchCandidates("Compact", 5);
       expect(found.nodes.map((node) => node.id)).toContain(created.id);
-      // Storage returns full records; the tool surface strips note content.
+      // Storage returns full records; the tool surface strips article content.
       const hit = found.nodes.find((node) => node.id === created.id)!;
       expect(hit.content).toBe("Compact thought");
       expect((await storage.getNode(created.id))?.content).toBe("Compact thought");
     });
   });
 
-  test("ranks notes matching both lexical and vector signals above single-signal notes", async () => {
+  test("ranks articles matching both lexical and vector signals above single-signal articles", async () => {
     await withStorage(
       async ({ storage }) => {
-        const both = await storage.createNode(note("alpha alpha north evidence"));
-        const lexicalOnly = await storage.createNode(note("alpha glossary unrelated", "south"));
-        const vectorOnly = await storage.createNode(note("plain filler words", "north"));
+        const both = await storage.createNode(article("alpha alpha north evidence"));
+        const lexicalOnly = await storage.createNode(article("alpha glossary unrelated", "south"));
+        const vectorOnly = await storage.createNode(article("plain filler words", "north"));
         const found = await storage.searchCandidates("alpha", 5);
         const ids = found.nodes.map((node) => node.id);
         expect(ids.indexOf(both.id)).toBe(0);
@@ -233,15 +233,15 @@ describe("Storage graph boundary", () => {
         return [0.4, 0.4, 0.2];
       },
       undefined,
-      { noteChunkChars: 200 },
+      { articleChunkChars: 200 },
     );
   });
 
-  test("surfaces a note whose later chunk carries the only matching topic", async () => {
+  test("surfaces an article whose later chunk carries the only matching topic", async () => {
     const content = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
     await withStorage(
       async ({ storage }) => {
-        const created = await storage.createNode(note(content));
+        const created = await storage.createNode(article(content));
         const found = await storage.searchCandidates("churn", 5);
         expect(found.nodes.map((node) => node.id)).toContain(created.id);
       },
@@ -251,21 +251,21 @@ describe("Storage graph boundary", () => {
         return [0.5, 0.5, 0.5];
       },
       undefined,
-      { noteChunkChars: 200 },
+      { articleChunkChars: 200 },
     );
   });
 
-  test("finds similar notes through the candidate's most related chunk", async () => {
+  test("finds similar articles through the candidate's most related chunk", async () => {
     const mixed = `${paragraph("revenue")}\n\n${paragraph("churn")}`;
     await withStorage(
       async ({ storage }) => {
-        const source = await storage.createNode(note(mixed));
-        const churnNote = await storage.createNode(note(paragraph("churn")));
-        const uptimeNote = await storage.createNode(note(paragraph("uptime")));
+        const source = await storage.createNode(article(mixed));
+        const churnArticle = await storage.createNode(article(paragraph("churn")));
+        const uptimeArticle = await storage.createNode(article(paragraph("uptime")));
         const similar = await storage.findSimilarCandidates(source.id, 5);
         const ids = similar.map((node) => node.id);
-        expect(ids).toContain(churnNote.id);
-        expect(ids).not.toContain(uptimeNote.id);
+        expect(ids).toContain(churnArticle.id);
+        expect(ids).not.toContain(uptimeArticle.id);
       },
       (text) => {
         if (text.includes("revenue")) {return [1, 0, 0];}
@@ -274,14 +274,14 @@ describe("Storage graph boundary", () => {
         return [0.5, 0.5, 0.5];
       },
       undefined,
-      { noteChunkChars: 200 },
+      { articleChunkChars: 200 },
     );
   });
 
-  test("drops stale chunks when note content changes", async () => {
+  test("drops stale chunks when article content changes", async () => {
     await withStorage(
       async ({ storage }) => {
-        const created = await storage.createNode(note(`${paragraph("revenue")}\n\n${paragraph("churn")}`));
+        const created = await storage.createNode(article(`${paragraph("revenue")}\n\n${paragraph("churn")}`));
         await storage.updateNodeFields(created.id, { content: paragraph("revenue") });
         const found = await storage.searchCandidates("churn", 5);
         expect(found.nodes.map((node) => node.id)).not.toContain(created.id);
@@ -294,7 +294,7 @@ describe("Storage graph boundary", () => {
         return [0.5, 0.5, 0.5];
       },
       undefined,
-      { noteChunkChars: 200 },
+      { articleChunkChars: 200 },
     );
   });
 
@@ -319,7 +319,7 @@ describe("Storage graph boundary", () => {
     let fail = false;
     await withStorage(
       async ({ storage }) => {
-        const created = await storage.createNode(note("Stable text"));
+        const created = await storage.createNode(article("Stable text"));
         fail = true;
 
         await assertSettled(expect(
@@ -336,35 +336,45 @@ describe("Storage graph boundary", () => {
 
   test("deletes one node without fabricating a missing record", async () => {
     await withStorage(async ({ storage }) => {
-      const created = await storage.createNode(note("To remove"));
+      const created = await storage.createNode(article("To remove"));
       await storage.deleteNode(created.id);
       expect(await storage.getNode(created.id)).toBeUndefined();
       await assertSettled(expect(storage.deleteNode(created.id)).resolves.toBeUndefined());
     });
   });
 
+  test("keeps the label but removes the reference when an entity is deleted", async () => {
+    await withStorage(async ({ storage }) => {
+      const ada = await storage.createNode(entity("Ada"));
+      const source = await storage.createNode(article(`About [[Ada|${ada.id}]].`));
+      await storage.deleteNode(ada.id);
+      expect(await storage.getNode(source.id)).toMatchObject({ content: "About Ada." });
+      expect(await storage.getOutgoingEdges(source.id)).toEqual([]);
+    });
+  });
+
   test("persists directed relations and exposes both traversal directions", async () => {
     await withStorage(async ({ storage }) => {
-      const from = await storage.createNode(note("Source"));
-      const to = await storage.createNode(entity("Target"));
+      const from = await storage.createNode(article("Source"));
+      const to = await storage.createNode(article("Target"));
       const edge = await storage.createEdge({
         fromId: from.id,
-        edgeType: "references",
+        edgeType: "relates_to",
         toId: to.id,
-        context: "The source names the target",
+        context: "Both articles describe the same event",
       });
 
-      expect(edge.id).toMatch(/^references:/);
+      expect(edge.id).toMatch(/^relates_to:/);
       expect(edge).toMatchObject({
         from: from.id,
         to: to.id,
-        edgeType: "references",
-        context: "The source names the target",
+        edgeType: "relates_to",
+        context: "Both articles describe the same event",
       });
       expect(await storage.getEdge(edge.id)).toEqual(edge);
       expect(await storage.getOutgoingEdges(from.id)).toContainEqual(edge);
       expect(await storage.getIncomingEdges(to.id)).toContainEqual(edge);
-      expect(await storage.findEdges(from.id, "references", to.id)).toContainEqual(edge);
+      expect(await storage.findEdges(from.id, "relates_to", to.id)).toContainEqual(edge);
 
       await storage.deleteEdge(edge.id);
       expect(await storage.getEdge(edge.id)).toBeUndefined();
@@ -375,9 +385,9 @@ describe("Storage graph boundary", () => {
 
   test("fuses lexical and vector candidates into bounded public search results", async () => {
     await withStorage(async ({ storage, embedder }) => {
-      const lexical = await storage.createNode(note("alpha lexical evidence"));
-      const semantic = await storage.createNode(note("semantic only evidence"));
-      await storage.createNode(note("unrelated evidence"));
+      const lexical = await storage.createNode(article("alpha lexical evidence"));
+      const semantic = await storage.createNode(article("semantic only evidence"));
+      await storage.createNode(article("unrelated evidence"));
 
       const callsBeforeSearch = embedder.calls.length;
       const result = await storage.searchCandidates("alpha", 2);
@@ -392,7 +402,7 @@ describe("Storage graph boundary", () => {
 
   test("returns queued evidence separately from graph candidates", async () => {
     await withStorage(async ({ storage }) => {
-      const graphNode = await storage.createNode(note("Ada graph evidence"));
+      const graphNode = await storage.createNode(article("Ada graph evidence"));
       await storage.createIntakeChunks("capture-search", [
         {
           chunk_index: 0,
@@ -422,7 +432,7 @@ describe("Storage graph boundary", () => {
     await withStorage(async ({ storage }) => {
       const source = await storage.createNode(entity("Ada"));
       const nearest = await storage.createNode(entity("Grace"));
-      await storage.createNode(note("unrelated evidence"));
+      await storage.createNode(article("unrelated evidence"));
 
       const result = await storage.findSimilarCandidates(source.id, 2);
       expect(result.map((candidate) => candidate.id)).not.toContain(source.id);
@@ -446,14 +456,14 @@ describe("Storage graph boundary", () => {
           type: "model",
           description: "A completely different description",
         });
-        const misleadingNote = await storage.createNode(
-          note("Astra is mentioned in unrelated evidence"),
+        const misleadingArticle = await storage.createNode(
+          article("Astra is mentioned in unrelated evidence"),
         );
 
         const result = await storage.findSimilarCandidates(source.id, 1);
         expect(result.map((candidate) => candidate.id)).toEqual([exactName.id]);
         expect(result.map((candidate) => candidate.id)).not.toContain(
-          misleadingNote.id,
+          misleadingArticle.id,
         );
       },
       (text) => {
@@ -528,14 +538,14 @@ describe("Storage intake boundary", () => {
     });
   });
 
-  test("records batch chunk IDs as evidence on the notes a clean batch touched", async () => {
+  test("records batch chunk IDs as evidence on the articles a clean batch touched", async () => {
     await withStorage(async ({ storage }) => {
       await storage.createIntakeChunks("capture-evidence", chunks, "evidence-key");
       const batch = await storage.claimIntakeBatch("worker-1", 10_000, 300);
       expect(batch).toBeDefined();
-      const note = await storage.createNode({ kind: "note", content: "Ada wrote the program notes.", summary: "Program history" });
-      expect(await storage.completeIntakeBatch(batch!.lease_token, [note.id])).toBe(2);
-      const updated = await storage.getNode(note.id);
+      const article = await storage.createNode({ kind: "article", content: "Ada wrote the program articles.", summary: "Program history" });
+      expect(await storage.completeIntakeBatch(batch!.lease_token, [article.id])).toBe(2);
+      const updated = await storage.getNode(article.id);
       expect([...updated?.evidence ?? []].sort()).toEqual(batch!.chunks.map(chunk => chunk.id).sort());
       const evidence = await storage.getIntakeChunks(updated!.evidence!);
       expect(evidence.map(chunk => chunk.content).sort()).toEqual(["Ada wrote the first program.", "Grace reviewed the second program."]);
@@ -653,28 +663,26 @@ describe("Storage transaction boundary", () => {
     await withStorage(async ({ storage }) => {
       const a = await storage.createNode(entity("Ada"));
       const b = await storage.createNode(entity("Grace"));
-      const edge = await storage.createEdge({ fromId: a.id, edgeType: "references", toId: b.id });
+      const edge = await storage.createEdge({ fromId: a.id, edgeType: "mentored", toId: b.id });
       await storage.createEdge({ fromId: a.id, edgeType: "relates_to", toId: b.id });
-      expect(await storage.getEdgesByType("references")).toEqual([edge]);
+      expect(await storage.getEdgesByType("mentored")).toEqual([edge]);
       expect(await storage.getEdgesByType("missing_type")).toEqual([]);
       await storage.withTransaction(async tx => {
-        expect(await tx.getEdgesByType("references")).toEqual([edge]);
+        expect(await tx.getEdgesByType("mentored")).toEqual([edge]);
         await tx.deleteEdge(edge.id);
       });
-      expect(await storage.getEdgesByType("references")).toEqual([]);
+      expect(await storage.getEdgesByType("mentored")).toEqual([]);
     });
   });
   test("returns normalized unlinked cooccurrence candidates and excludes linked pairs", async () => {
     await withStorage(async ({ storage }) => {
       const a = await storage.createNode(entity("Ada"));
       const b = await storage.createNode(entity("Grace"));
-      const source = await storage.createNode(note("Ada met Grace"));
-      await storage.createEdge({ fromId: source.id, edgeType: "references", toId: a.id });
-      await storage.createEdge({ fromId: source.id, edgeType: "references", toId: b.id });
+      const source = await storage.createNode(article(`[[Ada|${a.id}]] met [[Grace|${b.id}]].`));
       const candidates = await storage.findUnlinkedCooccurrenceCandidates(1);
       expect(candidates).toHaveLength(1);
       expect([candidates[0].fromId, candidates[0].toId].sort()).toEqual([a.id, b.id].sort());
-      expect(candidates[0].sharedNoteIds).toEqual([source.id]);
+      expect(candidates[0].sharedArticleIds).toEqual([source.id]);
       expect(JSON.stringify(candidates)).not.toMatch(/embedding|lease_token|RecordId/);
       await storage.createEdge({ fromId: a.id, edgeType: "relates_to", toId: b.id });
       expect(await storage.findUnlinkedCooccurrenceCandidates(1)).toEqual([]);
@@ -683,19 +691,14 @@ describe("Storage transaction boundary", () => {
   test("commits a composite graph mutation as one domain transaction", async () => {
     await withStorage(async ({ storage }) => {
       const result = await storage.withTransaction(async (transaction) => {
-        const from = await transaction.createNode(note("Transaction source"));
         const to = await transaction.createNode(entity("Transaction target"));
-        const edge = await transaction.createEdge({
-          fromId: from.id,
-          edgeType: "references",
-          toId: to.id,
-        });
-        return { from, to, edge };
+        const from = await transaction.createNode(article(`Transaction source mentions [[target|${to.id}]].`));
+        return { from, to };
       });
 
       expect(await storage.getNode(result.from.id)).toEqual(result.from);
       expect(await storage.getNode(result.to.id)).toEqual(result.to);
-      expect(await storage.getEdge(result.edge.id)).toEqual(result.edge);
+      expect(await storage.findEdges(result.from.id, "references", result.to.id)).toMatchObject([{ count: 1 }]);
     });
   });
 
@@ -725,30 +728,26 @@ describe("Storage transaction boundary", () => {
     await withStorage(async ({ storage }) => {
       await assertSettled(expect(
         storage.withTransaction(async (transaction) => {
-          const from = await transaction.createNode(note("Rolled back source"));
-          attemptedNodeId = from.id;
           const to = await transaction.createNode(entity("Rolled back target"));
-          await transaction.createEdge({
-            fromId: from.id,
-            edgeType: "references",
-            toId: to.id,
-          });
+          const from = await transaction.createNode(article(`Rolled back source mentions [[target|${to.id}]].`));
+          attemptedNodeId = from.id;
           throw new Error("composite mutation failed");
         }),
       ).rejects.toThrow("composite mutation failed"));
 
       expect(attemptedNodeId).toBeDefined();
       expect(await storage.getNode(attemptedNodeId!)).toBeUndefined();
+      expect(await storage.getEdgesByType("references")).toEqual([]);
       expect((await storage.searchCandidates("Rolled back", 10)).nodes).toEqual([]);
     });
   });
 
   test("keeps an earlier committed call after a later transaction failure", async () => {
     await withStorage(async ({ storage }) => {
-      const committed = await storage.createNode(note("Already committed"));
+      const committed = await storage.createNode(article("Already committed"));
       await assertSettled(expect(
         storage.withTransaction(async (transaction) => {
-          await transaction.createNode(note("Transient write"));
+          await transaction.createNode(article("Transient write"));
           throw new Error("later failure");
         }),
       ).rejects.toThrow("later failure"));

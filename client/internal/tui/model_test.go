@@ -40,7 +40,7 @@ func TestConverseResponseUpdatesState(t *testing.T) {
 	m := NewModel("http://localhost:8000")
 	m.loading = true
 	ctx := &types.Context{
-		Nodes: []types.Node{{ID: "note:1", Table: "note", Content: "test"}},
+		Nodes: []types.Node{{ID: "article:1", Table: "article", Content: "test"}},
 		Edges: []types.Edge{},
 	}
 	resp := converseResponseMsg{
@@ -63,7 +63,7 @@ func TestConverseResponseUpdatesState(t *testing.T) {
 func TestConverseResponseWithoutContextPreservesGraph(t *testing.T) {
 	m := NewModel("http://localhost:8000")
 	m.graph = types.Context{
-		Nodes: []types.Node{{ID: "note:old", Table: "note"}},
+		Nodes: []types.Node{{ID: "article:old", Table: "article"}},
 		Edges: []types.Edge{},
 	}
 	resp := converseResponseMsg{
@@ -72,7 +72,7 @@ func TestConverseResponseWithoutContextPreservesGraph(t *testing.T) {
 	}
 	updated, _ := m.Update(resp)
 	model := updated.(Model)
-	if len(model.graph.Nodes) != 1 || model.graph.Nodes[0].ID != "note:old" {
+	if len(model.graph.Nodes) != 1 || model.graph.Nodes[0].ID != "article:old" {
 		t.Error("expected graph to be preserved when response has no context")
 	}
 }
@@ -94,8 +94,8 @@ func TestConverseResponseClearsError(t *testing.T) {
 func TestClearCommand(t *testing.T) {
 	m := NewModel("http://localhost:8000")
 	m.history = []types.Exchange{{User: "test", Assistant: types.AssistantResponse{Response: "resp"}}}
-	m.graph = types.Context{Nodes: []types.Node{{ID: "note:1", Table: "note"}}, Edges: []types.Edge{}}
-	m.context = &types.Context{Nodes: []types.Node{{ID: "note:1", Table: "note"}}, Edges: []types.Edge{}}
+	m.graph = types.Context{Nodes: []types.Node{{ID: "article:1", Table: "article"}}, Edges: []types.Edge{}}
+	m.context = &types.Context{Nodes: []types.Node{{ID: "article:1", Table: "article"}}, Edges: []types.Edge{}}
 
 	updated, _ := m.Update(clearMsg{})
 	model := updated.(Model)

@@ -1,11 +1,13 @@
 import { arr, bool, compile, int, lit, nullable, obj, oneOf, opt, str, union } from '@earendil-works/pi-schema';
 import type { Schema, Static, Validator } from '@earendil-works/pi-schema';
+import { recordKeyPattern } from "../../../src/core/article-links.ts";
 
-const nodeIdPattern = "^(note|entity):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";
-const edgeIdPattern = "^[a-z_][a-z0-9_]*:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$";
+const nodeIdPattern = `^(article|entity):${recordKeyPattern}$`;
+const edgeIdPattern = `^[a-z_][a-z0-9_]*:${recordKeyPattern}$`;
 const edgeTypePattern = "^[a-z_][a-z0-9_]*$";
 
-const nodeId = str({ pattern: nodeIdPattern, description: "Canonical node ID with a note: or entity: prefix. Record keys with special characters wrap in balanced angle brackets." });
+const nodeId = str({ pattern: nodeIdPattern, description: "Canonical node ID with an article: or entity: prefix. Record keys with special characters wrap in balanced angle brackets." });
+const endpointId = str({ pattern: `^(article|entity|intake_chunk):${recordKeyPattern}$`, description: "Canonical ID of a node or document chunk." });
 const edgeId = str({ pattern: edgeIdPattern, description: "Canonical edge ID with a type prefix." });
 const edgeType = str({ pattern: edgeTypePattern, description: "Relationship type: lowercase letters and underscores." });
 const limit = opt(int({ minimum: 1, maximum: 100, description: "Maximum results to return." }));
@@ -25,14 +27,14 @@ export const nodeFieldsSchema = obj({
   name: opt(str({ description: "Survivor entity name." })),
   type: opt(str({ description: "Survivor entity category." })),
   description: opt(str({ description: "Survivor entity description." })),
-  content: opt(str({ description: "Survivor note text." })),
-  source: opt(str({ description: "Survivor note origin." })),
-  summary: opt(str({ description: "Survivor note digest." })),
+  content: opt(str({ description: "Survivor article text with inline entity links in [[Name|entity:id]] form." })),
+  source: opt(str({ description: "Survivor article origin." })),
+  summary: opt(str({ description: "Survivor article digest." })),
 }, { description: "Optional field updates applied to the surviving node." });
 
 const embeddedEdgeSchema = obj({
   id: edgeId,
-  other: nodeId,
+  other: endpointId,
   edgeType,
   accessCount: opt(int({ minimum: 0, description: "Number of explicit record fetches recorded for this edge." })),
   lastAccessedAt: opt(str({ description: "Time when the edge was last fetched (RFC 3339)." })),
@@ -52,11 +54,11 @@ export const entityRecordSchema = obj({
   lastAccessedAt: opt(str({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
-export const noteRecordSchema = obj({
+export const articleRecordSchema = obj({
   id: nodeId,
-  content: opt(str({ description: "Note text." })),
-  summary: opt(str({ description: "Agent-written digest of the note's facts." })),
-  evidence: opt(arr(str({ pattern: "^intake_chunk:", description: "Document chunk ID this note was organized from." }), { description: "Document chunks the pipeline recorded as this note's raw source." })),
+  content: opt(str({ description: "Article text with inline entity links in [[Name|entity:id]] form." })),
+  summary: opt(str({ description: "Agent-written digest of the article's topic and facts." })),
+  evidence: opt(arr(str({ pattern: "^intake_chunk:", description: "Document chunk ID this article was organized from." }), { description: "Document chunks the pipeline recorded as this article's raw source." })),
   inbound: arr(embeddedEdgeSchema, { description: "Edges pointing at this node; other is the source node." }),
   outbound: arr(embeddedEdgeSchema, { description: "Edges this node points at; other is the target node." }),
   freshnessAt: opt(str({ description: "Recency signal for the information carried by the node: latest capture time where known, creation time as fallback (RFC 3339)." })),
@@ -66,11 +68,11 @@ export const noteRecordSchema = obj({
   lastAccessedAt: opt(str({ description: "Time when the node was last fetched (RFC 3339)." })),
 });
 
-export const nodeSchema = union([entityRecordSchema, noteRecordSchema]);
+export const nodeSchema = union([entityRecordSchema, articleRecordSchema]);
 export const edgeSchema = obj({
   id: edgeId,
-  from: nodeId,
-  to: nodeId,
+  from: endpointId,
+  to: endpointId,
   edgeType,
   context: opt(str({ description: "Optional context recorded on the relationship." })),
   freshnessAt: opt(str({ description: "Recency signal for the relationship: latest capture time where known, creation time as fallback (RFC 3339)." })),
@@ -80,7 +82,7 @@ export const edgeSchema = obj({
   lastAccessedAt: opt(str({ description: "Time when the edge was last fetched (RFC 3339)." })),
 });
 
-const graph = obj({ entities: arr(entityRecordSchema), notes: arr(noteRecordSchema), edges: arr(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
+const graph = obj({ entities: arr(entityRecordSchema), articles: arr(articleRecordSchema), edges: arr(edgeSchema, { description: "Full records for explicit edges, including edges whose other endpoint lies outside the result." }) });
 const raw = obj({
   id: str({ description: "Document chunk ID with an intake_chunk: prefix." }),
   intake_id: str({ description: "Intake document this chunk belongs to." }),
@@ -98,13 +100,13 @@ const raw = obj({
 });
 
 export const storeNodeInput = obj({
-  kind: oneOf(["entity", "note"], { description: "Node kind selector: entity needs name and type; note needs content." }),
+  kind: oneOf(["entity", "article"], { description: "Node kind." }),
   name: opt(str({ minLength: 1, description: "Entity name. Required for entities." })),
   type: opt(str({ minLength: 1, description: "Entity category. Required for entities." })),
   description: opt(str({ description: "Optional entity description." })),
-  content: opt(str({ minLength: 1, description: "Note text. Required for notes." })),
-  source: opt(str({ description: "Optional note origin." })),
-  summary: opt(str({ description: "Optional note digest." })),
+  content: opt(str({ minLength: 1, description: "Full text with inline entity links in [[Name|entity:id]] form. Required for articles." })),
+  source: opt(str({ description: "Optional article origin." })),
+  summary: opt(str({ description: "Optional article digest." })),
 });
 export type StoreNodeInput = Static<typeof storeNodeInput>;
 export const storeNodeOutput = nodeSchema;
@@ -117,21 +119,21 @@ export const storeEdgeOutput = union([
 
 export const updateNodeInput = obj({
   id: nodeId,
-  field: oneOf(["name", "type", "description", "content", "source", "summary"], { description: "Node field to edit: name, type, or description for entity nodes; content, source, or summary for note nodes. Read the node first and choose a field allowed by its kind." }),
+  field: oneOf(["name", "type", "description", "content", "source", "summary"], { description: "Node field to edit: name, type, or description for entity nodes; content, source, or summary for article nodes. Read the node first and choose a field allowed by its kind." }),
   oldText: str({ minLength: 1, description: "Existing text to replace; must match exactly once." }),
   newText: str({ description: "Replacement text." }),
 });
 export const updateNodeOutput = nodeSchema;
 
 export const searchMemoryInput = obj({ query: str({ minLength: 1, description: "Text to search for." }), limit });
-export const searchMemoryOutput = obj({ entities: arr(entityRecordSchema), notes: arr(noteRecordSchema), unprocessed: arr(raw), edges: arr(edgeSchema, { description: "Full records for every edge touching a returned node, including edges whose other endpoint lies outside the result." }) });
+export const searchMemoryOutput = obj({ entities: arr(entityRecordSchema), articles: arr(articleRecordSchema), unprocessed: arr(raw), edges: arr(edgeSchema, { description: "Full records for explicit edges touching the returned nodes." }) });
 
 export const getNodeInput = obj({ id: nodeId });
 export const getNodeOutput = nullable(nodeSchema);
 
 export const chunkId = str({ pattern: "^intake_chunk:([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Document chunk ID with an intake_chunk: prefix. Record keys with special characters wrap in balanced angle brackets." });
 export const getEvidenceInput = obj({ ids: arr(chunkId, { minItems: 1, maxItems: 50, description: "Document chunk IDs to fetch." }) });
-const citationId = str({ pattern: "^(note|entity|intake_chunk|[a-z_][a-z0-9_]*):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical note, entity, edge, or document chunk ID." });
+const citationId = str({ pattern: "^(article|entity|intake_chunk|[a-z_][a-z0-9_]*):([a-zA-Z0-9_-]+|⟨[a-zA-Z0-9_-]+⟩)$", description: "Canonical article, entity, edge, or document chunk ID." });
 export const recordCitationsInput = obj({ ids: arr(citationId, { minItems: 1, maxItems: 100, description: "Up to 100 memory record IDs that support the answer." }) });
 export const recordCitationsOutput = obj({
   available: bool({ description: "Whether citation counter persistence was available." }),
@@ -160,7 +162,7 @@ export const findSimilarInput = obj({ id: nodeId, limit });
 export const findSimilarOutput = graph;
 
 export const findUnlinkedCooccurrencesInput = obj({ limit });
-export const findUnlinkedCooccurrencesOutput = arr(obj({ fromId: nodeId, toId: nodeId, sharedNoteIds: arr(nodeId) }));
+export const findUnlinkedCooccurrencesOutput = arr(obj({ fromId: nodeId, toId: nodeId, sharedArticleIds: arr(nodeId) }));
 
 export const mergeNodesInput = obj({
   survivorId: str({ pattern: nodeIdPattern, description: "Node kept after the merge." }),

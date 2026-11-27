@@ -32,7 +32,7 @@ func TestRecallCommand(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(types.RecallResponse{
 			Answer:  "You know about GTD.",
-			Context: &types.Context{Nodes: []types.Node{{ID: "note:1", Table: "note", Content: "GTD"}}, Edges: []types.Edge{}},
+			Context: &types.Context{Nodes: []types.Node{{ID: "article:1", Table: "article", Content: "GTD"}}, Edges: []types.Edge{}},
 		})
 	}))
 	defer srv.Close()
@@ -51,9 +51,13 @@ func TestRecallCommand(t *testing.T) {
 
 func TestGraphCommand(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count := 2
 		_ = json.NewEncoder(w).Encode(types.GraphResponse{
-			Node:        types.Node{ID: "note:abc", Table: "note", Content: "test content"},
-			Connections: []types.Connection{},
+			Node: types.Node{ID: "article:abc", Table: "article", Content: "test content"},
+			Connections: []types.Connection{{
+				Edge: types.Edge{ID: "references:1", Table: "references", From: "article:abc", To: "entity:gtd", Count: &count},
+				Node: types.Node{ID: "entity:gtd", Table: "entity", Name: "GTD"},
+			}},
 		})
 	}))
 	defer srv.Close()
@@ -61,12 +65,14 @@ func TestGraphCommand(t *testing.T) {
 	var buf bytes.Buffer
 	cmd := newRootCmd()
 	cmd.SetOut(&buf)
-	cmd.SetArgs([]string{"graph", "--server", srv.URL, "note:abc"})
+	cmd.SetArgs([]string{"graph", "--server", srv.URL, "article:abc"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(buf.Bytes(), []byte("note:abc")) {
-		t.Errorf("output: %s", buf.String())
+	for _, want := range []string{"[article] article:abc", "references ×2", "[entity] GTD"} {
+		if !bytes.Contains(buf.Bytes(), []byte(want)) {
+			t.Errorf("expected %q in graph output: %s", want, buf.String())
+		}
 	}
 }
 

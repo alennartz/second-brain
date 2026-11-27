@@ -99,9 +99,10 @@ void main() {
         workflow.ask('Garden?'), throwsA(isA<NetworkException>()));
     expect(await store.answers.find(home, ''), isEmpty);
   });
-  test('switching active brain cannot redirect an old answer graph link',
+  test('a saved legacy graph link opens the renamed article in its Brain',
       () async {
-    final homeGateway = ControlledGateway();
+    final homeGateway = ControlledGateway()
+      ..nodeDetail = const GraphNodeDetail(node: layout, connections: []);
     final workGateway = ControlledGateway()
       ..nodeDetail = const GraphNodeDetail(
           node: GraphNode(id: 'entity:work', table: 'entity'), connections: []);
@@ -114,7 +115,9 @@ void main() {
         now: () => now,
         newKey: () => 'unused');
     expect((await store.profiles.active())!.id, work);
-    expect((await session.openGraphLink(home, garden.id)).node.id, garden.id);
+    expect(
+        (await session.openGraphLink(home, 'note:layout')).node.id, layout.id);
+    expect(homeGateway.nodeRequests.single, layout.id);
   });
   test(
       'first Explore visit shows cache during refresh and repeats only after relaunch',

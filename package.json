@@ -1,7 +1,7 @@
 {
   "name": "second-brain",
   "version": "1.0.0",
-  "description": "Second Brain stores, connects, and retrieves your notes and ideas. It combines SurrealDB, hybrid search (BM25 + vector), and LLM agents. Intake stages source text for immediate search. Background workers organize it into notes, entities, and relationships. See [DESIGN.md](docs/DESIGN.md) for design principles.",
+  "description": "Second Brain organizes source evidence into articles and entities with SurrealDB, hybrid search, and Pi workflows. See docs/DESIGN.md.",
   "main": "index.js",
   "directories": {
     "doc": "docs",

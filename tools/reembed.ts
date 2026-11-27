@@ -15,7 +15,7 @@ interface EntityRow {
   readonly description?: unknown;
 }
 
-interface NoteChunkRow {
+interface ArticleChunkRow {
   readonly id: unknown;
   readonly header?: unknown;
   readonly content?: unknown;
@@ -39,7 +39,7 @@ function entityEmbedText(row: EntityRow): string {
   return description || asString(row.name);
 }
 
-function noteChunkEmbedText(row: NoteChunkRow): string {
+function articleChunkEmbedText(row: ArticleChunkRow): string {
   const header = asString(row.header);
   const content = asString(row.content);
   return header ? `${header}\n${content}` : content;
@@ -59,9 +59,9 @@ export interface ReembedSummary {
   readonly model: string;
   readonly dimensions: number;
   readonly entities: number;
-  readonly noteChunks: number;
+  readonly articleChunks: number;
   readonly intakeChunks: number;
-  readonly legacyNoteEmbeddingsCleared: number;
+  readonly legacyArticleEmbeddingsCleared: number;
 }
 
 export async function reembedDatabase(options: ReembedOptions): Promise<ReembedSummary> {
@@ -80,13 +80,13 @@ export async function reembedDatabase(options: ReembedOptions): Promise<ReembedS
 
     await db.query(`
       REMOVE INDEX IF EXISTS entity_embedding_hnsw ON entity;
-      REMOVE INDEX IF EXISTS note_chunk_embedding_hnsw ON note_chunk;
+      REMOVE INDEX IF EXISTS article_chunk_embedding_hnsw ON article_chunk;
       REMOVE INDEX IF EXISTS intake_chunk_embedding_hnsw ON intake_chunk;
-      REMOVE INDEX IF EXISTS note_embedding_hnsw ON note;
+      REMOVE INDEX IF EXISTS article_embedding_hnsw ON article;
     `);
 
     const [clearedNotes] = await db.query<[Array<{ id: unknown }>]>(
-      "UPDATE note SET embedding = NONE WHERE embedding != NONE RETURN id",
+      "UPDATE article SET embedding = NONE WHERE embedding != NONE RETURN id",
     );
 
     const [entities] = await db.query<[Array<EntityRow>]>("SELECT id, name, description FROM entity");
@@ -99,10 +99,10 @@ export async function reembedDatabase(options: ReembedOptions): Promise<ReembedS
       });
     }
 
-    const [noteChunks] = await db.query<[Array<NoteChunkRow>]>("SELECT id, header, content FROM note_chunk");
-    for (const row of noteChunks ?? []) {
+    const [articleChunks] = await db.query<[Array<ArticleChunkRow>]>("SELECT id, header, content FROM article_chunk");
+    for (const row of articleChunks ?? []) {
       const id = String(row.id);
-      const vector = await embedder.embed(noteChunkEmbedText(row));
+      const vector = await embedder.embed(articleChunkEmbedText(row));
       await db.query("UPDATE $id MERGE { embedding: $embedding }", {
         id: new StringRecordId(id),
         embedding: [...vector],
@@ -121,7 +121,7 @@ export async function reembedDatabase(options: ReembedOptions): Promise<ReembedS
 
     await db.query(vectorSchema(options.dimensions));
 
-    for (const tableName of ["entity", "note_chunk", "intake_chunk"] as const) {
+    for (const tableName of ["entity", "article_chunk", "intake_chunk"] as const) {
       const [badRows] = await db.query<[Array<CountRow>]>(
         `SELECT count() AS count FROM ${tableName} WHERE embedding == NONE OR array::len(embedding) != $dimensions GROUP ALL`,
         { dimensions: options.dimensions },
@@ -137,9 +137,9 @@ export async function reembedDatabase(options: ReembedOptions): Promise<ReembedS
       model: options.model,
       dimensions: options.dimensions,
       entities: entities?.length ?? 0,
-      noteChunks: noteChunks?.length ?? 0,
+      articleChunks: articleChunks?.length ?? 0,
       intakeChunks: intakeChunks?.length ?? 0,
-      legacyNoteEmbeddingsCleared: clearedNotes?.length ?? 0,
+      legacyArticleEmbeddingsCleared: clearedNotes?.length ?? 0,
     };
   } finally {
     try {

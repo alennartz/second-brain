@@ -1,4 +1,5 @@
 import '../gateway/models.dart';
+import 'article_text.dart';
 
 String memoryTitle(GraphNode node) => _memoryTitle(node, 'Untitled memory');
 
@@ -6,13 +7,18 @@ String connectedMemoryTitle(GraphNode? node) =>
     node == null ? 'Connected memory' : _memoryTitle(node, 'Connected memory');
 
 String _memoryTitle(GraphNode node, String fallback) {
-  final name = node.name?.trim() ?? '';
+  String label(String? text) {
+    final value = text ?? '';
+    return node.isArticle ? articlePlainText(value) : value;
+  }
+
+  final name = label(node.name).trim();
   if (name.isNotEmpty) return name;
 
-  final summary = node.summary?.trim() ?? '';
+  final summary = label(node.summary).trim();
   if (summary.isNotEmpty) return summary;
 
-  final sentence = (node.content ?? '')
+  final sentence = label(node.content)
       .split(RegExp(r'[.!?](?:\s|$)'))
       .first
       .trim()
@@ -27,8 +33,8 @@ String _memoryTitle(GraphNode node, String fallback) {
 }
 
 String memoryKind(GraphNode node) {
+  if (node.isArticle) return 'Article';
   return switch (node.table.trim().toLowerCase()) {
-    'note' => 'Note',
     'entity' || 'concept' => 'Concept',
     _ => 'Memory',
   };

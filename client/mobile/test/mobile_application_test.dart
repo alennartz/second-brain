@@ -80,7 +80,7 @@ const answer = RecallResult(answer: '**Remember** the garden.', evidence: [
       LinkedEdge(
           id: 'references:1',
           table: 'references',
-          from: 'note:layout',
+          from: 'article:layout',
           to: 'entity:garden',
           context: 'Garden connection')
     ],

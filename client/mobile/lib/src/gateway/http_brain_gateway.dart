@@ -374,12 +374,17 @@ final class HttpBrainGateway implements BrainGraphGateway {
 
   LinkedEdge _decodeEdge(Object? rawEdge, {required String label}) {
     final edge = _requireObject(rawEdge, label);
+    final count = edge['count'];
+    if (count != null && count is! int) {
+      throw MalformedResponseException('$label count must be an integer');
+    }
     return LinkedEdge(
       id: _requiredString(edge, 'id', label),
       table: _requiredString(edge, 'table', label),
       from: _requiredString(edge, 'from', label),
       to: _requiredString(edge, 'to', label),
       context: _optionalString(edge, 'context', label),
+      count: count as int?,
       freshnessAt: _optionalString(edge, 'freshness_at', label),
     );
   }

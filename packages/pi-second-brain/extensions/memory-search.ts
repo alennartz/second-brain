@@ -10,8 +10,8 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_search",
     label: "Search Memory",
-    description: "Hybrid lexical and vector search over stored notes, entities, and unprocessed intake evidence. Returns nodes, the edges that touch them, and unprocessed evidence. Each node lists its inbound and outbound edges, and the edges array holds the full record for every listed edge, including edges whose other endpoint lies outside the result. limit defaults to 10, maximum 100.",
-    promptSnippet: "Search stored notes, entities, and raw evidence by text query.",
+    description: "Search by text and meaning. Returns article summaries, entities, explicit edges, and unprocessed evidence. limit defaults to 10, maximum 100.",
+    promptSnippet: "Search stored articles, entities, and raw evidence by text query.",
     parameters: searchMemoryInput,
     outputSchema: searchMemoryOutput,
     annotations: { readOnlyHint: true },

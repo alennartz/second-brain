@@ -12,7 +12,7 @@ import {
   getNodeInput,
   mergeEdgesInput,
   mergeNodesInput,
-  noteRecordSchema,
+  articleRecordSchema,
   recordCitationsInput,
   recordCitationsOutput,
   removeEdgeInput,
@@ -25,19 +25,19 @@ import {
 
 const signatures: Array<[string, Schema, JsonObject]> = [
   ["store entity", storeNodeInput, { kind: "entity", name: "Ada", type: "person" }],
-  ["store note", storeNodeInput, { kind: "note", content: "Evidence" }],
-  ["store edge", storeEdgeInput, { fromId: "note:a", toId: "entity:a", edgeType: "references" }],
-  ["update node", updateNodeInput, { id: "note:a", field: "content", oldText: "Old", newText: "New" }],
+  ["store article", storeNodeInput, { kind: "article", content: "Evidence" }],
+  ["store edge", storeEdgeInput, { fromId: "article:a", toId: "article:b", edgeType: "relates_to" }],
+  ["update node", updateNodeInput, { id: "article:a", field: "content", oldText: "Old", newText: "New" }],
   ["search", searchMemoryInput, { query: "Ada" }],
   ["get node", getNodeInput, { id: "entity:a" }],
   ["explore", exploreGraphInput, { id: "entity:a" }],
   ["find similar", findSimilarInput, { id: "entity:a" }],
-  ["record citations", recordCitationsInput, { ids: ["note:a", "references:edge", "intake_chunk:raw"] }],
+  ["record citations", recordCitationsInput, { ids: ["article:a", "relates_to:edge", "intake_chunk:raw"] }],
   ["suggest edges", findUnlinkedCooccurrencesInput, {}],
   ["merge nodes", mergeNodesInput, { survivorId: "entity:a", loserIds: ["entity:b"] }],
-  ["merge edges", mergeEdgesInput, { survivorId: "references:a", loserIds: ["references:b"] }],
-  ["remove edge", removeEdgeInput, { id: "references:a" }],
-  ["rename edge type", renameEdgeTypeInput, { fromType: "mentions", toType: "references" }],
+  ["merge edges", mergeEdgesInput, { survivorId: "relates_to:a", loserIds: ["relates_to:b"] }],
+  ["remove edge", removeEdgeInput, { id: "relates_to:a" }],
+  ["rename edge type", renameEdgeTypeInput, { fromType: "mentions", toType: "relates_to" }],
 ];
 
 test("citation output declares persistence availability and updated-record count", () => {
@@ -65,10 +65,10 @@ test("merge nodes rejects undeclared survivor fields", () => {
 });
 
 test("node records require embedded inbound and outbound edges", () => {
-  const embedded = { id: "references:a", other: "note:b", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" };
+  const embedded = { id: "relates_to:a", other: "entity:b", edgeType: "relates_to", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" };
   expect(check(entityRecordSchema, { id: "entity:a", inbound: [], outbound: [embedded], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(check(noteRecordSchema, { id: "note:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
-  expect(check(edgeSchema, { id: "references:a", from: "entity:a", to: "note:a", edgeType: "references", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(check(articleRecordSchema, { id: "article:a", inbound: [], outbound: [], citationCount: 1, lastCitedAt: "2026-11-21T12:00:00.000Z", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
+  expect(check(edgeSchema, { id: "derived_from:a", from: "article:a", to: "intake_chunk:source", edgeType: "derived_from", accessCount: 2, lastAccessedAt: "2026-11-21T12:00:00.000Z" })).toBe(true);
   expect(check(entityRecordSchema, { id: "entity:a" })).toBe(false);
   expect(check(entityRecordSchema, { id: "entity:a", inbound: [], outbound: [{ ...embedded, other: "nonsense" }] })).toBe(false);
 });

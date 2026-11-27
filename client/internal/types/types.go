@@ -1,25 +1,29 @@
 package types
 
-// Node represents a note or entity in the knowledge graph.
+import "fmt"
+
+// Node represents an article or entity in the knowledge graph.
 type Node struct {
-	ID          string `json:"id"`
-	Table       string `json:"table"`
-	Content     string `json:"content,omitempty"`
-	Name        string `json:"name,omitempty"`
-	Type        string `json:"type,omitempty"`
-	Description string `json:"description,omitempty"`
-	Summary     string `json:"summary,omitempty"`
-	FreshnessAt string `json:"freshness_at,omitempty"`
+	ID          string   `json:"id"`
+	Table       string   `json:"table"`
+	Content     string   `json:"content,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Type        string   `json:"type,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Summary     string   `json:"summary,omitempty"`
+	Source      string   `json:"source,omitempty"`
+	Evidence    []string `json:"evidence,omitempty"`
+	FreshnessAt string   `json:"freshness_at,omitempty"`
 }
 
-// Edge represents a relationship between two nodes.
-// SurrealDB RELATE creates edges with "in" (target) and "out" (source) fields.
+// Edge represents a relationship between two graph records.
 type Edge struct {
 	ID          string `json:"id"`
 	Table       string `json:"table"`
-	In          string `json:"in"`
-	Out         string `json:"out"`
+	From        string `json:"from"`
+	To          string `json:"to"`
 	Context     string `json:"context,omitempty"`
+	Count       *int   `json:"count,omitempty"` // Inline link occurrences for references edges.
 	FreshnessAt string `json:"freshness_at,omitempty"`
 }
 
@@ -122,4 +126,12 @@ func NodeLabel(n Node) string {
 		return n.Content
 	}
 	return n.ID
+}
+
+// EdgeLabel returns the edge type and its reference count, when set.
+func EdgeLabel(e Edge) string {
+	if e.Table == "references" && e.Count != nil {
+		return fmt.Sprintf("%s ×%d", e.Table, *e.Count)
+	}
+	return e.Table
 }

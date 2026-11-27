@@ -4,13 +4,17 @@ import 'package:second_brain_mobile/second_brain_mobile.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const garden = GraphNode(id: 'entity:garden', table: 'entity', name: 'Garden');
-const layout =
-    GraphNode(id: 'note:layout', table: 'note', content: 'Behind shed');
+const layout = GraphNode(
+  id: 'article:layout',
+  table: 'article',
+  content: 'The [[Garden|entity:garden]] is behind the shed.',
+);
 const edge = LinkedEdge(
     id: 'references:1',
     table: 'references',
-    from: 'entity:garden',
-    to: 'note:layout');
+    from: 'article:layout',
+    to: 'entity:garden',
+    count: 1);
 const evidence = GraphNodeEvidence(node: garden, links: [edge]);
 const detail = GraphNodeDetail(
     node: garden, connections: [GraphConnection(edge: edge, node: layout)]);
@@ -45,6 +49,7 @@ final class ControlledGateway implements BrainGraphGateway {
   GraphNodeDetail nodeDetail = detail;
   final delivered = <({String text, String key, String time})>[];
   final refreshRequests = <List<String>>[];
+  final nodeRequests = <String>[];
   @override
   Future<void> checkHealth() async {
     if (failure != null) throw failure!;
@@ -70,6 +75,7 @@ final class ControlledGateway implements BrainGraphGateway {
       const MemorySearchResult(nodes: [garden], unprocessed: []);
   @override
   Future<GraphNodeDetail> getGraph(String recordId) async {
+    nodeRequests.add(recordId);
     if (failure != null) throw failure!;
     return nodeDetail;
   }

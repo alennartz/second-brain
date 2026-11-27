@@ -103,7 +103,7 @@ export interface Settings {
   embeddingModel: string;
   embeddingDimensions: number;
   embeddingCacheDir: string;
-  noteChunkChars: number;
+  articleChunkChars: number;
   dbPath: string;
   piToolsPackage: string;
   sessionDir: string;
@@ -165,7 +165,7 @@ export function parseSettings(environment: SettingsEnvironment): Settings {
     embeddingModel: embedding.model,
     embeddingDimensions: embedding.dimensions,
     embeddingCacheDir: embeddingCacheDir.startsWith("~/") ? join(homedir(), embeddingCacheDir.slice(2)) : embeddingCacheDir,
-    noteChunkChars: number("NOTE_CHUNK_CHARS", 2000, true), dbPath: environment.BRAIN_DB_PATH ?? "data/brain.db",
+    articleChunkChars: number("ARTICLE_CHUNK_CHARS", 2000, true), dbPath: environment.BRAIN_DB_PATH ?? "data/brain.db",
     piToolsPackage: path("PI_TOOLS_PACKAGE", "packages/pi-second-brain"),
     sessionDir: sessionDir.startsWith("~/") ? join(homedir(), sessionDir.slice(2)) : sessionDir,
     providerTrace: ["true", "1"].includes(providerTrace.toLowerCase()),

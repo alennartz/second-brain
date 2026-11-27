@@ -112,12 +112,12 @@ describe("non-conversation HTTP routes", () => {
     expect(requests).toEqual([{ question: "Where?", hints: ["work"] }]);
   });
   test("graph lookup preserves canonical IDs and connections", async () => {
-    const response = await fixture().server.handle(request("/graph/note:1"));
+    const response = await fixture().server.handle(request("/graph/article:1"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ node: { id: "note:1" }, connections: [] });
+    expect(await response.json()).toEqual({ node: { id: "article:1" }, connections: [] });
   });
   test("unknown graph nodes return 404", async () => {
-    const response = await fixture({ getGraph: async () => undefined }).server.handle(request("/graph/note:missing"));
+    const response = await fixture({ getGraph: async () => undefined }).server.handle(request("/graph/article:missing"));
     expect(response.status).toBe(404);
   });
   for (const path of ["/converse", "/converse/stream", "/mcp", "/unknown"]) {

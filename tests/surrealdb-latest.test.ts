@@ -43,24 +43,17 @@ describe("fresh SurrealKV storage", () => {
     });
     try {
       await storage.init();
-      const note = await storage.createNode({
-        kind: "note",
-        content: "Fresh latest note",
-        source: "test",
-        summary: "Summary",
-      });
       const entity = await storage.createNode({
         kind: "entity",
         name: "Fresh entity",
         type: "concept",
         description: "Description",
       });
-      const edge = await storage.createEdge({
-        fromId: note.id,
-        edgeType: "references",
-        toId: entity.id,
-        context: "The note names the entity",
-      });
+      const link = `[[Fresh entity|${entity.id}]]`;
+      const content = `${link} is listed as ${link}.`;
+      const article = await storage.createNode({ kind: "article", content, source: "test", summary: "Summary" });
+      const [edge] = await storage.getOutgoingEdges(article.id);
+      expect(edge).toMatchObject({ from: article.id, to: entity.id, count: 2 });
       await storage.createIntakeChunks("fresh-intake", [
         {
           chunk_index: 0,
@@ -74,28 +67,24 @@ describe("fresh SurrealKV storage", () => {
 
       const db = await openRaw(dbPath);
       try {
-        const notes = await rows(db, "SELECT * FROM note");
+        const articles = await rows(db, "SELECT * FROM article");
         const entities = await rows(db, "SELECT * FROM entity");
         const relations = await rows(db, "SELECT * FROM references");
         const chunks = await rows(db, "SELECT * FROM intake_chunk");
         const keys = await rows(db, "SELECT * FROM intake_key");
-        const noteChunks = await rows(db, "SELECT * FROM note_chunk");
-        expect(notes).toHaveLength(1);
-        expect(notes[0]).toMatchObject({
-          content: "Fresh latest note",
-          source: "test",
-          dream_age: 0,
-        });
-        expect(String(notes[0]?.id)).toMatch(/^note:/);
-        expect(noteChunks).toHaveLength(1);
-        expect(noteChunks[0]).toMatchObject({
-          note_id: note.id,
+        const articleChunks = await rows(db, "SELECT * FROM article_chunk");
+        expect(articles).toHaveLength(1);
+        expect(articles[0]).toMatchObject({ content, source: "test", dream_age: 0 });
+        expect(String(articles[0]?.id)).toMatch(/^article:/);
+        expect(articleChunks).toHaveLength(1);
+        expect(articleChunks[0]).toMatchObject({
+          article_id: article.id,
           chunk_index: 0,
           total_chunks: 1,
-          content: "Fresh latest note",
+          content: "Fresh entity is listed as Fresh entity.",
           embedding: [1, 0, 0],
         });
-        expect(String(noteChunks[0]?.header)).toContain("Summary");
+        expect(String(articleChunks[0]?.header)).toContain("Summary");
         expect(entities[0]).toMatchObject({
           name: "Fresh entity",
           type: "concept",
@@ -105,8 +94,9 @@ describe("fresh SurrealKV storage", () => {
         expect(String(entities[0]?.id)).toMatch(/^entity:/);
         expect(relations).toHaveLength(1);
         expect(String(relations[0]?.id)).toBe(edge.id);
-        expect(String(relations[0]?.in)).toBe(note.id);
+        expect(String(relations[0]?.in)).toBe(article.id);
         expect(String(relations[0]?.out)).toBe(entity.id);
+        expect(relations[0]?.count).toBe(2);
         expect(chunks[0]).toMatchObject({
           intake_id: "fresh-intake",
           chunk_index: 0,
@@ -126,15 +116,15 @@ describe("fresh SurrealKV storage", () => {
           chunk_count: 1,
         });
 
-        const noteInfo = await rows(db, "INFO FOR TABLE note");
+        const articleInfo = await rows(db, "INFO FOR TABLE article");
         const entityInfo = await rows(db, "INFO FOR TABLE entity");
-        const noteChunkInfo = await rows(db, "INFO FOR TABLE note_chunk");
+        const articleChunkInfo = await rows(db, "INFO FOR TABLE article_chunk");
         const intakeInfo = await rows(db, "INFO FOR TABLE intake_chunk");
-        const serialized = JSON.stringify({ noteInfo, entityInfo, noteChunkInfo, intakeInfo });
-        expect(serialized).toContain("note_content_fts");
-        expect(serialized).toContain("note_chunk_content_fts");
-        expect(serialized).toContain("note_chunk_note_id");
-        expect(serialized).toContain("note_chunk_embedding_hnsw");
+        const serialized = JSON.stringify({ articleInfo, entityInfo, articleChunkInfo, intakeInfo });
+        expect(serialized).toContain("article_content_fts");
+        expect(serialized).toContain("article_chunk_content_fts");
+        expect(serialized).toContain("article_chunk_article_id");
+        expect(serialized).toContain("article_chunk_embedding_hnsw");
         expect(serialized).toContain("entity_name_fts");
         expect(serialized).toContain("entity_embedding_hnsw");
         expect(serialized).toContain("intake_chunk_content_fts");
@@ -150,49 +140,35 @@ describe("fresh SurrealKV storage", () => {
     }
   });
 
-  test("backfills child chunks for notes stored before chunked embeddings", async () => {
+  test("migrates legacy notes at startup and reconciles references as inline links are written", async () => {
     const root = await mkdtemp(join(tmpdir(), "second-brain-surreal-backfill-"));
     const dbPath = join(root, "brain.surreal");
-    const embedder = new EmbedderStub(() => [0, 1, 0]);
-
-    const first = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder });
+    const storage = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder: new EmbedderStub(() => [0, 1, 0]) });
     try {
-      await first.init();
-      await first.createNode({ kind: "note", content: "Legacy note body", source: "legacy" });
+      const raw = await openRaw(dbPath);
+      try {
+        await raw.query(`
+          CREATE note:legacy SET content = 'Ada wrote programs', source = 'archive', embedding = [0.0, 1.0, 0.0];
+          CREATE entity:ada SET name = 'Ada', type = 'person';
+          RELATE note:legacy->references:legacy->entity:ada;
+        `);
+      } finally {
+        await raw.close();
+      }
+      await storage.init();
+      const id = "article:legacy";
+      expect(await storage.getNode(id)).toMatchObject({ table: "article", content: "Ada wrote programs" });
+      expect(await storage.getNode("note:legacy")).toBeUndefined();
+      expect((await storage.searchCandidates("programs", 5)).nodes.map(node => node.id)).toContain(id);
+      expect(await storage.getEdge("references:legacy")).toMatchObject({ from: id, to: "entity:ada", count: 1 });
+      await storage.updateNodeFields(id, { content: "Ada wrote programs in London." });
+      expect(await storage.getEdge("references:legacy")).toMatchObject({ count: 1 });
+      await storage.updateNodeFields(id, { content: "[[Ada|entity:ada]] wrote programs. [[Ada|entity:ada]] lived in London." });
+      expect(await storage.getEdge("references:legacy")).toMatchObject({ count: 2 });
+      await storage.updateNodeFields(id, { content: "Ada wrote programs and lived in London." });
+      expect(await storage.getEdge("references:legacy")).toBeUndefined();
     } finally {
-      await first.close();
-    }
-
-    // Simulate a pre-upgrade database: the note has only its whole-content vector, no children.
-    const raw = await openRaw(dbPath);
-    try {
-      await raw.query("DELETE FROM note_chunk");
-    } finally {
-      await raw.close();
-    }
-
-    const second = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder });
-    try {
-      await second.init();
-      // Backfill embeds each legacy note once, header and content together.
-      expect(embedder.calls.filter((call) => call.text.includes("Legacy note body"))).toHaveLength(2);
-    } finally {
-      await second.close().catch(() => undefined);
-    }
-
-    const db = await openRaw(dbPath);
-    try {
-      const chunks = await rows(db, "SELECT * FROM note_chunk");
-      expect(chunks).toHaveLength(1);
-      expect(chunks[0]).toMatchObject({
-        chunk_index: 0,
-        total_chunks: 1,
-        content: "Legacy note body",
-        embedding: [0, 1, 0],
-      });
-      expect(String(chunks[0]?.note_id)).toMatch(/^note:/);
-    } finally {
-      await db.close();
+      await storage.close();
       await rm(root, { recursive: true, force: true });
     }
   });
@@ -202,12 +178,12 @@ describe("fresh SurrealKV storage", () => {
     const dbPath = join(root, "brain.surreal");
     const embedder = new EmbedderStub(() => [0, 1, 0]);
     const first = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder });
-    let noteId: string;
+    let articleId: string;
     try {
       await first.init();
-      const note = await first.createNode({ kind: "note", content: "Reopen me" });
-      noteId = note.id;
-      expect(JSON.stringify(note)).not.toMatch(/embedding|RecordID|datetime/);
+      const article = await first.createNode({ kind: "article", content: "Reopen me" });
+      articleId = article.id;
+      expect(JSON.stringify(article)).not.toMatch(/embedding|RecordID|datetime/);
     } finally {
       await first.close();
     }
@@ -215,11 +191,11 @@ describe("fresh SurrealKV storage", () => {
     const second = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder });
     try {
       await second.init();
-      const note = await second.getNode(noteId!);
-      expect(note).toMatchObject({ id: noteId!, kind: "note", content: "Reopen me" });
-      expect(JSON.stringify(note)).not.toMatch(/embedding|RecordID|datetime/);
+      const article = await second.getNode(articleId!);
+      expect(article).toMatchObject({ id: articleId!, kind: "article", content: "Reopen me" });
+      expect(JSON.stringify(article)).not.toMatch(/embedding|RecordID|datetime/);
       const result = await second.searchCandidates("Reopen", 10);
-      expect(result.nodes.map((candidate) => candidate.id)).toContain(noteId!);
+      expect(result.nodes.map((candidate) => candidate.id)).toContain(articleId!);
     } finally {
       await second.close();
       await rm(root, { recursive: true, force: true });

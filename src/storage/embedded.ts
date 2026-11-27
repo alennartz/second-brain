@@ -9,8 +9,10 @@ import { InvalidInputError } from '../core/types.ts';
 import type { Json } from '../core/json.ts';
 import type { NewNode, NodeFields, NewEdge, IntakeChunkDraft, EdgeRecord, NodeRecord, IntakeChunkRecord, NodeKind, NodeId, IntakeChunkState, UnprocessedEvidence, IntakeQueueError, StuckIntake, Timestamp } from '../core/types.ts';
 import { schema, vectorSchema } from "./schema.ts";
+import { migrateArticles } from "./article-migration.ts";
 import { splitIntoChunks } from "../core/chunking.ts";
-export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; noteChunkChars?: number; clock?: () => Date }
+import { articlePlainText, assertExplicitEdgeType, assertExplicitRelationship, referenceType, replaceArticleLinkTargets, resolveArticleLinks } from "../core/article-links.ts";
+export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; articleChunkChars?: number; clock?: () => Date }
 /** A value the adapter sends to the driver: JSON plus the codec values SurrealDB encodes. */
 type BindingValue = Json | Date | RecordId | StringRecordId | undefined | ReadonlyArray<BindingValue> | { [key: string]: BindingValue };
 type Vars = { [key: string]: BindingValue };
@@ -29,17 +31,19 @@ interface Row {
  id: string; in: string; out: string; context: string; freshness_at: string; created_at: string; updated_at: string;
  citation_count: number; last_cited_at: string; access_count: number; last_accessed_at: string; dream_age: number;
  embedding: ReadonlyArray<number>; evidence: ReadonlyArray<string>; content: string; summary: string; source: string;
- name: string; type: string; description: string; note_id: string; chunk_index: number; total_chunks: number;
+ name: string; type: string; description: string; article_id: string; chunk_index: number; total_chunks: number;
  header: string; intake_id: string; hints: ReadonlyArray<string>; state: IntakeChunkState; attempt_count: number;
  next_attempt_at: string; lease_token: string; lease_expires_at: string; worker_id: string; last_error: string;
  idempotency_key: string; paused: boolean; captured_at: string; fingerprint: string; chunk_count: number;
+ count?: number;
+ legacy?: boolean;
  score?: number;
 }
 /** One edge field update; callers name the endpoints or the relation columns. */
 type EdgeFieldUpdate = EdgeUpdateFields & { edgeType?: string; fromId?: NodeId; toId?: NodeId };
 
-const NOTE_CHUNK_CHARS_DEFAULT = 2000;
-const NOTE_CHUNK_OVERLAP_RATIO = 0.2;
+const ARTICLE_CHUNK_CHARS_DEFAULT = 2000;
+const ARTICLE_CHUNK_OVERLAP_RATIO = 0.2;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
 function nullish<T>(value: T | null | undefined): value is null | undefined { return value === null || value === undefined; }
@@ -81,7 +85,7 @@ async function retryTransactionConflict<T>(operation: () => Promise<T>): Promise
 /** The domain kind of a node row, absent for IDs that name another table. */
 function nodeKind(id: string): NodeKind | undefined {
  const kind = id.split(":")[0];
- return kind === "note" || kind === "entity" ? kind : undefined;
+ return kind === "article" || kind === "entity" ? kind : undefined;
 }
 function node(row: Row): NodeRecord {
  const { embedding, dream_age, id, created_at, updated_at, freshness_at, evidence, citation_count, last_cited_at, access_count, last_accessed_at, ...rest } = row;
@@ -107,6 +111,7 @@ function edge(row: Row): EdgeRecord {
   from: row.in,
   to: row.out,
   edgeType: row.id.split(":")[0],
+  ...(!nullish(row.count) && { count: row.count }),
   ...(!nullish(row.context) && { context: row.context }),
   ...(!nullish(row.freshness_at) && { freshnessAt: row.freshness_at }),
   ...(!nullish(row.citation_count) && { citationCount: row.citation_count }),
@@ -115,24 +120,25 @@ function edge(row: Row): EdgeRecord {
   ...(!nullish(row.last_accessed_at) && { lastAccessedAt: row.last_accessed_at }),
  };
 }
-const nodeTables = new Set(["note", "entity", "note_chunk", "intake_chunk", "intake_key"]);
+const nodeTables = new Set(["article", "entity", "article_chunk", "intake_chunk", "intake_key"]);
 type EmbeddableNode = { kind?: string; id?: string; content?: string; description?: string; name?: string };
 function embeddingText(value: EmbeddableNode): string {
  const kind = value.kind ?? value.id?.split(":")[0];
- return kind === "note" ? value.content ?? "" : value.description || value.name || "";
+ return kind === "article" ? value.content ?? "" : value.description || value.name || "";
 }
 
-/** Context header prepended to each note chunk at embed time so isolated chunks carry who and what they belong to. */
-function noteHeader(input: { summary?: string; source?: string }): string {
+/** Context header prepended to each article chunk at embed time so isolated chunks carry who and what they belong to. */
+function articleHeader(input: { summary?: string; source?: string }): string {
  const parts = [input.summary?.trim() ? `summary: ${input.summary.trim()}` : "", input.source?.trim() ? `source: ${input.source.trim()}` : ""].filter(Boolean);
  return parts.join("; ");
 }
-function noteEmbedText(header: string, content: string): string { return header ? `${header}\n${content}` : content; }
-function planNoteChunks(input: { content: string; summary?: string; source?: string }, maxChars: number): Array<{ content: string; header: string; embedText: string }> {
- const header = noteHeader(input);
- const chunks = splitIntoChunks(input.content, maxChars, NOTE_CHUNK_OVERLAP_RATIO);
- const contents = chunks.length ? chunks : [input.content];
- return contents.map(content => ({ content, header, embedText: noteEmbedText(header, content) }));
+function articleEmbedText(header: string, content: string): string { return header ? `${header}\n${content}` : content; }
+function planArticleChunks(input: { content: string; summary?: string; source?: string }, maxChars: number): Array<{ content: string; header: string; embedText: string }> {
+ const header = articleHeader(input);
+ const prose = articlePlainText(input.content);
+ const chunks = splitIntoChunks(prose, maxChars, ARTICLE_CHUNK_OVERLAP_RATIO);
+ const contents = chunks.length ? chunks : [prose];
+ return contents.map(content => ({ content, header, embedText: articleEmbedText(header, content) }));
 }
 function chunk(row: Row): IntakeChunkRecord {
  const { embedding, worker_id, paused, citation_count, last_cited_at, access_count, last_accessed_at, id, intake_id, chunk_index, total_chunks, content, source, hints, attempt_count, created_at, updated_at, state, next_attempt_at, lease_token, lease_expires_at, last_error, idempotency_key, captured_at, ...rest } = row;
@@ -177,6 +183,9 @@ const evidence = (r: Row): UnprocessedEvidence => ({
  ...(!nullish(r.access_count) && { access_count: r.access_count }),
  ...(!nullish(r.last_accessed_at) && { last_accessed_at: r.last_accessed_at }),
 });
+function undirectedPairKey(a: string, b: string): string {
+ return JSON.stringify(a < b ? [a, b] : [b, a]);
+}
 function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number): Array<Row> {
  const records = new Map<string,Row>(); const scores = new Map<string,number>();
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
@@ -186,8 +195,8 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const db = new Surreal({ engines: createNodeEngines() });
  const clock = options.clock ?? (() => new Date());
  const now = () => clock().toISOString();
- const noteChunkChars = options.noteChunkChars ?? NOTE_CHUNK_CHARS_DEFAULT;
- if (!Number.isInteger(noteChunkChars) || noteChunkChars <= 0) {throw new Error("Invalid note chunk chars");}
+ const articleChunkChars = options.articleChunkChars ?? ARTICLE_CHUNK_CHARS_DEFAULT;
+ if (!Number.isInteger(articleChunkChars) || articleChunkChars <= 0) {throw new Error("Invalid article chunk chars");}
  const scope = (driver: SurrealQueryable) => {
   const query = async (sql: string, vars: Vars = {}): Promise<Array<Row>> => plain((await driver.query<[Array<Row>]>(sql, vars))[0] ?? []);
   const info = async (): Promise<DatabaseInfo> => plain((await driver.query<[DatabaseInfo]>("INFO FOR DB"))[0]);
@@ -209,23 +218,54 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   return found.filter(row => row.in && row.out);
  };
   const create = async (name: string, fields: Vars) => (await query(`CREATE ${table(name)} CONTENT $fields RETURN AFTER`, { fields }))[0];
-  const writeNoteChunks = async (noteId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
-   const planned = planNoteChunks(input, noteChunkChars);
+  const writeArticleChunks = async (articleId: string, input: { content: string; summary?: string; source?: string }, timestamp: Date) => {
+   const planned = planArticleChunks(input, articleChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
-   for (const [index, part] of planned.entries()) {await create("note_chunk", { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp });}
+   for (const [index, part] of planned.entries()) {await create("article_chunk", { article_id: articleId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp });}
   };
-  const deleteNoteChunks = async (noteId: string) => { await query("DELETE note_chunk WHERE note_id = $id", { id: noteId }); };
+  const deleteArticleChunks = async (articleId: string) => { await query("DELETE article_chunk WHERE article_id = $id", { id: articleId }); };
+  const relate = async (type: string, from: string, to: string, fields: Vars) => (
+   await query(`RELATE $from->${table(type)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields })
+  )[0];
+  const resolveLinks = (content: string) => resolveArticleLinks(content, {
+   byId: async id => (await get(id))?.id,
+   byExactName: async name => (await query("SELECT id FROM entity WHERE name = $name LIMIT 2", { name })).map(row => row.id),
+  });
+  const syncReferences = async (article: NodeRecord, occurrences: ReadonlyMap<string, number>) => {
+   const pending = new Map(occurrences);
+   const previous = await query("SELECT * FROM references WHERE in = $id", { id: rid(article.id) });
+   for (const ref of previous) {
+    const count = pending.get(ref.out);
+    if (count === undefined) {
+     if (!ref.legacy) {await remove(ref.id);}
+     continue;
+    }
+    const freshness_at = maxTimestamp([article.freshnessAt, ref.freshness_at]);
+    if (ref.count !== count || ref.legacy || freshness_at !== ref.freshness_at) {await merge(ref.id, { count, legacy: false, freshness_at });}
+    pending.delete(ref.out);
+   }
+   for (const [to, count] of pending) {await relate(referenceType, article.id, to, { count, freshness_at: article.freshnessAt });}
+  };
   const createNode = async (input: NewNode, context?: MutationContext) => {
    const { kind, ...fields } = input;
    const timestamp = new Date(now());
-   const embedding = kind === "entity" ? [...await options.embedder.embed(embeddingText(input))] : undefined;
-   const record = node(await create(kind, { ...fields, ...(kind === "note" && { source: input.source ?? "api" }), ...(embedding && { embedding }), dream_age: 0, created_at: timestamp, updated_at: timestamp, freshness_at: context?.freshnessAt ?? timestamp.toISOString() }));
-   if (kind === "note") {await writeNoteChunks(record.id, input, timestamp);}
+   const metadata = { dream_age: 0, created_at: timestamp, updated_at: timestamp, freshness_at: context?.freshnessAt ?? timestamp.toISOString() };
+   if (kind === "entity") {
+    const embedding = [...await options.embedder.embed(embeddingText(input))];
+    return node(await create(kind, { ...fields, ...metadata, embedding }));
+   }
+   const { content, occurrences } = await resolveLinks(input.content);
+   const article = { content, summary: input.summary, source: input.source ?? "api" };
+   const record = node(await create(kind, { ...article, ...metadata }));
+   await writeArticleChunks(record.id, article, timestamp);
+   await syncReferences(record, occurrences);
    return record;
   };
   const updateNodeFields = async (id: string, fields: NodeFields, context?: MutationContext) => {
-   const old = await get(id); if (!old) {return undefined;}
-   const kind = id.split(":")[0];
+   const kind = nodeKind(id);
+   const old = kind && await get(id);
+   if (!old) {return undefined;}
+   const links = kind === "article" && fields.content !== undefined ? await resolveLinks(fields.content) : undefined;
    const data: Vars = {};
    Object.assign(data, fields);
    if (fields.dreamAge !== undefined) { data.dream_age = fields.dreamAge; delete data.dreamAge; }
@@ -233,17 +273,44 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    if (fields.lastCitedAt !== undefined) { data.last_cited_at = fields.lastCitedAt; delete data.lastCitedAt; }
    if (fields.accessCount !== undefined) { data.access_count = fields.accessCount; delete data.accessCount; }
    if (fields.lastAccessedAt !== undefined) { data.last_accessed_at = fields.lastAccessedAt; delete data.lastAccessedAt; }
-   const rechunkNote = kind === "note" && (fields.content !== undefined || fields.summary !== undefined || fields.source !== undefined);
-   if (kind !== "note" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) {data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];}
+   const rechunkArticle = kind === "article" && (fields.content !== undefined || fields.summary !== undefined || fields.source !== undefined);
+   if (kind !== "article" && (fields.content !== undefined || fields.description !== undefined || fields.name !== undefined)) {data.embedding = [...await options.embedder.embed(embeddingText({ ...old, ...fields }))];}
    const freshness = maxTimestamp([old.freshness_at, context?.freshnessAt]);
    if (freshness) {data.freshness_at = freshness;}
-   data.updated_at = new Date(now());
+   if (links) {data.content = links.content;}
+   const timestamp = new Date(now());
+   data.updated_at = timestamp;
    const updated = node(await merge(id, data));
-   if (rechunkNote) {
-    await deleteNoteChunks(id);
-    await writeNoteChunks(id, { content: String(fields.content ?? old.content ?? ""), summary: fields.summary ?? old.summary, source: fields.source ?? old.source }, new Date(now()));
+   if (rechunkArticle) {
+    await deleteArticleChunks(id);
+    await writeArticleChunks(id, { content: updated.content ?? "", summary: updated.summary, source: updated.source }, timestamp);
    }
+   if (links) {await syncReferences(updated, links.occurrences);}
    return updated;
+  };
+  const rewriteArticleLinks = async (refs: ReadonlyArray<Row>, targets: ReadonlyMap<string, string | undefined>) => {
+   for (const id of new Set(refs.map(row => row.in))) {
+    const article = await get(id);
+    if (!article) {continue;}
+    const content = replaceArticleLinkTargets(article.content, targets);
+    if (content !== article.content) {await updateNodeFields(id, { content });}
+   }
+  };
+  const redirectArticleReferences = async (survivorId: string, loserIds: ReadonlyArray<string>) => {
+   const fromArticles = survivorId.startsWith("article:");
+   const column = fromArticles ? "in" : "out";
+   const refs = await query(`SELECT * FROM references WHERE ${column} INSIDE $ids`, { ids: loserIds.map(rid) });
+   if (!fromArticles) {
+    await rewriteArticleLinks(refs, new Map(loserIds.map(id => [id, survivorId])));
+   }
+   for (const ref of refs.filter(row => row.legacy)) {
+    const from = fromArticles ? survivorId : ref.in;
+    const to = fromArticles ? ref.out : survivorId;
+    const [retained] = await query("SELECT id FROM references WHERE in = $from AND out = $to LIMIT 1", { from: rid(from), to: rid(to) });
+    if (retained) {continue;}
+    const { context, freshness_at, citation_count, last_cited_at, access_count, last_accessed_at } = ref;
+    await relate(referenceType, from, to, { count: 1, legacy: true, context, freshness_at, citation_count, last_cited_at, access_count, last_accessed_at });
+   }
   };
   const createIntakeChunks = async (intakeId: string, drafts: ReadonlyArray<IntakeChunkDraft>, key?: string) => {
    const fallbackCapture = now();
@@ -270,35 +337,35 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    }));
    return rankCandidates(candidates.flat(), limit);
   };
-  // Notes embed small: one vector per child chunk. The database fuses chunk BM25 and chunk cosine
-  // with reciprocal rank fusion in one query, then surfaces one row per note scored by its best chunk.
-  const searchNoteHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
+  // Articles embed small: one vector per child chunk. The database fuses chunk BM25 and chunk cosine
+  // with reciprocal rank fusion in one query, then surfaces one row per article scored by its best chunk.
+  const searchArticleHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const candidates = Math.max(limit * 3, 12);
    const results = plain(await driver.query<[unknown, unknown, unknown, Array<Row>]>(
-    `LET $vs = SELECT id, note_id FROM note_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
-     LET $ft = SELECT id, note_id, search::score(1) AS score FROM note_chunk WHERE content @1@ $text ORDER BY score DESC LIMIT ${candidates};
+    `LET $vs = SELECT id, article_id FROM article_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
+     LET $ft = SELECT id, article_id, search::score(1) AS score FROM article_chunk WHERE content @1@ $text ORDER BY score DESC LIMIT ${candidates};
      LET $fused = search::rrf([$vs, $ft], ${candidates}, 60);
-     SELECT note_id, math::max(rrf_score) AS score FROM $fused GROUP BY note_id ORDER BY score DESC LIMIT ${limit};`,
+     SELECT article_id, math::max(rrf_score) AS score FROM $fused GROUP BY article_id ORDER BY score DESC LIMIT ${limit};`,
     { vector: [...vector], text },
    ));
    const fused = results[3];
    const fusedRows: Array<Row> = Array.isArray(fused) ? fused : [];
-   const notes: Array<Row> = [];
-   for (const row of fusedRows) { const parent = await get(String(row.note_id)); if (parent) {notes.push({ ...parent, score: row.score });} }
-   return notes;
+   const articles: Array<Row> = [];
+   for (const row of fusedRows) { const parent = await get(String(row.article_id)); if (parent) {articles.push({ ...parent, score: row.score });} }
+   return articles;
   };
-  const searchNoteLegacy = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
-   const lexical = await query(`SELECT *, search::score(1) AS score FROM note WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
-   const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
+  const searchArticleLegacy = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
+   const lexical = await query(`SELECT *, search::score(1) AS score FROM article WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
+   const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM article_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
-   for (const hit of hits) { const id = String(hit.note_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) {best.set(id, score);} }
+   for (const hit of hits) { const id = String(hit.article_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) {best.set(id, score);} }
    const semantic: Array<Row> = [];
-   for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
+   for (const [articleId, score] of best.entries()) { const parent = await get(articleId); if (parent) {semantic.push({ ...parent, score });} }
    return [...lexical, ...semantic];
   };
-  const searchNote = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
-   try { return await searchNoteHybrid(text, vector, limit); }
-   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) {throw error;} return searchNoteLegacy(text, vector, limit); }
+  const searchArticle = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
+   try { return await searchArticleHybrid(text, vector, limit); }
+   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) {throw error;} return searchArticleLegacy(text, vector, limit); }
   };
   const searchEntity = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM entity WHERE name @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
@@ -306,23 +373,39 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    return [...lexical, ...semantic.filter(r => (r.score ?? 0) > 0)];
   };
   return {
-   createNode, updateNodeFields, createIntakeChunks,
-   async getNode(id: string) { const r = await get(id); return r ? node(r) : undefined; },
-   async deleteNode(id: string) { if (id.startsWith("note:")) {await deleteNoteChunks(id);} await remove(id); },
+   createNode, updateNodeFields, createIntakeChunks, redirectArticleReferences,
+   async getNode(id: string) {
+    if (!nodeKind(id) && !id.startsWith("intake_chunk:")) {return undefined;}
+    const row = await get(id);
+    return row ? node(row) : undefined;
+   },
+   async deleteNode(id: string) {
+    const kind = nodeKind(id);
+    if (!kind) {throw new InvalidInputError("Not a node ID");}
+    if (kind === "article") {await deleteArticleChunks(id);}
+    else {
+     const refs = await query("SELECT * FROM references WHERE out = $id", { id: rid(id) });
+     await rewriteArticleLinks(refs, new Map([[id, undefined]]));
+    }
+    await remove(id);
+   },
    async createEdge(input: NewEdge, context?: MutationContext) {
-    table(input.edgeType);
+    assertExplicitRelationship(input.edgeType, input.fromId, input.toId);
     const endpoints = await Promise.all([get(input.fromId), get(input.toId)]);
     const freshness = context?.freshnessAt ?? maxTimestamp(endpoints.map(endpoint => endpoint?.freshness_at)) ?? now();
     const fields = { ...(input.context !== undefined && { context: input.context }), freshness_at: freshness };
-    return edge((await query(`RELATE $from->${input.edgeType}->$to CONTENT $fields RETURN AFTER`, { from: rid(input.fromId), to: rid(input.toId), fields }))[0]);
+    return edge(await relate(input.edgeType, input.fromId, input.toId, fields));
    },
-   async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; }, deleteEdge: remove,
+   async getEdge(id: string) { const r = await get(id); return r ? edge(r) : undefined; },
+   async deleteEdge(id: string) { assertExplicitEdgeType(id.split(":")[0]); await remove(id); },
    async updateEdgeFields(id: string, fields: EdgeFieldUpdate) {
+    const oldType = id.split(":")[0];
+    assertExplicitEdgeType(oldType);
     const old = await get(id); if (!old) {return undefined;}
-    const targetType = fields.edgeType ?? fields.edge_type ?? id.split(":")[0];
+    const targetType = fields.edgeType ?? fields.edge_type ?? oldType;
     const from = fields.fromId ?? fields.in ?? old.in;
     const to = fields.toId ?? fields.out ?? old.out;
-    table(targetType); rid(from); rid(to);
+    assertExplicitRelationship(targetType, from, to);
     const endpoints = await Promise.all([get(from), get(to)]);
     const freshness = maxTimestamp([old.freshness_at, fields.freshnessAt, ...endpoints.map(endpoint => endpoint?.freshness_at)]) ?? now();
     const citationCount = fields.citationCount ?? old.citation_count;
@@ -330,8 +413,8 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     const accessCount = fields.accessCount ?? old.access_count;
     const lastAccessedAt = maxTimestamp([old.last_accessed_at, fields.lastAccessedAt]);
     const content = { ...(fields.context !== undefined ? { context: fields.context } : old.context !== undefined && { context: old.context }), freshness_at: freshness, ...(!nullish(citationCount) && { citation_count: citationCount }), ...(lastCitedAt && { last_cited_at: lastCitedAt }), ...(!nullish(accessCount) && { access_count: accessCount }), ...(lastAccessedAt && { last_accessed_at: lastAccessedAt }) };
-    if (targetType !== id.split(":")[0] || from !== old.in || to !== old.out) {
-     const created = (await query(`RELATE $from->${table(targetType)}->$to CONTENT $fields RETURN AFTER`, { from: rid(from), to: rid(to), fields: content }))[0];
+    if (targetType !== oldType || from !== old.in || to !== old.out) {
+     const created = await relate(targetType, from, to, content);
      await remove(id); return edge(created);
     }
     return edge(await merge(id, content));
@@ -346,7 +429,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     if (limit === 0) {return { nodes: [], unprocessed: [] };}
     const vector = await options.embedder.embed(text);
     const unprocessed = (await search(["intake_chunk"], text, vector, limit)).map(evidence);
-    return { nodes: rankCandidates([await searchNote(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
+    return { nodes: rankCandidates([await searchArticle(text, vector, limit), await searchEntity(text, vector, limit)], limit).map(node), unprocessed };
    },
    async searchIntakeChunks(text: string, limit: number) { return (await search(["intake_chunk"],text,await options.embedder.embed(text),limit)).map(chunk); },
    async findSimilarCandidates(id: string, limit: number) {
@@ -354,9 +437,9 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     if (limit === 0) {return [];}
     const source = await get(id); if (!source) {return [];}
     const kind = id.split(":")[0];
-    if (kind !== "note" && kind !== "entity") {return [];}
+    if (kind !== "article" && kind !== "entity") {return [];}
     const field = kind === "entity" ? "name" : "content";
-    const lexicalTexts = [kind === "entity" ? source.name : source.content, kind === "entity" ? source.description : undefined]
+    const lexicalTexts = [kind === "entity" ? source.name : articlePlainText(source.content), kind === "entity" ? source.description : undefined]
       .filter((text): text is string => typeof text === "string" && !!text.trim());
     const lexical = await Promise.all(lexicalTexts.map(text => query(
       `SELECT *, search::score(1) AS score FROM ${table(kind)} WHERE ${field} @1@ $text ORDER BY score DESC LIMIT $limit`,
@@ -369,27 +452,54 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
       { vector: [...source.embedding], limit: limit * 3 },
      )).filter(row => (row.score ?? 0) > 0);
     } else {
-     // Best matching child chunk per candidate note, excluding the source note's own chunks.
-     const chunks = await query("SELECT embedding FROM note_chunk WHERE note_id = $id AND embedding != NONE", { id });
+     // Best matching child chunk per candidate article, excluding the source article's own chunks.
+     const chunks = await query("SELECT embedding FROM article_chunk WHERE article_id = $id AND embedding != NONE", { id });
      const lists = await Promise.all(chunks.map(chunk => query(
-      `SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM note_chunk WHERE note_id != $id ORDER BY score DESC LIMIT $limit`,
+      `SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM article_chunk WHERE article_id != $id ORDER BY score DESC LIMIT $limit`,
       { vector: [...chunk.embedding], id, limit: limit * 6 },
      )));
      const best = new Map<string, number>();
-     for (const list of lists) { for (const hit of list) { const id = String(hit.note_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) { best.set(id, score); } } }
+     for (const list of lists) { for (const hit of list) { const id = String(hit.article_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) { best.set(id, score); } } }
      semantic = [];
-     for (const [noteId, score] of best.entries()) { const parent = await get(noteId); if (parent) {semantic.push({ ...parent, score });} }
+     for (const [articleId, score] of best.entries()) { const parent = await get(articleId); if (parent) {semantic.push({ ...parent, score });} }
     }
     return rankCandidates(
       [...lexical, semantic].map(list => list.filter(row => row.id !== id)),
       limit,
     ).map(node);
    },
-   async findUnlinkedCooccurrenceCandidates(limit: number) { const edges = await allEdges(); const refs = edges.filter(r => r.id.startsWith("references:") && r.in.startsWith("note:") && r.out.startsWith("entity:")); const pairs = new Map<string, UnlinkedCooccurrenceCandidate>(); for (const a of refs) { for (const b of refs) { if (a.in === b.in && a.out < b.out && !edges.some(e => (e.in === a.out && e.out === b.out) || (e.in === b.out && e.out === a.out))) { const key = `${a.out}|${b.out}`; const pair = pairs.get(key) ?? { fromId: a.out, toId: b.out, sharedNoteIds: [] }; pairs.set(key, pair.sharedNoteIds.includes(a.in) ? pair : { ...pair, sharedNoteIds: [...pair.sharedNoteIds, a.in] }); } } } return [...pairs.values()].slice(0,limit); },
+   async findUnlinkedCooccurrenceCandidates(limit: number) {
+    const byArticle = new Map<string, Array<Row>>();
+    const linked = new Set<string>();
+    for (const row of await allEdges()) {
+     if (row.id.startsWith("references:") && row.in.startsWith("article:") && row.out.startsWith("entity:")) {
+      const refs = byArticle.get(row.in);
+      if (refs) {refs.push(row);} else {byArticle.set(row.in, [row]);}
+     } else if (row.in.startsWith("entity:") && row.out.startsWith("entity:")) {
+      linked.add(undirectedPairKey(row.in, row.out));
+     }
+    }
+    const pairs = new Map<string, { score: number; pair: UnlinkedCooccurrenceCandidate }>();
+    for (const [articleId, refs] of byArticle) {
+     for (const a of refs) {
+      for (const b of refs) {
+       if (a.out >= b.out) {continue;}
+       const key = undirectedPairKey(a.out, b.out);
+       if (linked.has(key)) {continue;}
+       const old = pairs.get(key);
+       pairs.set(key, {
+        score: (old?.score ?? 0) + Math.min(a.count ?? 1, b.count ?? 1),
+        pair: { fromId: a.out, toId: b.out, sharedArticleIds: [...(old?.pair.sharedArticleIds ?? []), articleId] },
+       });
+      }
+     }
+    }
+    return [...pairs.values()].sort((a, b) => b.score - a.score || b.pair.sharedArticleIds.length - a.pair.sharedArticleIds.length).slice(0, limit).map(item => item.pair);
+   },
    async getIntakeChunks(ids: ReadonlyArray<string>) { return (await Promise.all(ids.map(get))).filter(Boolean).map(r => chunk(r)); },
    async claimIntakeBatch(worker: string, maxChars: number, leaseSeconds: number) { const records = (await rows("intake_chunk")).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.chunk_index-b.chunk_index); if (maxChars < 0) {return undefined;} const current = now(); const eligible = (r: Row) => !r.paused && (r.state === "ready" || (r.state === "retry_wait" && (!r.next_attempt_at || r.next_attempt_at <= current)) || (r.state === "leased" && r.lease_expires_at <= current)); const pending = (r: Row) => r.state !== "processed"; const intakeBlocked = (intakeId: string) => records.some(row => row.intake_id === intakeId && (row.paused === true || (row.state === "leased" && row.lease_expires_at > current))); const head = records.find(r => !intakeBlocked(r.intake_id) && eligible(r) && !records.some(p => p.intake_id === r.intake_id && p.chunk_index < r.chunk_index && pending(p) && !eligible(p))); if (!head) {return undefined;} const chosen: Array<Row> = []; let size = 0; for (const r of records.filter(r => r.intake_id === head.intake_id).sort((a,b) => a.chunk_index-b.chunk_index)) { if (!pending(r)) {continue;} if (!eligible(r) || (chosen.length && size+r.content.length > maxChars)) {break;} chosen.push(r); size += r.content.length; } const token = randomUUID(); const updated = []; for (const r of chosen) { const row = await merge(r.id, { state: "leased", worker_id: worker, lease_token: token, lease_expires_at: new Date(clock().getTime()+leaseSeconds*1000), updated_at: new Date(now()) }); if (row) {updated.push(chunk(row));} } return updated.length ? { lease_token: token, intake_id: head.intake_id, chunks: updated } : undefined; },
    async renewIntakeBatch(token: string, seconds: number) { const list = await owned(token); for (const r of list) {await merge(r.id,{ lease_expires_at: new Date(clock().getTime()+seconds*1000) });} return list.length; },
-   async completeIntakeBatch(token: string, noteIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of noteIds ?? []) { const note = id.startsWith("note:") ? await get(id) : undefined; if (!note) {continue;} const evidence = new Set([...listColumn(note.evidence), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
+   async completeIntakeBatch(token: string, articleIds?: ReadonlyArray<string>) { const list = await owned(token); for (const r of list) {await merge(r.id,{ state: "processed", updated_at: new Date(now()), last_error: undefined, next_attempt_at: undefined, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined });} for (const id of articleIds ?? []) { const article = id.startsWith("article:") ? await get(id) : undefined; if (!article) {continue;} const evidence = new Set([...listColumn(article.evidence), ...list.map(r => String(r.id))]); await merge(id, { evidence: [...evidence], updated_at: new Date(now()) }); } return list.length; },
    async releaseIntakeBatch(token: string, error: string, next?: string) { for (const r of await owned(token)) { const paused = r.paused === true; await merge(r.id,{ state: paused ? "paused" : "retry_wait", updated_at: new Date(now()), last_error: error, next_attempt_at: paused ? undefined : (next ? new Date(next) : new Date(now())), attempt_count: (r.attempt_count ?? 0) + 1, lease_token: undefined, lease_expires_at: undefined, worker_id: undefined }); } },
    async setIntakePaused(id: string, paused: boolean) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) { const fields: Vars = {}; Object.assign(fields, { paused, updated_at: new Date(now()) }); if (paused && r.state !== "leased") {fields.state = "paused";} if (!paused && r.state === "paused") { fields.state = "ready"; fields.next_attempt_at = undefined; } await merge(r.id, fields); } return list.length; },
    async deleteIntake(id: string) { const list = (await rows("intake_chunk")).filter(r => r.intake_id === id); for (const r of list) {await remove(r.id);} return list.length; },
@@ -401,12 +511,12 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
     }
     const oldest = (state: string, field: "created_at" | "next_attempt_at") => list.filter(r => r.state === state).map(r => r[field]).filter((v): v is string => !!v).sort((a, b) => String(a).localeCompare(String(b)))[0] ?? null;
     return { ready: count("ready"), leased: count("leased"), retry_wait: count("retry_wait"), paused: count("paused"), processed: count("processed"), oldest_ready_at: oldest("ready","created_at"), oldest_retry_at: oldest("retry_wait","next_attempt_at"), worker_count: 0, active_leases: new Set(list.filter(r => r.state === "leased" && r.lease_expires_at && r.lease_expires_at > now()).map(r => r.lease_token)).size, stuck_intakes: [...stuck.values()].sort((a,b) => a.since.localeCompare(b.since)), recent_errors: [...errors.values()].sort((a,b) => a.at.localeCompare(b.at)).slice(-20) }; },
-   async countNodes() { return (await rows("note")).length+(await rows("entity")).length; },
-   async selectDreamBatch(kind: "entity" | "all" | "note", limit: number) { const entities = kind === "note" ? [] : await rows("entity"); const notes = kind === "entity" ? [] : await rows("note"); return [...entities, ...notes].sort((a,b) => (a.dream_age ?? 0)-(b.dream_age ?? 0)).slice(0,limit).map(node); },
+   async countNodes() { return (await rows("article")).length+(await rows("entity")).length; },
+   async selectDreamBatch(kind: "entity" | "all" | "article", limit: number) { const entities = kind === "article" ? [] : await rows("entity"); const articles = kind === "entity" ? [] : await rows("article"); return [...entities, ...articles].sort((a,b) => (a.dream_age ?? 0)-(b.dream_age ?? 0)).slice(0,limit).map(node); },
    async incrementDreamAge(ids: ReadonlyArray<string>) { for (const id of ids) { const r = await get(id); if (r) {await merge(id,{dream_age: (r.dream_age ?? 0)+1});} } },
    async recordCitations(ids: ReadonlyArray<string>, at: string) {
     assertTimestamp(at);
-    const citableNodeTables = new Set(["note", "entity", "intake_chunk"]);
+    const citableNodeTables = new Set(["article", "entity", "intake_chunk"]);
     const records = [...new Set(ids)].map(id => {
      const split = id.indexOf(":");
      if (split < 1) {throw new InvalidInputError("Invalid citation ID");}
@@ -420,7 +530,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    async recordAccess(ids: ReadonlyArray<string>, at: string) {
     assertTimestamp(at);
     const occurredAt = new Date(at).toISOString();
-    const trackedNodeTables = new Set(["note", "entity", "intake_chunk"]);
+    const trackedNodeTables = new Set(["article", "entity", "intake_chunk"]);
     const records = [...new Set(ids)].map(id => {
      const split = id.indexOf(":");
      if (split < 1) {throw new InvalidInputError("Invalid access ID");}
@@ -441,23 +551,23 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
  const rowsDb = async (name: string): Promise<Array<Row>> => queryDb(`SELECT * FROM ${table(name)}`);
  const mergeDb = async (id: string, fields: Vars) => queryDb("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields });
  const backfillLegacy = async () => {
-  for (const name of ["note", "entity"]) { for (const row of await rowsDb(name)) { if (!row.freshness_at && row.created_at) { await mergeDb(row.id, { freshness_at: row.created_at }); } } }
+  for (const name of ["article", "entity"]) { for (const row of await rowsDb(name)) { if (!row.freshness_at && row.created_at) { await mergeDb(row.id, { freshness_at: row.created_at }); } } }
   for (const row of await rowsDb("intake_chunk")) { if (!row.captured_at && row.created_at) { await mergeDb(row.id, { captured_at: row.created_at }); } }
   for (const name of ["references", "relates_to", "derived_from"]) { for (const row of await rowsDb(name)) { if (row.in && row.out && !row.freshness_at) {
    const endpoints = await Promise.all([queryDb("SELECT * FROM $id", { id: rid(row.in) }), queryDb("SELECT * FROM $id", { id: rid(row.out) })]);
    await mergeDb(row.id, { freshness_at: maxTimestamp(endpoints.map(rows => rows[0]?.freshness_at)) ?? now() });
   }}}
  };
- // Pre-upgrade notes carry only a whole-content vector. Give them child chunks so search reaches them.
- const backfillNoteChunks = async () => {
-  for (const row of await rowsDb("note")) {
-   const noteId = String(row.id);
-   const owned = await queryDb("SELECT id FROM note_chunk WHERE note_id = $id", { id: noteId });
+ // Pre-upgrade articles carry only a whole-content vector. Give them child chunks so search reaches them.
+ const backfillArticleChunks = async () => {
+  for (const row of await rowsDb("article")) {
+   const articleId = String(row.id);
+   const owned = await queryDb("SELECT id FROM article_chunk WHERE article_id = $id", { id: articleId });
    if (owned.length) {continue;}
-   const planned = planNoteChunks({ content: String(row.content ?? ""), summary: row.summary, source: row.source }, noteChunkChars);
+   const planned = planArticleChunks({ content: String(row.content ?? ""), summary: row.summary, source: row.source }, articleChunkChars);
    const vectors = await options.embedder.embedBatch(planned.map(part => part.embedText));
    const timestamp = new Date(now());
-   for (const [index, part] of planned.entries()) {await queryDb("CREATE note_chunk CONTENT $fields RETURN AFTER", { fields: { note_id: noteId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp } });}
+   for (const [index, part] of planned.entries()) {await queryDb("CREATE article_chunk CONTENT $fields RETURN AFTER", { fields: { article_id: articleId, chunk_index: index, total_chunks: planned.length, content: part.content, header: part.header, embedding: [...vectors[index]], created_at: timestamp, updated_at: timestamp } });}
   }
  };
  // Writes run inside one transaction; reads use the shared connection.
@@ -473,12 +583,25 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   createIntakeChunks: (intakeId, chunks, idempotencyKey) => transact(tx => tx.createIntakeChunks(intakeId, chunks, idempotencyKey)),
   claimIntakeBatch: (workerId, maxChars, leaseSeconds) => transact(tx => tx.claimIntakeBatch(workerId, maxChars, leaseSeconds)),
   renewIntakeBatch: (leaseToken, leaseSeconds) => transact(tx => tx.renewIntakeBatch(leaseToken, leaseSeconds)),
-  completeIntakeBatch: (leaseToken, noteIds) => transact(tx => tx.completeIntakeBatch(leaseToken, noteIds)),
+  completeIntakeBatch: (leaseToken, articleIds) => transact(tx => tx.completeIntakeBatch(leaseToken, articleIds)),
   releaseIntakeBatch: (leaseToken, error, nextAttemptAt) => transact(tx => tx.releaseIntakeBatch(leaseToken, error, nextAttemptAt)),
   setIntakePaused: (intakeId, paused) => transact(tx => tx.setIntakePaused(intakeId, paused)),
   deleteIntake: intakeId => transact(tx => tx.deleteIntake(intakeId)),
   incrementDreamAge: nodeIds => transact(tx => tx.incrementDreamAge(nodeIds)),
-  init: async () => { await db.connect(`surrealkv://${options.dbPath}`); await db.use({ namespace: "brain", database: "brain" }); try { await db.query(schema); } catch (error) { if (!(error instanceof Error) || !error.message.includes("SEARCH")) {throw error;} await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER")); } await db.query(vectorSchema(options.embeddingDimensions)); await db.query("REMOVE INDEX IF EXISTS note_embedding_hnsw ON note"); await backfillLegacy(); await backfillNoteChunks(); },
+  async init() {
+   await db.connect(`surrealkv://${options.dbPath}`);
+   await db.use({ namespace: "brain", database: "brain" });
+   try { await db.query(schema); }
+   catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("SEARCH")) {throw error;}
+    await db.query(schema.replaceAll("SEARCH ANALYZER", "FULLTEXT ANALYZER"));
+   }
+   await migrateArticles(db);
+   await db.query("DEFINE INDEX IF NOT EXISTS references_pair ON references FIELDS in, out UNIQUE");
+   await db.query(vectorSchema(options.embeddingDimensions));
+   await backfillLegacy();
+   await backfillArticleChunks();
+  },
   close: async () => { await db.close(); },
  } satisfies Storage;
 }

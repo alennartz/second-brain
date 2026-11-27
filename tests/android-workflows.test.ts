@@ -190,12 +190,27 @@ describe("Android workflow application graph operations", () => {
       await storage.createIntakeChunks("raw", chunks);
       const app = productionApplication(storage);
       const expected = await searchMemory(storage, { query: "garden", limit: 20 });
-      const wire = { nodes: [...expected.entities, ...expected.notes], unprocessed: expected.unprocessed };
+      const wire = { nodes: [...expected.entities, ...expected.articles], unprocessed: expected.unprocessed };
       expect(wire.nodes.length).toBeGreaterThan(0);
       const response = await createHttpServer(app).handle(request("/search", { query: "garden", limit: 20 }));
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(wire);
       expect(await storage.getNode(garden.id)).not.toHaveProperty("accessCount");
+    });
+  });
+  test("HTTP graph lookup returns article text and counted entity references", async () => {
+    await withStorage(async storage => {
+      const entity = await storage.createNode({ kind: "entity", name: "Garden", type: "place" });
+      const link = `[[Garden|${entity.id}]]`;
+      const content = `${link} contains native plants. Water ${link} in summer.`;
+      const article = await storage.createNode({ kind: "article", content });
+      const server = createHttpServer(productionApplication(storage));
+      const response = await server.handle(new Request(`http://localhost/graph/${encodeURIComponent(article.id)}`));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        node: { id: article.id, table: "article", content },
+        connections: [{ edge: { table: "references", count: 2, from: article.id, to: entity.id }, node: { id: entity.id } }],
+      });
     });
   });
   test("graph lookup and refresh record explicit access for returned graph records", async () => {

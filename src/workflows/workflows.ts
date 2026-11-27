@@ -23,7 +23,7 @@ export type IngestMutationDiagnostic = {
   tool_name: string;
   tool_call_id?: string;
   argument_keys: ReadonlyArray<string>;
-  kind?: "note" | "entity";
+  kind?: "article" | "entity";
   node_id?: string;
   field?: string;
   payload_hash: string;
@@ -40,9 +40,9 @@ export type IngestBatch = {
   intakeId: string;
   leaseToken: string;
   attemptCount?: number;
-  chunks: ReadonlyArray<{ id: string; chunkIndex: number; content: string; hints: ReadonlyArray<string>; capturedAt: string }>;
+  chunks: ReadonlyArray<{ id: string; chunkIndex: number; content: string; source: string; hints: ReadonlyArray<string>; capturedAt: string }>;
 };
-export type IngestOutcome = { clean: boolean; aborted: boolean; errors: ReadonlyArray<string>; retryable?: boolean; touchedNoteIds?: ReadonlyArray<string> };
+export type IngestOutcome = { clean: boolean; aborted: boolean; errors: ReadonlyArray<string>; retryable?: boolean; touchedArticleIds?: ReadonlyArray<string> };
 export interface IngestWorkflow {
   run(batch: IngestBatch, signal?: AbortSignal): Promise<IngestOutcome>;
 }
@@ -59,9 +59,9 @@ function refusedCall(result: { structuredContent?: Json }): boolean {
 }
 const editableFields = new Set(["name", "type", "description", "content", "source", "summary"]);
 /** The domain kind named by a node ID prefix. */
-function kindFromId(id: string | undefined): "note" | "entity" | undefined {
+function kindFromId(id: string | undefined): "article" | "entity" | undefined {
   const kind = id?.split(":")[0];
-  return kind === "note" || kind === "entity" ? kind : undefined;
+  return kind === "article" || kind === "entity" ? kind : undefined;
 }
 function argumentsRecord(value: Json | undefined): JsonObject {
   if (typeof value === "string") {
@@ -86,8 +86,8 @@ function diagnosticError(event: AgentEvent): string {
 }
 function mutationDiagnostic(batch: IngestBatch, event: AgentEvent, args: JsonObject): IngestMutationDiagnostic {
   const rawId = args.id ?? args.survivorId;
-  const nodeId = typeof rawId === "string" && /^(note|entity):[a-zA-Z0-9_⟨⟩-]+$/.test(rawId) ? rawId : undefined;
-  const kind = args.kind === "note" || args.kind === "entity" ? args.kind : kindFromId(nodeId);
+  const nodeId = typeof rawId === "string" && /^(article|entity):[a-zA-Z0-9_⟨⟩-]+$/.test(rawId) ? rawId : undefined;
+  const kind = args.kind === "article" || args.kind === "entity" ? args.kind : kindFromId(nodeId);
   const field = typeof args.field === "string" && editableFields.has(args.field) ? args.field : undefined;
   const toolName = String(event.toolName);
   const callId = typeof event.toolCallId === "string" ? event.toolCallId : undefined;
@@ -120,7 +120,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
   return { async run(batch, signal) {
     const diagnostics: Array<IngestMutationDiagnostic> = [];
     const pendingArguments = new Map<string, Json>();
-    const touchedNotes = new Set<string>();
+    const touchedArticles = new Set<string>();
     const report = d.onIngestDiagnostic ?? errorReporter("Ingest mutation failed", d.logger);
     const onEvent = (event: AgentEvent) => {
       if (!ingestMutationTools.has(String(event.toolName))) {return;}
@@ -132,7 +132,7 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
       if (event.type !== "tool_execution_end") {return;}
       if (!event.isError) {
         const id = asJsonObject(asJsonObject(event.result)?.structuredContent)?.id;
-        if (typeof id === "string" && id.startsWith("note:")) {touchedNotes.add(id);}
+        if (typeof id === "string" && id.startsWith("article:")) {touchedArticles.add(id);}
         if (callId) {pendingArguments.delete(callId);}
         return;
       }
@@ -149,8 +149,8 @@ export function createIngestWorkflow(d: WorkflowDependencies, guidance: string):
       // Ingest does not tolerate a refused call: the batch may be incomplete, so it retries.
       const errors = [...resultErrors(result, ingestMutationTools), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       const aborted = result.aborted || !!signal?.aborted;
-      const touchedNoteIds = [...touchedNotes];
-      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors), ...(touchedNoteIds.length > 0 && { touchedNoteIds }) };
+      const touchedArticleIds = [...touchedArticles];
+      return { clean: !aborted && !errors.length, aborted, errors, ...nonRetryableOutcome(errors), ...(touchedArticleIds.length > 0 && { touchedArticleIds }) };
     } catch (error) {
       const errors = [errorText(error), ...diagnostics.map(diagnostic => `Ingest mutation failed: ${JSON.stringify(diagnostic)}`)];
       return { clean: false, aborted: !!signal?.aborted, errors, ...nonRetryableOutcome(errors) };
@@ -170,7 +170,7 @@ export interface RecallWorkflow {
 type RecallRunState = { answer?: RecallAnswer };
 const answerSchema = Type.Object({
   answer: Type.String({ minLength: 1, description: "Final answer text for the user." }),
-  nodeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited note or entity IDs returned by this session's read-tool results." })),
+  nodeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited article or entity IDs returned by this session's read-tool results." })),
   edgeIds: Type.Optional(Type.Array(Type.String(), { description: "Cited edge IDs returned by this session's read-tool results." })),
   unprocessedIds: Type.Optional(Type.Array(Type.String(), { description: "Cited raw evidence chunk IDs returned by this session's read-tool results." })),
 }, { additionalProperties: false });
@@ -207,7 +207,7 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
       if (!isJson(value)) {return;}
       const record = asJsonObject(value);
       if (!record) {return;}
-      for (const [key, set] of [["entities", nodes], ["notes", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
+      for (const [key, set] of [["entities", nodes], ["articles", nodes], ["edges", edges], ["unprocessed", raw]] as const) {
         const listed = record[key];
         if (Array.isArray(listed)) {
           for (const item of listed) {
@@ -215,14 +215,14 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
             if (id !== undefined) {
               set.add(id);
             }
-            if (key === "entities" || key === "notes") {
+            if (key === "entities" || key === "articles") {
               collectEmbeddedEdges(item);
             }
           }
         }
       }
       const id = record.id;
-      if (typeof id === "string" && /^(note|entity):/.test(id)) {
+      if (typeof id === "string" && /^(article|entity):/.test(id)) {
         nodes.add(id);
         collectEmbeddedEdges(record);
       }
@@ -279,7 +279,7 @@ export function createRecallWorkflow(d: WorkflowDependencies, guidance: string):
 export type DreamNodeRecord = { id: string; kind?: string; name?: string; type?: string; description?: string; content?: string; summary?: string; source?: string; evidence?: ReadonlyArray<string>; freshnessAt?: string };
 export type DreamPhaseResult = { aborted: boolean; errors: ReadonlyArray<string>; touchedNodeIds?: ReadonlyArray<NodeId> };
 export interface DreamWorkflow {
-  distill(notes: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
+  distill(articles: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
   deduplicate(entities: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
   connect(nodes: ReadonlyArray<DreamNodeRecord>, signal?: AbortSignal): Promise<DreamPhaseResult>;
 }
@@ -297,13 +297,13 @@ export function createDreamWorkflow(d: WorkflowDependencies, guidance: DreamGuid
         if (tool.isError) {continue;}
         const structured = asJsonObject(tool.structuredContent);
         const id = asJsonObject(structured?.survivor)?.id ?? structured?.id;
-        if (typeof id === "string" && /^(note|entity):/.test(id)) {touched.add(id);}
+        if (typeof id === "string" && /^(article|entity):/.test(id)) {touched.add(id);}
       }
       return { aborted: result.aborted || !!signal?.aborted, errors: resultErrors(result, dreamMutationTools, refusedCall), touchedNodeIds: [...touched] };
     } catch (error) { return { aborted: !!signal?.aborted, errors: [errorText(error)] }; }
   }
   return {
-    distill: (notes, signal) => run("distill", notes, signal, distillationPrompt, ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_get_evidence", "memory_store_node", "memory_store_edge"]),
+    distill: (articles, signal) => run("distill", articles, signal, distillationPrompt, ["memory_search", "memory_get_node", "memory_explore", "memory_find_similar", "memory_get_evidence", "memory_store_node", "memory_update_node"]),
     deduplicate: (entities, signal) => run("deduplicate", entities, signal, deduplicationPrompt, ["memory_find_similar", "memory_get_node", "memory_explore", "memory_merge_nodes", "memory_merge_edges", "memory_update_node", "memory_remove_edge", "memory_rename_edge_type"]),
     connect: (nodes, signal) => run("connect", nodes, signal, connectionPrompt, ["memory_find_similar", "memory_suggest_edges", "memory_get_node", "memory_explore", "memory_store_edge", "memory_update_node"]),
   };

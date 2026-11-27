@@ -244,7 +244,7 @@ function candidateScore(query: string, name: string): number {
 
 export type EntityCandidate = { id: string; name: string };
 
-/** Choose an entity result without allowing a note or a weak unrelated hit. */
+/** Choose an entity result without allowing an article or a weak unrelated hit. */
 export function chooseEntityCandidate(query: string, nodes: ReadonlyArray<Record<string, unknown>>): EntityCandidate | undefined {
   const candidates = nodes
     .flatMap(node => (typeof node.id === "string" && node.id.startsWith("entity:") && typeof node.name === "string"

@@ -4,18 +4,35 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:second_brain_mobile/second_brain_mobile.dart';
 
-const node = {'id': 'entity:garden', 'table': 'entity', 'name': 'Garden'};
-const connection = {
+const node = {
+  'id': 'article:layout',
+  'table': 'article',
+  'content': 'The [[Garden|entity:garden]] is behind the shed.',
+};
+const reference = {
   'edge': {
     'id': 'references:1',
     'table': 'references',
-    'from': 'entity:garden',
-    'to': 'note:layout'
+    'from': 'article:layout',
+    'to': 'entity:garden',
+    'count': 1,
   },
-  'node': {'id': 'note:layout', 'table': 'note', 'content': 'Behind shed'}
+  'node': {'id': 'entity:garden', 'table': 'entity', 'name': 'Garden'},
+};
+const relation = {
+  'edge': {
+    'id': 'relates_to:1',
+    'table': 'relates_to',
+    'from': 'article:layout',
+    'to': 'article:soil',
+    'context': 'Preparing the beds',
+  },
+  'node': {'id': 'article:soil', 'table': 'article', 'summary': 'Soil test'},
 };
 const searchBody = {
-  'nodes': [node],
+  'nodes': [
+    {'id': 'article:layout', 'summary': 'Behind shed'},
+  ],
   'unprocessed': [
     {
       'id': 'intake_chunk:1',
@@ -30,18 +47,13 @@ const searchBody = {
 };
 const graphBody = {
   'node': node,
-  'connections': [connection]
+  'connections': [reference, relation],
 };
 const refreshBody = {
   'results': [
-    {
-      'id': 'entity:garden',
-      'status': 'found',
-      'node': node,
-      'connections': [connection]
-    },
-    {'id': 'entity:deleted', 'status': 'missing'}
-  ]
+    {'id': 'article:layout', 'status': 'found', ...graphBody},
+    {'id': 'article:deleted', 'status': 'missing'},
+  ],
 };
 
 HttpBrainGateway gateway(Object body,
@@ -63,8 +75,9 @@ void main() {
       expect(jsonDecode(request.body)['query'], 'garden');
       expect(jsonDecode(request.body)['limit'], 20);
     }).searchMemory('garden', limit: 20);
-    expect(result.nodes.single.id, 'entity:garden');
-    expect(result.nodes.single.name, 'Garden');
+    expect(result.nodes.single.id, 'article:layout');
+    expect(result.nodes.single.table, 'article');
+    expect(result.nodes.single.summary, 'Behind shed');
     expect(result.unprocessed.single.id, 'intake_chunk:1');
     expect(result.unprocessed.single.content, 'Raw thought');
     expect(result.unprocessed.single.isUnprocessed, isTrue);
@@ -75,29 +88,47 @@ void main() {
     expect(result.nodes, isEmpty);
     expect(result.unprocessed, isEmpty);
   });
-  test('node reads expose directed connection endpoints', () async {
+  test('article reads retain full content and both kinds of connections',
+      () async {
     final result = await gateway(graphBody, inspect: (request) {
       expect(request.method, 'GET');
-      expect(Uri.decodeComponent(request.url.path), '/graph/entity:garden');
-    }).getGraph('entity:garden');
-    expect(result.node.id, 'entity:garden');
-    expect(result.connections.single.edge.from, 'entity:garden');
-    expect(result.connections.single.edge.to, 'note:layout');
-    expect(result.connections.single.node.id, 'note:layout');
+      expect(Uri.decodeComponent(request.url.path), '/graph/article:layout');
+    }).getGraph('article:layout');
+    expect(result.node.table, 'article');
+    expect(result.node.content, node['content']);
+
+    final connections = {
+      for (final item in result.connections) item.edge.table: item
+    };
+    final mention = connections['references']!;
+    expect(mention.edge.from, 'article:layout');
+    expect(mention.edge.to, 'entity:garden');
+    expect(mention.node.id, 'entity:garden');
+    expect(mention.edge.count, 1);
+    final explicit = connections['relates_to']!;
+    expect(explicit.edge.to, 'article:soil');
+    expect(explicit.node.id, 'article:soil');
+    expect(explicit.edge.context, 'Preparing the beds');
+    expect(explicit.edge.count, isNull);
   });
   test('batch refresh returns found details and missing results in order',
       () async {
+    const ids = ['article:layout', 'article:deleted'];
     final result = await gateway(refreshBody, inspect: (request) {
       expect(request.method, 'POST');
       expect(request.url.path, '/graph/refresh');
-      expect(
-          jsonDecode(request.body)['ids'], ['entity:garden', 'entity:deleted']);
-    }).refreshGraph(['entity:garden', 'entity:deleted']);
+      expect(jsonDecode(request.body)['ids'], ids);
+    }).refreshGraph(ids);
+    expect(result.results.map((r) => r.id), ids);
+    final found = result.results.first as GraphRefreshFound;
+    expect(found.node.id, 'article:layout');
     expect(
-        result.results.map((r) => r.id), ['entity:garden', 'entity:deleted']);
-    expect(
-        (result.results.first as GraphRefreshFound).connections.single.node.id,
-        'note:layout');
+      found.connections
+          .singleWhere((item) => item.edge.table == 'references')
+          .edge
+          .count,
+      1,
+    );
     expect(result.results.last, isA<GraphRefreshMissing>());
   });
   for (final operation in ['search', 'graph', 'refresh']) {

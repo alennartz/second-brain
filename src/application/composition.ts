@@ -95,7 +95,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
   return {
     createModelRuntime: () => modelRuntime,
     createEmbedder: () => embedder,
-    createStorage: () => createEmbeddedStorage({ dbPath: settings.dbPath, embeddingDimensions: settings.embeddingDimensions, noteChunkChars: settings.noteChunkChars, embedder }),
+    createStorage: () => createEmbeddedStorage({ dbPath: settings.dbPath, embeddingDimensions: settings.embeddingDimensions, articleChunkChars: settings.articleChunkChars, embedder }),
     createPipeline({ storage }) {
       return createIntakePipeline({
         workflow: createIngestWorkflow(workflowDependencies(settings.ingestModel), ingestGuidance), clock: systemClock,
@@ -104,10 +104,10 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
           async stageIntake(request, chunks) { return { chunksStored: await storage.createIntakeChunks(crypto.randomUUID(), chunks.map(c => ({ content: c.content, chunk_index: c.chunkIndex, total_chunks: c.totalChunks, hints: c.hints, source: c.source, captured_at: c.capturedAt })), request.idempotencyKey) }; },
           async claimIntakeBatch() {
             const batch = await storage.claimIntakeBatch(`worker-${process.pid}`, settings.intake.processingBatchChars, settings.intake.leaseSeconds);
-            return batch ? { intakeId: batch.intake_id, leaseToken: batch.lease_token, attemptCount: Math.max(...batch.chunks.map(c => c.attempt_count)), chunks: batch.chunks.map(c => ({ id: c.id, chunkIndex: c.chunk_index, content: c.content, hints: c.hints, capturedAt: c.captured_at ?? c.created_at ?? new Date(systemClock.now()).toISOString() })) } : undefined;
+            return batch ? { intakeId: batch.intake_id, leaseToken: batch.lease_token, attemptCount: Math.max(...batch.chunks.map(c => c.attempt_count)), chunks: batch.chunks.map(c => ({ id: c.id, chunkIndex: c.chunk_index, content: c.content, hints: c.hints, source: c.source, capturedAt: c.captured_at ?? c.created_at ?? new Date(systemClock.now()).toISOString() })) } : undefined;
           },
           renewIntakeBatch: token => storage.renewIntakeBatch(token, settings.intake.leaseSeconds),
-          completeIntakeBatch: (token, noteIds) => storage.completeIntakeBatch(token, noteIds),
+          completeIntakeBatch: (token, articleIds) => storage.completeIntakeBatch(token, articleIds),
           releaseIntakeBatch: (token, error, delay) => storage.releaseIntakeBatch(token, error ?? "Batch aborted", new Date(systemClock.now() + (delay ?? 0)).toISOString()),
           intakeQueueSnapshot: () => storage.intakeQueueSnapshot(),
           pauseIntake: id => storage.setIntakePaused(id, true), resumeIntake: id => storage.setIntakePaused(id, false), discardIntake: id => storage.deleteIntake(id),
@@ -192,7 +192,7 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
           if (!request.query.trim()) {throw new HttpApplicationError("invalid", "Search query must not be blank");}
           const result = await searchMemory(storage, request);
           return {
-            nodes: [...result.entities, ...result.notes].map(node => ({ ...node })),
+            nodes: [...result.entities, ...result.articles].map(node => ({ ...node })),
             unprocessed: result.unprocessed.map(chunk => ({ ...chunk })),
           };
         },

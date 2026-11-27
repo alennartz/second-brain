@@ -11,11 +11,11 @@ import (
 )
 
 var (
-	nodeEntityStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	nodeNoteStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	edgeTableStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
-	selectedStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("2"))
-	detailStyle     = lipgloss.NewStyle().Faint(true).PaddingLeft(4)
+	nodeEntityStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	nodeArticleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
+	edgeTableStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
+	selectedStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("2"))
+	detailStyle      = lipgloss.NewStyle().Faint(true).PaddingLeft(4)
 )
 
 type graphPanel struct {
@@ -116,7 +116,7 @@ func (g graphPanel) renderContent() (string, int) {
 		if i == g.cursor {
 			line = selectedStyle.Render(fmt.Sprintf("%s%s %s", prefix, tag, label))
 		} else {
-			style := nodeNoteStyle
+			style := nodeArticleStyle
 			if n.Table == "entity" {
 				style = nodeEntityStyle
 			}
@@ -148,9 +148,9 @@ func (g graphPanel) renderContent() (string, int) {
 	if len(g.edges) > 0 {
 		b.WriteString("\nEdges:\n")
 		for _, e := range g.edges {
-			fromLabel := truncate(g.findNodeLabel(e.Out), 20)
-			toLabel := truncate(g.findNodeLabel(e.In), 20)
-			rel := formatEdgeTable(e.Table)
+			fromLabel := truncate(g.findNodeLabel(e.From), 20)
+			toLabel := truncate(g.findNodeLabel(e.To), 20)
+			rel := "—" + strings.ReplaceAll(types.EdgeLabel(e), "_", " ") + "→"
 			line := fmt.Sprintf("  %s %s %s",
 				fromLabel,
 				edgeTableStyle.Render(rel),
@@ -167,20 +167,6 @@ func (g graphPanel) renderContent() (string, int) {
 
 func (g graphPanel) View() string {
 	return g.viewport.View()
-}
-
-// formatEdgeTable converts an edge table name to a readable relation label.
-func formatEdgeTable(table string) string {
-	switch table {
-	case "references":
-		return "—references→"
-	case "relates_to":
-		return "—relates to→"
-	case "derived_from":
-		return "—derived from→"
-	default:
-		return "—" + strings.ReplaceAll(table, "_", " ") + "→"
-	}
 }
 
 // truncate shortens a string to maxLen runes, adding "..." if truncated.

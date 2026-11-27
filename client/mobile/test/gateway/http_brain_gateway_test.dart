@@ -127,8 +127,8 @@ void main() {
           'context': {
             'nodes': [
               {
-                'id': 'note:1',
-                'table': 'note',
+                'id': 'article:1',
+                'table': 'article',
                 'content': 'Content',
                 'name': 'Name',
                 'type': 'Type',
@@ -141,9 +141,10 @@ void main() {
               {
                 'id': 'references:1',
                 'table': 'references',
-                'from': 'note:1',
+                'from': 'article:1',
                 'to': 'entity:2',
-                'context': 'Link'
+                'context': 'Link',
+                'count': 2,
               }
             ],
             'unprocessed': [],
@@ -154,7 +155,7 @@ void main() {
         .whereType<GraphNodeEvidence>()
         .toList();
     expect(items, hasLength(2));
-    final from = items.singleWhere((item) => item.node.id == 'note:1');
+    final from = items.singleWhere((item) => item.node.id == 'article:1');
     expect(from.links, isEmpty);
     expect(from.node.content, 'Content');
     expect(from.node.name, 'Name');
@@ -163,9 +164,10 @@ void main() {
     expect(from.node.summary, 'Summary');
     final to = items.singleWhere((item) => item.node.id == 'entity:2');
     expect(to.links, hasLength(1));
-    expect(to.links.single.from, 'note:1');
+    expect(to.links.single.from, 'article:1');
     expect(to.links.single.to, 'entity:2');
     expect(to.links.single.context, 'Link');
+    expect(to.links.single.count, 2);
   });
   test('health checks GET /health and accepts a successful ok response',
       () async {
@@ -328,12 +330,17 @@ void main() {
               'table': 'entity',
               'name': 'Garden plot',
             },
+            {
+              'id': 'article:layout',
+              'table': 'article',
+              'content': 'The [[Garden plot|entity:garden]] is in the south beds.',
+            },
           ],
           'edges': [
             {
               'id': 'references:1',
               'table': 'references',
-              'from': 'note:layout',
+              'from': 'article:layout',
               'to': 'entity:garden',
               'context': 'The layout applies to this plot.',
             },
@@ -341,15 +348,21 @@ void main() {
               'id': 'relates_to:2',
               'table': 'relates_to',
               'from': 'entity:garden',
-              'to': 'note:soil',
+              'to': 'article:soil',
               'context': 'The plot has a soil test.',
             },
             {
               'id': 'relates_to:3',
               'table': 'relates_to',
-              'from': 'note:missing',
+              'from': 'article:missing',
               'to': 'entity:orphan',
               'context': 'No endpoint node was returned.',
+            },
+            {
+              'id': 'derived_from:1',
+              'table': 'derived_from',
+              'from': 'article:layout',
+              'to': 'intake_chunk:1',
             },
           ],
           'unprocessed': [
@@ -377,7 +390,7 @@ void main() {
       'hints': <String>[],
     });
     expect(result.answer, 'The garden decision is in the south beds.');
-    expect(result.evidence, hasLength(3));
+    expect(result.evidence, hasLength(4));
 
     final graph = result.evidence.whereType<GraphNodeEvidence>().firstWhere(
           (item) => item.node.id == 'entity:garden',
@@ -385,7 +398,7 @@ void main() {
     expect(graph.links, hasLength(2));
     expect(
       graph.links.map((link) => link.to),
-      containsAll(<String>['entity:garden', 'note:soil']),
+      containsAll(<String>['entity:garden', 'article:soil']),
     );
     expect(
       graph.links.map((link) => link.context),
@@ -398,11 +411,16 @@ void main() {
     final orphan = result.evidence.whereType<GraphNodeEvidence>().firstWhere(
           (item) => item.links.any((link) => link.id == 'relates_to:3'),
         );
-    expect(orphan.node.id, isIn(['note:missing', 'entity:orphan']));
+    expect(orphan.node.id, isIn(['article:missing', 'entity:orphan']));
     expect(orphan.links, hasLength(1));
     expect(orphan.links.single.id, 'relates_to:3');
 
+    final article = result.evidence.whereType<GraphNodeEvidence>().singleWhere(
+          (item) => item.node.id == 'article:layout',
+        );
     final raw = result.evidence.whereType<UnprocessedEvidence>().single;
+    expect(article.links.single.table, 'derived_from');
+    expect(article.links.single.to, raw.chunk.id);
     expect(raw.chunk.id, 'intake_chunk:1');
     expect(raw.chunk.intakeId, 'intake:1');
     expect(raw.chunk.chunkPosition, 0);
@@ -412,7 +430,7 @@ void main() {
     expect(graph.node.table, 'entity');
     expect(graph.node.name, 'Garden plot');
     expect(graph.links.firstWhere((link) => link.id == 'references:1').from,
-        'note:layout');
+        'article:layout');
     expect(graph.links.firstWhere((link) => link.id == 'references:1').table,
         'references');
     expect(raw.chunk.hints, ['garden']);

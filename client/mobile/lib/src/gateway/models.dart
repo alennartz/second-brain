@@ -26,7 +26,16 @@ final class GraphNode {
   final String? description;
   final String? summary;
   final String? freshnessAt;
+
+  bool get isArticle => switch (table.trim().toLowerCase()) {
+        'article' || 'note' => true,
+        _ => false,
+      };
 }
+
+/// Workspace records and Answer snapshots can retain an article's former ID.
+String currentGraphNodeId(String id) =>
+    id.startsWith('note:') ? id.replaceFirst('note:', 'article:') : id;
 
 /// A directed edge attached to a graph evidence node.
 final class LinkedEdge {
@@ -36,6 +45,7 @@ final class LinkedEdge {
     required this.from,
     required this.to,
     this.context,
+    this.count,
     this.freshnessAt,
   });
 
@@ -44,6 +54,7 @@ final class LinkedEdge {
   final String from;
   final String to;
   final String? context;
+  final int? count;
   final String? freshnessAt;
 }
 

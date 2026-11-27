@@ -30,11 +30,16 @@ Map<String, dynamic> encodeGraphNode(GraphNode node) => {
       'freshness_at': node.freshnessAt,
     };
 
-GraphNode decodeGraphNode(Object? value) {
+GraphNode decodeGraphNode(Object? value) => _decodeGraphNode(value);
+
+GraphNode _decodeGraphNode(Object? value, {bool live = false}) {
   final map = _map(value, 'graph node');
+  final id = _requiredString(map, 'id');
+  final table = _requiredString(map, 'table');
+  final liveId = live ? currentGraphNodeId(id) : id;
   return GraphNode(
-    id: _requiredString(map, 'id'),
-    table: _requiredString(map, 'table'),
+    id: liveId,
+    table: liveId == id ? table : 'article',
     content: _optionalString(map, 'content'),
     name: _optionalString(map, 'name'),
     type: _optionalString(map, 'type'),
@@ -50,17 +55,27 @@ Map<String, dynamic> encodeLinkedEdge(LinkedEdge edge) => {
       'from': edge.from,
       'to': edge.to,
       'context': edge.context,
+      if (edge.count != null) 'count': edge.count,
       'freshness_at': edge.freshnessAt,
     };
 
-LinkedEdge decodeLinkedEdge(Object? value) {
+LinkedEdge decodeLinkedEdge(Object? value) => _decodeLinkedEdge(value);
+
+LinkedEdge _decodeLinkedEdge(Object? value, {bool live = false}) {
   final map = _map(value, 'linked edge');
+  final from = _requiredString(map, 'from');
+  final to = _requiredString(map, 'to');
+  final count = map['count'];
+  if (count != null && count is! int) {
+    throw const FormatException('count must be an integer');
+  }
   return LinkedEdge(
     id: _requiredString(map, 'id'),
     table: _requiredString(map, 'table'),
-    from: _requiredString(map, 'from'),
-    to: _requiredString(map, 'to'),
+    from: live ? currentGraphNodeId(from) : from,
+    to: live ? currentGraphNodeId(to) : to,
     context: _optionalString(map, 'context'),
+    count: count as int?,
     freshnessAt: _optionalString(map, 'freshness_at'),
   );
 }
@@ -172,7 +187,7 @@ Workspace decodeWorkspace(Object? value) {
         throw const FormatException('workspace node expansion must be boolean');
       }
       return WorkspaceNode(
-        node: decodeGraphNode(nodeMap['node']),
+        node: _decodeGraphNode(nodeMap['node'], live: true),
         status: _decodeWorkspaceStatus(nodeMap['status']),
         expanded: expanded,
       );
@@ -180,7 +195,7 @@ Workspace decodeWorkspace(Object? value) {
     edges: _decodeList(map['edges'], (item) {
       final edgeMap = _map(item, 'workspace edge');
       return WorkspaceEdge(
-        edge: decodeLinkedEdge(edgeMap['edge']),
+        edge: _decodeLinkedEdge(edgeMap['edge'], live: true),
         status: _decodeWorkspaceStatus(edgeMap['status']),
       );
     }),

@@ -1,7 +1,7 @@
 # Second Brain
 
-Second Brain stores, connects, and retrieves notes and ideas. It stages intake
-text for immediate search, then organizes it in a graph with Pi workflows.
+Second Brain stores and retrieves knowledge. It stages source text for immediate
+search, then uses Pi workflows to organize it into articles and entities.
 The server runs as a Bun-native TypeScript application with an embedded
 SurrealDB database.
 
@@ -26,13 +26,25 @@ make build-client
 ./client/brain ingest "A first memory"
 ```
 
-The server initializes a fresh latest-schema `surrealkv://` database at
-`BRAIN_DB_PATH`. It does not migrate database files from the former server. The
-Docker image carries its dedicated Pi model and settings files under
-`config/pi`; it does not depend on the host's `~/.pi/agent` directory.
-Before cutover, build the Bun image, then archive and reset the active database
-with the procedure in [`deploy/README.md`](deploy/README.md). To start over later,
-stop the server and remove its database directory.
+The server opens or creates a SurrealKV database at `BRAIN_DB_PATH`. It does not
+support database files from the former Python server. The Docker image uses the
+Pi model and settings files in `config/pi`, not the host's `~/.pi/agent` directory.
+
+### Upgrade to articles
+
+Before upgrading a Bun database, stop the server and back up its database
+directory. For the systemd deployment, [`make deploy`](deploy/README.md) takes
+a pre-update archive before it restarts the service.
+
+On startup, the new server moves notes and their chunks to the article tables.
+The record keys stay the same, but node IDs change from `note:` to `article:`.
+Upgrade clients and Pi tools with the server. Set `BRAIN_ARTICLE_CHUNK_CHARS`
+if you used `BRAIN_NOTE_CHUNK_CHARS` to override the chunk size.
+
+Migration retains article text, evidence, and existing chunk vectors. Legacy
+entity references start at count 1 until the article links to that entity in
+its text. The migration does not merge articles. To roll back the server, use
+the pre-upgrade archive.
 
 ## HTTP API
 
@@ -112,7 +124,7 @@ All settings use environment variables. Workflow model references use
 
 | Variable | Default | Description |
 |---|---|---|
-| `BRAIN_DB_PATH` | `data/brain.db` | Fresh SurrealKV database path |
+| `BRAIN_DB_PATH` | `data/brain.db` | SurrealKV database path |
 | `BRAIN_SESSION_DIR` | `~/.state/second-brain` | Parent directory for workflow transcripts |
 | `BRAIN_PROVIDER_TRACE` | `false` | Capture private provider requests and stream chunks |
 | `BRAIN_INGEST_MODEL` | required | Model for intake organization |
@@ -121,7 +133,7 @@ All settings use environment variables. Workflow model references use
 | `BRAIN_EMBEDDING_MODEL` | `local:granite-embedding-small-english-r2` (or `openai:text-embedding-3-small` when `OPENAI_API_KEY` or `OPENAI_BASE_URL` is set) | Embedding model |
 | `BRAIN_EMBEDDING_DIMENSIONS` | `384` (local) / `1536` (OpenAI) | Vector dimensions |
 | `BRAIN_EMBEDDING_CACHE_DIR` | `~/.cache/second-brain/models` | Disk cache for downloaded local ONNX model files |
-| `BRAIN_NOTE_CHUNK_CHARS` | `2000` | Maximum note chunk size for child embeddings |
+| `BRAIN_ARTICLE_CHUNK_CHARS` | `2000` | Maximum article chunk length before adding the embedding context header |
 | `BRAIN_DREAM_ENABLED` | `true` | Enable idle dream scheduling |
 | `BRAIN_INTAKE_MAX_REQUEST_CHARS` | `100000` | Maximum intake request size |
 | `BRAIN_INTAKE_CHUNK_CHARS` | `4000` | Maximum staged chunk size |

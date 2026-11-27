@@ -11,8 +11,8 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_store_edge",
     label: "Store Edge",
-    description: "Create one typed relationship between two existing nodes. Returns status created, or skipped with reason self-edge or duplicate. Missing endpoint nodes fail the call.",
-    promptSnippet: "Relate two existing nodes with one typed, directed relationship.",
+    description: "Create a typed relationship between existing articles or between existing entities. Returns created with the edge, or skipped for a self-edge or duplicate. Article-to-entity references belong in article text.",
+    promptSnippet: "Connect two articles or two entities with an explicit relationship.",
     promptGuidelines: ["Before calling memory_store_edge, inspect both endpoints, verify the relationship is supported, and use canonical node IDs."],
     parameters: storeEdgeInput,
     outputSchema: storeEdgeOutput,

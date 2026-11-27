@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'gateway/brain_gateway.dart';
 import 'gateway/errors.dart';
+import 'gateway/models.dart';
 import 'persistence/models.dart';
 import 'persistence/settings_store.dart';
 import 'screens/answer_history_screen.dart';
@@ -648,7 +649,8 @@ final class _DurableConfiguredApplicationState
     );
   }
 
-  Future<void> _openGraphNode(String brainId, String nodeId) async {
+  Future<void> _openGraphNode(String brainId, String recordId) async {
+    final nodeId = currentGraphNodeId(recordId);
     try {
       final profiles = await widget.store.profiles.list();
       if (!profiles.any((candidate) => candidate.id == brainId)) {

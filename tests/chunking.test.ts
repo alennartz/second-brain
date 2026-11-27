@@ -75,6 +75,13 @@ describe("splitIntoChunks", () => {
     }
   });
 
+  test("drops overlap when the next paragraph fills the budget", () => {
+    const text = `${"a".repeat(79)}\n\nb\n\n${"c".repeat(100)}`;
+    const chunks = splitIntoChunks(text, 100, 0.2);
+    expect(chunks.every(chunk => chunk.length <= 100)).toBe(true);
+    expect(chunks.join("")).toBe(text);
+  });
+
   test("without overlap it matches splitSource output", () => {
     const text = sentences(20);
     expect(splitIntoChunks(text, 200)).toEqual(splitSource(text, 200));

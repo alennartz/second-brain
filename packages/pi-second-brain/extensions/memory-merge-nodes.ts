@@ -10,7 +10,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_merge_nodes",
     label: "Merge Nodes",
-    description: "Merge loser nodes into one survivor of the same kind. Loser edges move to the survivor, duplicate relationships collapse, and losers are deleted in one transaction. Returns survivor and removedIds.",
+    description: "Merge nodes of the same kind, move their explicit relationships, and return survivor and removedIds. Entity merges retarget inline links, and article merges retain document evidence. The operation deletes the losers in one transaction.",
     promptSnippet: "Collapse duplicate nodes into one survivor, keeping their relationships.",
     promptGuidelines: ["Before calling memory_merge_nodes, read each candidate with memory_get_node, merge only supported identities, and reconcile fields explicitly."],
     exposure: "deferred" as const,

@@ -36,7 +36,7 @@ describe("shared HTTP TypeBox schema boundaries", () => {
   test("path schemas require named string identities", () => {
     const schemas = createHttpSchemas();
     for (const [schema, name] of [[schemas.graphParams, "record_id"], [schemas.intakeParams, "intake_id"], [schemas.dreamParams, "job_id"]] as const) {
-      expect(Value.Check(schema, { [name]: "note:1" })).toBe(true);
+      expect(Value.Check(schema, { [name]: "article:1" })).toBe(true);
       expect(Value.Check(schema, { [name]: 1 })).toBe(false);
       expect(Value.Check(schema, {})).toBe(false);
     }
@@ -50,10 +50,10 @@ describe("shared HTTP TypeBox schema boundaries", () => {
   });
   test("graph responses type the node and edge fields without embedding requirements", () => {
     const schema = createHttpSchemas().graphResponse;
-    expect(Value.Check(schema, { node: { id: "note:1", content: "memory" }, connections: [{ edge: { id: "references:1", from: "note:1", to: "entity:1", table: "references", context: "mentions" }, node: { id: "entity:1", name: "Ada" } }] })).toBe(true);
-    expect(Value.Check(schema, { node: { id: "note:1", embedding: [1, 0, 0] }, connections: [] })).toBe(true);
+    expect(Value.Check(schema, { node: { id: "article:1", content: "memory" }, connections: [{ edge: { id: "references:1", from: "article:1", to: "entity:1", table: "references", context: "mentions" }, node: { id: "entity:1", name: "Ada" } }] })).toBe(true);
+    expect(Value.Check(schema, { node: { id: "article:1", embedding: [1, 0, 0] }, connections: [] })).toBe(true);
     expect(Value.Check(schema, { node: { content: "memory" }, connections: [] })).toBe(false);
-    expect(Value.Check(schema, { node: { id: "note:1" }, connections: [{ edge: { id: "references:1" }, node: { id: "entity:1" } }] })).toBe(false);
+    expect(Value.Check(schema, { node: { id: "article:1" }, connections: [{ edge: { id: "references:1" }, node: { id: "entity:1" } }] })).toBe(false);
     expect(Value.Check(schema, { connections: [] })).toBe(false);
   });
 });

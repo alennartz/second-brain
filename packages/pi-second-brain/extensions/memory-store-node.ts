@@ -10,9 +10,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_store_node",
     label: "Store Node",
-    description: "Create one entity (kind, name, type, description) or one note (kind, content, source, summary). Returns the stored node with its canonical id. Each call creates a new node; it never updates or merges.",
-    promptSnippet: "Create one new note or entity when information is missing.",
-    promptGuidelines: ["Before calling memory_store_node, use memory_search to check for existing knowledge."],
+    description: "Create one article or entity and return the stored record with its canonical ID. An article link with an unknown or non-entity ID fails the call.",
+    promptSnippet: "Create an article for a new topic or record a new entity.",
+    promptGuidelines: ["Before calling memory_store_node, use memory_search to check for existing knowledge.", "Before adding article links with memory_store_node, verify the entity IDs with memory_get_node."],
     parameters: storeNodeInput,
     outputSchema: storeNodeOutput,
     annotations: { destructiveHint: false },

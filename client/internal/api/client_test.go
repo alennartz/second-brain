@@ -15,7 +15,7 @@ import (
 
 func TestRecall(t *testing.T) {
 	ctx := &types.Context{
-		Nodes: []types.Node{{ID: "note:1", Table: "note", Content: "GTD stuff"}},
+		Nodes: []types.Node{{ID: "article:1", Table: "article", Content: "GTD stuff"}},
 		Edges: []types.Edge{},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,25 +64,43 @@ func TestConverse(t *testing.T) {
 	}
 }
 
-func TestGraph(t *testing.T) {
+func TestGraphArticle(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/graph/note:abc" {
+		if r.Method != http.MethodGet || r.URL.Path != "/graph/article:abc" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}
-		_ = json.NewEncoder(w).Encode(types.GraphResponse{
-			Node:        types.Node{ID: "note:abc", Table: "note", Content: "test"},
-			Connections: []types.Connection{},
-		})
+		_, _ = io.WriteString(w, `{
+			"node":{"id":"article:abc","table":"article","content":"[[GTD|entity:gtd]] and [[GTD|entity:gtd]]","source":"cli","evidence":["intake_chunk:source"]},
+			"connections":[
+				{"edge":{"id":"references:1","table":"references","from":"article:abc","to":"entity:gtd","count":2},"node":{"id":"entity:gtd","table":"entity","name":"GTD"}},
+				{"edge":{"id":"relates_to:1","table":"relates_to","from":"article:abc","to":"article:related"},"node":{"id":"article:related","table":"article"}}
+			]
+		}`)
 	}))
 	defer srv.Close()
 
-	c := api.New(srv.URL)
-	resp, err := c.Graph("note:abc")
+	resp, err := api.New(srv.URL).Graph("article:abc")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Node.ID != "note:abc" {
-		t.Errorf("got node ID %q", resp.Node.ID)
+	node := resp.Node
+	if node.ID != "article:abc" || node.Table != "article" || node.Content != "[[GTD|entity:gtd]] and [[GTD|entity:gtd]]" {
+		t.Errorf("got article %+v", node)
+	}
+	if node.Source != "cli" || len(node.Evidence) != 1 || node.Evidence[0] != "intake_chunk:source" {
+		t.Errorf("lost article provenance: source %q, evidence %v", node.Source, node.Evidence)
+	}
+	edges := make(map[string]types.Edge)
+	for _, conn := range resp.Connections {
+		edges[conn.Edge.Table] = conn.Edge
+	}
+	ref := edges["references"]
+	if ref.Count == nil || *ref.Count != 2 || ref.From != "article:abc" || ref.To != "entity:gtd" {
+		t.Errorf("got reference %+v, want two occurrences from article:abc to entity:gtd", ref)
+	}
+	related := edges["relates_to"]
+	if related.Count != nil || related.From != "article:abc" || related.To != "article:related" {
+		t.Errorf("got related edge %+v, want an uncounted edge from article:abc to article:related", related)
 	}
 }
 

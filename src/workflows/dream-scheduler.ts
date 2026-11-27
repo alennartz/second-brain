@@ -11,7 +11,7 @@ export type DreamCycleResult = {
 export type DreamRecord = DreamNodeRecord & { dreamAge: number };
 export interface DreamQueue {
   countNodes(): Promise<number>;
-  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<ReadonlyArray<DreamRecord>>;
+  selectDreamBatch(kind: "entity" | "all" | "article", limit: number): Promise<ReadonlyArray<DreamRecord>>;
   incrementDreamAge(nodeIds: ReadonlyArray<string>): Promise<void>;
 }
 export type DreamSchedulerDependencies = {
@@ -51,7 +51,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
     catch (error) { return { ...result, distillation: "failed", deduplication: "failed", errors: [String(error)] }; }
     const processed = new Set<string>();
     const phases = [
-      { kind: "note", phase: "distillation" },
+      { kind: "article", phase: "distillation" },
       { kind: "entity", phase: "deduplication" },
       { kind: "all", phase: "connection" },
     ] as const;
@@ -72,7 +72,7 @@ export function createDreamScheduler(d: DreamSchedulerDependencies): DreamSchedu
     }
     if (result.aborted) {return result;}
     if (processed.size) {
-      try { await d.queue.incrementDreamAge([...processed].filter(id => /^(note|entity):/.test(id))); }
+      try { await d.queue.incrementDreamAge([...processed].filter(id => /^(article|entity):/.test(id))); }
       catch (error) { result.errors.push(String(error)); }
     }
     return result;

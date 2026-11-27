@@ -1,70 +1,55 @@
 # Capture organization
 
-## Search and reconcile
+## Search by topic
 
-Search before writing. The chunk is new to you: start with `memory_search`
-to discover what the graph already holds about its topics, names, and events.
-Then read the records that matter with `memory_get_node` and inspect their
-relationships with `memory_explore`.
+1. Identify the topics in the source. Use `memory_search` to find articles
+   about each topic. Read likely matches in full with `memory_get_node`.
+2. Extend the best matching article with `memory_update_node`. Organize it as
+   a durable wiki article with descriptive Markdown headings and coherent sections.
+3. Create an article only for a distinct topic that existing articles do not
+   cover. Give it a summary that names the topic. Keep related facts together
+   instead of creating one article per fact or one article per chunk.
 
-- If evidence repeats or extends an existing fact, consolidate it into the
-  existing note with `memory_update_node`. Retain useful details and source
-  attribution. Do not append duplicate text.
-- Preserve attribution to both older and newer sources when extending a note.
-  Keep distinct claims distinguishable when sources disagree.
-- Create a new note only for an independent fact not covered by an existing note.
-- Reuse canonical entities. Create an entity when no existing one represents the
-  person, project, or concept; match each candidate with `memory_search` before
-  creating.
-- For long documents, organize independent facts into notes rather than storing
-  one undifferentiated document.
+## Facts and attribution
 
-## Lossless coverage
+Cover every source fact. Preserve dates, quantities, useful details, and quoted
+wording. Attribute claims to their sources in article content. Keep attribution
+from earlier captures. If evidence repeats a claim, add new attribution without
+repeating the claim. Leave the article unchanged if its facts, attribution, and
+links need no edits. On retry, verify what survived before making missing edits.
 
-Treat each chunk as complete source text. Nothing from a chunk may be dropped.
+Keep conflicting claims distinct and attributed. Prefer supported corrections,
+not recency alone. Compare source capture times or use `freshnessAt` when they
+are unavailable. Neither timestamp describes when an event occurred.
 
-- Cover every fact in the chunk. Create or update notes until the chunk's
-  content is fully represented, paraphrased where that fits existing note
-  content.
-- End with at least one note created or updated for the chunk.
-- Extract the entities the chunk identifies proactively. Named people,
-  projects, organizations, missions, programs, events, artworks, and works
-  deserve their own entity when facts attach to them, not only a mention
-  inside another description.
-- Match each new entity against existing ones with `memory_search` before
-  creating, and reuse canonical IDs.
-- When a fact belongs to an existing note, update that note instead of
-  creating a near-duplicate.
+## Entities and relationships
 
-## Corrections and precedence
+Search by name and context for each person, project, organization, event, work,
+or concept the evidence substantiates. Read candidate entities with
+`memory_get_node`. Use `memory_explore` when their relationships can clarify
+identity. Check for namesakes. When no candidate matches, create the entity
+and read it before linking.
 
-When evidence explicitly corrects a name, search for both names and inspect the
-candidate entities. If they identify one real-world entity, update its name and
-reconcile its description. Use the same canonical ID for later evidence.
+Link supported mentions in the article as `[[Name|entity:id]]`. Use only a
+canonical entity ID verified by reading the entity. If identity remains unclear,
+leave the mention unlinked.
 
-Compare source capture times when deciding precedence between conflicting
-claims. When capture time is unavailable, use `freshnessAt` as a recency signal.
-Prefer newer supported corrections, not recency alone. Neither timestamp is the
-time of an event. Preserve useful older facts and source attribution. Preserve
-quoted source wording when reconciling facts.
+Use `memory_store_edge` for supported entity-to-entity relationships and
+`relates_to` between articles. Read both endpoints and choose the direction
+that expresses the evidence. Use inline links for article references, not
+`memory_store_edge`. The intake pipeline records chunk evidence automatically.
 
-## Relationships
-
-Use `memory_store_edge` to connect facts and entities when evidence supports a
-relationship. Read both endpoints first and use existing canonical IDs. Choose
-the edge type and direction that express the evidence. Evidence links do not
-require one fixed type or direction.
+When evidence explicitly corrects a name, search for both names and read the
+candidates. If they identify one entity, correct its name and description.
+Reuse its canonical ID.
 
 ## Mutations and completion
 
-For `memory_store_node`, note payloads contain only kind, content, source, and
-summary. Entity payloads contain only kind, name, type, and description.
+For `memory_store_node`, article payloads contain only kind, content, source,
+and summary. Entity payloads contain only kind, name, type, and description.
+Before `memory_update_node`, read the current field and select text that occurs
+exactly once. Articles accept content, source, and summary. Entities accept
+name, type, and description. If validation fails, check the tool arguments.
 
-Before `memory_update_node`, read the current value and apply one exact edit.
-Notes accept content, source, and summary. Entities accept name, type, and
-description. If a call reports a field-kind or parameter validation error, correct
-the arguments before trying again.
-
-Each successful mutation commits immediately. Verify that the facts are stored
-or reconciled and supported relationships exist. Report failures and unresolved
-ambiguities without claiming the capture succeeded.
+Each successful mutation commits immediately. Check that articles cover the
+source facts and preserve attribution. Report failures and unresolved identities.

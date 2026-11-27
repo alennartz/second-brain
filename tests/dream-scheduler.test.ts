@@ -11,7 +11,7 @@ function dependencies(): DreamSchedulerDependencies {
     },
     queue: {
       countNodes: async () => 2,
-      selectDreamBatch: async kind => kind === "entity" ? [{ id: "entity:a", dreamAge: 0 }] : [{ id: "note:b", dreamAge: 0 }],
+      selectDreamBatch: async kind => kind === "entity" ? [{ id: "entity:a", dreamAge: 0 }] : [{ id: "article:b", dreamAge: 0 }],
       incrementDreamAge: async () => {},
     },
     clock: { now: () => 0, sleep: async (_ms, signal) => new Promise<void>(resolve => { signal?.addEventListener("abort", () => resolve(), { once: true }); }) },
@@ -20,24 +20,24 @@ function dependencies(): DreamSchedulerDependencies {
 }
 
 describe("dream scheduler cycle", () => {
-  test("distills notes before deduplicating entities and connecting nodes, advancing dream age", async () => {
+  test("distills articles before deduplicating entities and connecting nodes, advancing dream age", async () => {
     const deps = dependencies();
     const phases: Array<string> = [];
     const aged: Array<string> = [];
     const selections: Array<[string, number]> = [];
     deps.queue.selectDreamBatch = async (kind, limit) => {
       selections.push([kind, limit]);
-      return [{ id: kind === "entity" ? "entity:a" : "note:b", dreamAge: 0 }];
+      return [{ id: kind === "entity" ? "entity:a" : "article:b", dreamAge: 0 }];
     };
-    deps.workflow.distill = async notes => { phases.push(`distill:${notes.map(n => n.id).join(",")}`); return { aborted: false, errors: [], touchedNodeIds: ["entity:new"] }; };
+    deps.workflow.distill = async articles => { phases.push(`distill:${articles.map(a => a.id).join(",")}`); return { aborted: false, errors: [], touchedNodeIds: ["entity:new"] }; };
     deps.workflow.deduplicate = async entities => { phases.push(`dedup:${entities.map(n => n.id).join(",")}`); return { aborted: false, errors: [], touchedNodeIds: entities.map(n => n.id) }; };
     deps.workflow.connect = async nodes => { phases.push(`connect:${nodes.map(n => n.id).join(",")}`); return { aborted: false, errors: [] }; };
     deps.queue.incrementDreamAge = async ids => { aged.push(...ids); };
     const result = await createDreamScheduler(deps).runCycle();
-    expect(phases).toEqual(["distill:note:b", "dedup:entity:a", "connect:note:b"]);
-    expect(selections).toEqual([["note", 2], ["entity", 2], ["all", 2]]);
+    expect(phases).toEqual(["distill:article:b", "dedup:entity:a", "connect:article:b"]);
+    expect(selections).toEqual([["article", 2], ["entity", 2], ["all", 2]]);
     expect(aged).toContain("entity:a");
-    expect(aged).toContain("note:b");
+    expect(aged).toContain("article:b");
     expect(aged).toContain("entity:new");
     expect(result).toEqual({ aborted: false, distillation: "completed", deduplication: "completed", connection: "completed", errors: [] });
   });

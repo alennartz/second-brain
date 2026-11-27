@@ -22,9 +22,9 @@ describe("benchmark assertion evidence", () => {
     }
   });
 
-  test("chooses the strongest entity result and excludes notes", () => {
+  test("chooses the strongest entity result and excludes articles", () => {
     expect(chooseEntityCandidate("von Braun", [
-      { id: "note:source", name: "Wernher von Braun source" },
+      { id: "article:source", name: "Wernher von Braun source" },
       { id: "entity:weak", name: "Braun" },
       { id: "entity:exact", name: "Wernher von Braun" },
     ])).toEqual({ id: "entity:exact", name: "Wernher von Braun" });

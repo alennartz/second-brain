@@ -9,9 +9,9 @@ test("records unique IDs in one access write", async () => {
       calls.push({ ids, at: timestamp });
       return ids.length;
     },
-  }, ["note:a", "note:a", "references:edge"], at);
+  }, ["article:a", "article:a", "references:edge"], at);
 
-  expect(calls).toEqual([{ ids: ["note:a", "references:edge"], at }]);
+  expect(calls).toEqual([{ ids: ["article:a", "references:edge"], at }]);
   expect(recorded).toBe(2);
 });
 

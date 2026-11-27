@@ -22,8 +22,8 @@ func TestCaptureAndFreshnessFieldsDecodeFromResponses(t *testing.T) {
 	raw := `{
 		"answer":"Recent evidence.",
 		"context":{
-			"nodes":[{"id":"note:recent","table":"note","freshness_at":"2026-01-02T03:04:05+02:00"}],
-			"edges":[{"id":"references:recent","table":"references","in":"entity:topic","out":"note:recent","freshness_at":"2026-01-02T03:04:05+02:00"}],
+			"nodes":[{"id":"article:recent","table":"article","freshness_at":"2026-01-02T03:04:05+02:00"}],
+			"edges":[{"id":"references:recent","table":"references","from":"article:recent","to":"entity:topic","freshness_at":"2026-01-02T03:04:05+02:00"}],
 			"unprocessed":[{"id":"intake_chunk:recent","intake_id":"intake-1","chunk_index":0,"total_chunks":1,"content":"Recent source","captured_at":"2026-01-02T03:04:05+02:00","unprocessed":true}]
 		}
 	}`
@@ -49,8 +49,8 @@ func TestRecallContextKeepsUnprocessedEvidenceOutsideGraphArrays(t *testing.T) {
 	raw := `{
 		"answer":"The intake contains a pending fact.",
 		"context":{
-			"nodes":[{"id":"note:organized","table":"note","content":"Organized fact"}],
-			"edges":[{"id":"references:organized","table":"references","in":"entity:topic","out":"note:organized"}],
+			"nodes":[{"id":"article:organized","table":"article","content":"Organized fact"}],
+			"edges":[{"id":"derived_from:organized","table":"derived_from","from":"article:organized","to":"intake_chunk:source"}],
 			"unprocessed":[{
 				"id":"intake_chunk:pending","table":"intake_chunk","intake_id":"intake-1",
 				"chunk_index":1,"total_chunks":3,"content":"Pending source passage",
@@ -66,11 +66,11 @@ func TestRecallContextKeepsUnprocessedEvidenceOutsideGraphArrays(t *testing.T) {
 		t.Fatal("expected context")
 	}
 	ctx := response.Context
-	if len(ctx.Nodes) != 1 || ctx.Nodes[0].ID != "note:organized" {
+	if len(ctx.Nodes) != 1 || ctx.Nodes[0].ID != "article:organized" {
 		t.Fatalf("intake evidence changed graph nodes: %+v", ctx.Nodes)
 	}
-	if len(ctx.Edges) != 1 || ctx.Edges[0].ID != "references:organized" {
-		t.Fatalf("intake evidence changed graph edges: %+v", ctx.Edges)
+	if len(ctx.Edges) != 1 || ctx.Edges[0].Table != "derived_from" || ctx.Edges[0].To != "intake_chunk:source" {
+		t.Fatalf("intake evidence changed the provenance edge: %+v", ctx.Edges)
 	}
 	want := []types.UnprocessedChunk{{
 		ID: "intake_chunk:pending", Table: "intake_chunk", IntakeID: "intake-1",

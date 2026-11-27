@@ -15,23 +15,25 @@ func TestGraphPanelEmpty(t *testing.T) {
 	}
 }
 
-func TestGraphPanelWithNodes(t *testing.T) {
-	g := newGraphPanel(30, 10)
+func TestGraphPanelWithArticleConnections(t *testing.T) {
+	count := 2
+	g := newGraphPanel(70, 10)
 	g.setContext(types.Context{
 		Nodes: []types.Node{
 			{ID: "entity:1", Table: "entity", Name: "GTD"},
-			{ID: "entity:2", Table: "entity", Name: "Agile"},
+			{ID: "article:1", Table: "article", Content: "Weekly review"},
 		},
 		Edges: []types.Edge{
-			{ID: "relates_to:1", Table: "relates_to", Out: "entity:1", In: "entity:2"},
+			{ID: "references:1", Table: "references", From: "article:1", To: "entity:1", Count: &count},
+			{ID: "relates_to:1", Table: "relates_to", From: "article:1", To: "entity:1"},
+			{ID: "derived_from:1", Table: "derived_from", From: "article:1", To: "intake_chunk:source"},
 		},
 	})
 	view := g.View()
-	if !strings.Contains(view, "GTD") {
-		t.Error("expected GTD in view")
-	}
-	if !strings.Contains(view, "Agile") {
-		t.Error("expected Agile in view")
+	for _, want := range []string{"Weekly review", "GTD", "references ×2", "relates to", "derived from", "intake_chunk:source"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("expected %q in graph view: %s", want, view)
+		}
 	}
 }
 

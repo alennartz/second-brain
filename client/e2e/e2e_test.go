@@ -81,7 +81,7 @@ func TestRecall(t *testing.T) {
 
 func TestGraphNotFound(t *testing.T) {
 	c := api.New(serverURL)
-	_, err := c.Graph("note:nonexistent")
+	_, err := c.Graph("article:nonexistent")
 	if err == nil {
 		t.Error("expected error for nonexistent node")
 	}

@@ -20,7 +20,7 @@ import type {
  * The scope never exposes SurrealDB values. The storage implementation commits
  * all calls or rolls them back when the callback rejects.
  */
-export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedNoteIds: ReadonlyArray<NodeId> };
+export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedArticleIds: ReadonlyArray<NodeId> };
 export type MutationContext = { freshnessAt?: Timestamp };
 export type EdgeUpdateFields = { context?: string; edge_type?: string; in?: NodeId; out?: NodeId; freshnessAt?: Timestamp; citationCount?: number; lastCitedAt?: Timestamp; accessCount?: number; lastAccessedAt?: Timestamp };
 
@@ -29,6 +29,8 @@ export interface StorageTransaction {
   getNode(id: NodeId): Promise<NodeRecord | undefined>;
   updateNodeFields(id: NodeId, fields: NodeFields, context?: MutationContext): Promise<NodeRecord | undefined>;
   deleteNode(id: NodeId): Promise<void>;
+  /** Retargets entity links and carries legacy references before a node merge removes its losers. */
+  redirectArticleReferences(survivorId: NodeId, loserIds: ReadonlyArray<NodeId>): Promise<void>;
 
   createEdge(input: NewEdge, context?: MutationContext): Promise<EdgeRecord>;
   getEdge(id: EdgeId): Promise<EdgeRecord | undefined>;
@@ -49,7 +51,7 @@ export interface StorageTransaction {
 
 export interface Storage {
   countNodes(): Promise<number>;
-  selectDreamBatch(kind: "entity" | "all" | "note", limit: number): Promise<ReadonlyArray<NodeRecord>>;
+  selectDreamBatch(kind: "entity" | "all" | "article", limit: number): Promise<ReadonlyArray<NodeRecord>>;
   incrementDreamAge(nodeIds: ReadonlyArray<NodeId>): Promise<void>;
   /** Records citations for existing supported record IDs and returns the number updated. */
   recordCitations(ids: ReadonlyArray<string>, at: Timestamp): Promise<number>;
@@ -89,8 +91,8 @@ export interface Storage {
     leaseSeconds: number,
   ): Promise<ClaimedBatch | undefined>;
   renewIntakeBatch(leaseToken: string, leaseSeconds: number): Promise<number>;
-  /** Marks a clean batch processed instead of deleting it, and records batch chunk IDs as evidence on the touched notes. */
-  completeIntakeBatch(leaseToken: string, noteIds?: ReadonlyArray<NodeId>): Promise<number>;
+  /** Marks a clean batch processed instead of deleting it, and records batch chunk IDs as evidence on the touched articles. */
+  completeIntakeBatch(leaseToken: string, articleIds?: ReadonlyArray<NodeId>): Promise<number>;
   releaseIntakeBatch(
     leaseToken: string,
     error: string,
@@ -105,7 +107,7 @@ export interface Storage {
 
 export class StorageStub implements Storage {
   async countNodes(): Promise<number> { throw new Error("not implemented"); }
-  async selectDreamBatch(_kind: "entity" | "all" | "note", _limit: number): Promise<ReadonlyArray<NodeRecord>> { throw new Error("not implemented"); }
+  async selectDreamBatch(_kind: "entity" | "all" | "article", _limit: number): Promise<ReadonlyArray<NodeRecord>> { throw new Error("not implemented"); }
   async incrementDreamAge(_nodeIds: ReadonlyArray<NodeId>): Promise<void> { throw new Error("not implemented"); }
   async recordCitations(_ids: ReadonlyArray<string>, _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
   async recordAccess(_ids: ReadonlyArray<string>, _at: Timestamp): Promise<number> { throw new Error("not implemented"); }
@@ -215,7 +217,7 @@ export class StorageStub implements Storage {
     throw new Error("not implemented");
   }
 
-  async completeIntakeBatch(_leaseToken: string, _noteIds?: ReadonlyArray<NodeId>): Promise<number> {
+  async completeIntakeBatch(_leaseToken: string, _articleIds?: ReadonlyArray<NodeId>): Promise<number> {
     throw new Error("not implemented");
   }
 

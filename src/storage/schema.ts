@@ -4,20 +4,20 @@ export const schema = `
             TOKENIZERS blank, class, camel, punct
             FILTERS lowercase, snowball(english);
 
-        -- Note table
-        DEFINE TABLE IF NOT EXISTS note SCHEMALESS;
-        DEFINE FIELD IF NOT EXISTS content ON note TYPE string;
-        DEFINE FIELD IF NOT EXISTS summary ON note TYPE option<string>;
-        DEFINE FIELD IF NOT EXISTS embedding ON note TYPE option<array<float>>;
-        DEFINE FIELD IF NOT EXISTS source ON note TYPE string;
-        DEFINE FIELD IF NOT EXISTS created_at ON note TYPE datetime DEFAULT time::now();
-        DEFINE FIELD IF NOT EXISTS updated_at ON note TYPE datetime DEFAULT time::now();
-        DEFINE FIELD IF NOT EXISTS freshness_at ON note TYPE option<string>;
-        DEFINE FIELD IF NOT EXISTS dream_age ON note TYPE int DEFAULT 0;
-        DEFINE FIELD IF NOT EXISTS citation_count ON note TYPE option<int>;
-        DEFINE FIELD IF NOT EXISTS last_cited_at ON note TYPE option<string>;
-        DEFINE FIELD IF NOT EXISTS access_count ON note TYPE option<int>;
-        DEFINE FIELD IF NOT EXISTS last_accessed_at ON note TYPE option<string>;
+        -- Article table
+        DEFINE TABLE IF NOT EXISTS article SCHEMALESS;
+        DEFINE FIELD IF NOT EXISTS content ON article TYPE string;
+        DEFINE FIELD IF NOT EXISTS summary ON article TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS embedding ON article TYPE option<array<float>>;
+        DEFINE FIELD IF NOT EXISTS source ON article TYPE string;
+        DEFINE FIELD IF NOT EXISTS created_at ON article TYPE datetime DEFAULT time::now();
+        DEFINE FIELD IF NOT EXISTS updated_at ON article TYPE datetime DEFAULT time::now();
+        DEFINE FIELD IF NOT EXISTS freshness_at ON article TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS dream_age ON article TYPE int DEFAULT 0;
+        DEFINE FIELD IF NOT EXISTS citation_count ON article TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_cited_at ON article TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS access_count ON article TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS last_accessed_at ON article TYPE option<string>;
 
         -- Entity table
         DEFINE TABLE IF NOT EXISTS entity SCHEMALESS;
@@ -36,6 +36,10 @@ export const schema = `
 
         -- Edge tables
         DEFINE TABLE IF NOT EXISTS references SCHEMALESS;
+        DEFINE FIELD IF NOT EXISTS count ON references TYPE option<int>;
+        DEFINE FIELD IF NOT EXISTS legacy ON references TYPE option<bool>;
+        DEFINE INDEX IF NOT EXISTS references_article ON references FIELDS in;
+        DEFINE INDEX IF NOT EXISTS references_entity ON references FIELDS out;
         DEFINE FIELD IF NOT EXISTS freshness_at ON references TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS dream_age ON references TYPE int DEFAULT 0;
         DEFINE FIELD IF NOT EXISTS citation_count ON references TYPE option<int>;
@@ -59,23 +63,24 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS last_accessed_at ON derived_from TYPE option<string>;
 
         -- Full-text indexes
-        DEFINE INDEX IF NOT EXISTS note_content_fts ON note FIELDS content
+        DEFINE INDEX IF NOT EXISTS article_content_fts ON article FIELDS content
             SEARCH ANALYZER simple_analyzer BM25;
         DEFINE INDEX IF NOT EXISTS entity_name_fts ON entity FIELDS name
             SEARCH ANALYZER simple_analyzer BM25;
+        DEFINE INDEX IF NOT EXISTS entity_name_exact ON entity FIELDS name;
 
-        -- Note chunk children: each carries its own vector so long notes stay searchable.
-        DEFINE TABLE IF NOT EXISTS note_chunk SCHEMALESS;
-        DEFINE FIELD IF NOT EXISTS note_id ON note_chunk TYPE string;
-        DEFINE FIELD IF NOT EXISTS chunk_index ON note_chunk TYPE int;
-        DEFINE FIELD IF NOT EXISTS total_chunks ON note_chunk TYPE int;
-        DEFINE FIELD IF NOT EXISTS content ON note_chunk TYPE string;
-        DEFINE FIELD IF NOT EXISTS header ON note_chunk TYPE string;
-        DEFINE FIELD IF NOT EXISTS embedding ON note_chunk TYPE option<array<float>>;
-        DEFINE FIELD IF NOT EXISTS created_at ON note_chunk TYPE datetime DEFAULT time::now();
-        DEFINE FIELD IF NOT EXISTS updated_at ON note_chunk TYPE datetime DEFAULT time::now();
-        DEFINE INDEX IF NOT EXISTS note_chunk_note_id ON note_chunk FIELDS note_id;
-        DEFINE INDEX IF NOT EXISTS note_chunk_content_fts ON note_chunk FIELDS content
+        -- Article chunk children: each carries its own vector so long articles stay searchable.
+        DEFINE TABLE IF NOT EXISTS article_chunk SCHEMALESS;
+        DEFINE FIELD IF NOT EXISTS article_id ON article_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS chunk_index ON article_chunk TYPE int;
+        DEFINE FIELD IF NOT EXISTS total_chunks ON article_chunk TYPE int;
+        DEFINE FIELD IF NOT EXISTS content ON article_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS header ON article_chunk TYPE string;
+        DEFINE FIELD IF NOT EXISTS embedding ON article_chunk TYPE option<array<float>>;
+        DEFINE FIELD IF NOT EXISTS created_at ON article_chunk TYPE datetime DEFAULT time::now();
+        DEFINE FIELD IF NOT EXISTS updated_at ON article_chunk TYPE datetime DEFAULT time::now();
+        DEFINE INDEX IF NOT EXISTS article_chunk_article_id ON article_chunk FIELDS article_id;
+        DEFINE INDEX IF NOT EXISTS article_chunk_content_fts ON article_chunk FIELDS content
             SEARCH ANALYZER simple_analyzer BM25;
 
         -- Synchronous intake queue
@@ -114,5 +119,5 @@ export const schema = `
         DEFINE FIELD IF NOT EXISTS chunk_count ON intake_key TYPE option<int>;
     `;
 export function vectorSchema(dimensions: number): string {
- return ["entity", "intake_chunk", "note_chunk"].map(table => `DEFINE INDEX IF NOT EXISTS ${table}_embedding_hnsw ON ${table} FIELDS embedding HNSW DIMENSION ${dimensions} DIST COSINE;`).join("\n");
+ return ["entity", "intake_chunk", "article_chunk"].map(table => `DEFINE INDEX IF NOT EXISTS ${table}_embedding_hnsw ON ${table} FIELDS embedding HNSW DIMENSION ${dimensions} DIST COSINE;`).join("\n");
 }

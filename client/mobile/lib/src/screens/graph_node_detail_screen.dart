@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../explore/explore_controller.dart';
 import '../gateway/models.dart';
 import '../persistence/models.dart';
+import '../widgets/article_text.dart';
 import '../widgets/memory_labels.dart';
 import '../widgets/notice.dart';
 
@@ -98,6 +99,7 @@ final class _GraphNodeDetailScreenState extends State<GraphNodeDetailScreen> {
       for (final item in projection?.nodes ?? const <WorkspaceNode>[])
         item.node.id: item.node,
     };
+    final description = _description(node);
     return Scaffold(
       appBar: AppBar(
         leading: _backButton(context),
@@ -130,8 +132,16 @@ final class _GraphNodeDetailScreenState extends State<GraphNodeDetailScreen> {
             ],
             _NodeHeader(item: item, node: node),
             const SizedBox(height: 18),
-            if (_description(node).isNotEmpty) ...[
-              Text(_description(node)),
+            if (description.isNotEmpty) ...[
+              if (node.isArticle)
+                ArticleText(
+                  description,
+                  onOpenEntity: controller == null || _following
+                      ? null
+                      : (id) => _navigate((graph) => graph.openNode(id)),
+                )
+              else
+                Text(description),
               const SizedBox(height: 18),
             ],
             Text(
@@ -149,7 +159,9 @@ final class _GraphNodeDetailScreenState extends State<GraphNodeDetailScreen> {
                         ? edge.edge.to
                         : edge.edge.from],
                     following: _following,
-                    onTap: () => _follow(edge),
+                    onTap: () => _navigate(
+                      (graph) => graph.followEdge(edge.edge.id),
+                    ),
                   )),
           ],
         ),
@@ -181,21 +193,17 @@ final class _GraphNodeDetailScreenState extends State<GraphNodeDetailScreen> {
     }
   }
 
-  Future<void> _follow(WorkspaceEdge item) async {
+  Future<void> _navigate(
+    Future<void> Function(ExploreWorkspaceController) open,
+  ) async {
     final controller = widget.controller ?? widget.workspaceController;
-    if (controller == null || item.status == WorkspaceItemStatus.missing) {
-      if (item.status == WorkspaceItemStatus.missing && mounted) {
-        setState(
-            () => _failure = StateError('This connection no longer exists.'));
-      }
-      return;
-    }
+    if (controller == null || _following) return;
     setState(() {
       _following = true;
       _failure = null;
     });
     try {
-      await controller.followEdge(item.edge.id);
+      await open(controller);
       final selected = controller.state.selectedNodeId;
       if (mounted) {
         setState(() => _following = false);

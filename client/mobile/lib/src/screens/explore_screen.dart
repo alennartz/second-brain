@@ -307,7 +307,7 @@ final class _ExploreScreenState extends State<ExploreScreen> {
       onSubmitted: (_) => unawaited(_search()),
       decoration: InputDecoration(
         labelText: 'Search memory',
-        hintText: 'Search topics and notes',
+        hintText: 'Search topics and articles',
         prefixIcon: const Icon(Icons.search),
         suffixIcon: IconButton(
           onPressed: _query.trim().isEmpty ? null : () => unawaited(_search()),

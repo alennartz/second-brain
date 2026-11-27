@@ -1,5 +1,5 @@
 /**
- * Recursive structural text chunking shared by intake and note embeddings.
+ * Recursive structural text chunking shared by intake and article embeddings.
  *
  * Text splits by the largest boundary that fits the budget: paragraphs first,
  * then sentences, then whitespace. Units pack greedily into chunks up to the
@@ -101,7 +101,10 @@ function packUnits(units: ReadonlyArray<string>, max: number, overlapRatio = 0):
   };
   for (const piece of pieces) {
     if (!piece || !piece.trim()) {continue;}
-    if (length && length + piece.length > max) {flush();}
+    if (length && length + piece.length > max) {
+      flush();
+      while (length + piece.length > max && current.length) {length -= current.shift()?.length ?? 0;}
+    }
     current.push(piece);
     length += piece.length;
     pending = true;

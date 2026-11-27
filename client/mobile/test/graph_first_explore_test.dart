@@ -23,8 +23,8 @@ const soil = GraphNode(
   name: 'Soil',
 );
 const compost = GraphNode(
-  id: 'note:private-compost-id',
-  table: 'note',
+  id: 'article:private-compost-id',
+  table: 'article',
   summary: 'Compost',
 );
 const gardenSoil = LinkedEdge(
@@ -37,7 +37,7 @@ const soilCompost = LinkedEdge(
   id: 'relates_to:private-compost-edge-id',
   table: 'relates_to',
   from: 'entity:private-soil-id',
-  to: 'note:private-compost-id',
+  to: 'article:private-compost-id',
 );
 
 void main() {
@@ -102,7 +102,7 @@ void main() {
     await search(tester);
     await tester.pump(const Duration(milliseconds: 100));
     gateway.refreshGate!
-        .completeError(StateError('Missing note:private-server-id'));
+        .completeError(StateError('Missing article:private-server-id'));
     await tester.pumpAndSettle();
     expect(
         find.descendant(

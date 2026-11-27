@@ -130,7 +130,7 @@ final class MobileWorkflowImpl implements MobileWorkflow {
   @override
   Future<GraphNodeDetail> openGraphLink(String brainId, String nodeId) async {
     final profile = await _profileById(brainId);
-    return _gatewayFor(profile).getGraph(nodeId);
+    return _gatewayFor(profile).getGraph(currentGraphNodeId(nodeId));
   }
 
   @override

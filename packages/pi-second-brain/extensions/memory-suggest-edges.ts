@@ -10,9 +10,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_suggest_edges",
     label: "Suggest Edges",
-    description: "Return entity pairs referenced by the same notes but not connected by any edge. Each pair carries fromId, toId, and sharedNoteIds, the notes referencing both. limit defaults to 10, maximum 100.",
-    promptSnippet: "Suggests pairs of entity nodes without edges.",
-    promptGuidelines: ["Treat memory_suggest_edges pairs as candidates and verify the shared notes before storing an edge."],
+    description: "Return entity pairs referenced by the same articles but not connected by any edge. Each pair carries fromId, toId, and sharedArticleIds, the articles referencing both. limit defaults to 10, maximum 100.",
+    promptSnippet: "Find unconnected entity pairs with shared articles.",
+    promptGuidelines: ["Treat memory_suggest_edges pairs as candidates and verify the shared articles before storing an edge."],
     parameters: findUnlinkedCooccurrencesInput,
     outputSchema: findUnlinkedCooccurrencesOutput,
     annotations: { readOnlyHint: true },

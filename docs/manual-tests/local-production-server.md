@@ -76,10 +76,10 @@ routine deployment command.
 1. Inspect host listeners and confirm the service binds only to `127.0.0.1:8100`.
 2. Inspect the container and confirm its image matches `BRAIN_IMAGE`.
 3. Confirm its `/data` bind mount points to `BRAIN_DEPLOY_DATA_DIR`.
-4. Store a unique note through the public API or client and wait for ingestion to finish.
-5. Confirm recall finds the note before restarting.
+4. Capture a unique fact through the public API or client. Wait for ingestion to finish.
+5. Confirm recall finds the fact before restarting.
 6. Restart the systemd user service and confirm the health response remains `{"status":"ok"}`.
-7. Confirm recall still finds the note and the active directory was not replaced.
+7. Confirm recall still finds the fact and the active directory is unchanged.
 8. Confirm journal logs show application shutdown and subsequent startup.
 9. Confirm the user manager has lingering enabled and the service is enabled.
 10. Confirm no application authentication or public proxy was introduced.

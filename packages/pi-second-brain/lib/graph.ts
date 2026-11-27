@@ -1,4 +1,5 @@
 import { maxTimestamp } from "../../../src/core/timestamps.ts";
+import { assertExplicitEdgeType, assertExplicitRelationship, referenceType } from "../../../src/core/article-links.ts";
 import type { Schema, Static } from "@earendil-works/pi-schema";
 import { check, exploreGraphInput, findSimilarInput, findUnlinkedCooccurrencesInput, getEvidenceInput, getNodeInput, mergeEdgesInput, mergeNodesInput, recordCitationsInput, removeEdgeInput, renameEdgeTypeInput, searchMemoryInput, storeEdgeInput, storeNodeInput, updateNodeInput } from './schemas.ts';
 import type { getEvidenceOutput, searchMemoryOutput, StoreNodeInput } from './schemas.ts';
@@ -20,11 +21,11 @@ export type RenameEdgeTypeResult = { renamed: number; merged: number };
 /** One edge as a node sees it: the relationship, and the node at the far end. */
 export type EmbeddedEdge = { id: EdgeId; other: NodeId; edgeType: string; accessCount?: number; lastAccessedAt?: string };
 export type NodeView = NodeRecord & { inbound: ReadonlyArray<EmbeddedEdge>; outbound: ReadonlyArray<EmbeddedEdge> };
-export type GraphResult = { entities: ReadonlyArray<NodeView>; notes: ReadonlyArray<NodeView>; edges: ReadonlyArray<EdgeRecord> };
+export type GraphResult = { entities: ReadonlyArray<NodeView>; articles: ReadonlyArray<NodeView>; edges: ReadonlyArray<EdgeRecord> };
 export type UnprocessedView = Static<typeof searchMemoryOutput>["unprocessed"][number];
 export type EvidenceChunk = Static<typeof getEvidenceOutput>["chunks"][number];
 export type SearchResult = GraphResult & { unprocessed: ReadonlyArray<UnprocessedView> };
-export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedNoteIds: ReadonlyArray<NodeId> };
+export type Cooccurrence = { fromId: NodeId; toId: NodeId; sharedArticleIds: ReadonlyArray<NodeId> };
 
 export type KnowledgeContext = MutationContext;
 
@@ -90,9 +91,9 @@ function projectNode(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeVi
     ...embedEdges(id, edges),
   };
 }
-/** Graph reads surface note summaries; full content arrives through getNode. */
-function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeView {
-  // Search results are summary-only: the note text stays in storage until an explicit read.
+/** Graph reads surface article summaries; full content arrives through getNode. */
+function projectArticleSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>): NodeView {
+  // Search results are summary-only: the article text stays in storage until an explicit read.
   const { id, summary, evidence, freshnessAt, citationCount, lastCitedAt, accessCount, lastAccessedAt } = node;
   return {
     id,
@@ -107,25 +108,27 @@ function projectNoteSummary(node: NodeRecord, edges: ReadonlyArray<EdgeRecord>):
   };
 }
 const orderEdges = (a: EdgeRecord, b: EdgeRecord) => a.edgeType.localeCompare(b.edgeType) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.id.localeCompare(b.id);
+const explicitEdges = (edges: ReadonlyArray<EdgeRecord>) => edges.filter(edge => edge.edgeType !== referenceType);
 
-/** One frame for every graph read: nodes carry their edges, and the edge table carries their attributes. */
-function graphView(nodes: ReadonlyArray<NodeRecord>, edges: ReadonlyArray<EdgeRecord>): GraphResult {
+/** Article references live in the article text, not the tool's edge lists. */
+function graphView(nodes: ReadonlyArray<NodeRecord>, relations: ReadonlyArray<EdgeRecord>): GraphResult {
+  const edges = explicitEdges(relations);
   const byNode = groupEdges(edges);
   return {
     entities: nodes.flatMap(n => n.kind === "entity" ? [projectNode(n, byNode.get(n.id) ?? [])] : []),
-    notes: nodes.flatMap(n => n.kind === "note" ? [projectNoteSummary(n, byNode.get(n.id) ?? [])] : []),
+    articles: nodes.flatMap(n => n.kind === "article" ? [projectArticleSummary(n, byNode.get(n.id) ?? [])] : []),
     edges: [...edges].sort(orderEdges),
   };
 }
 type TextField = "content" | "source" | "summary" | "name" | "type" | "description";
-const noteFields: ReadonlySet<string> = new Set(["content", "source", "summary"]);
+const articleFields: ReadonlySet<string> = new Set(["content", "source", "summary"]);
 const entityFields: ReadonlySet<string> = new Set(["name", "type", "description"]);
 function requiredFields(kind: string): ReadonlyArray<TextField> {
-  return kind === "note" ? ["content"] : ["name", "type"];
+  return kind === "article" ? ["content"] : ["name", "type"];
 }
 function validateFields(node: NodeRecord, fields: NodeFields): void {
   const kind = node.id.split(":")[0];
-  const allowed = kind === "note" ? noteFields : entityFields;
+  const allowed = kind === "article" ? articleFields : entityFields;
   if (Object.keys(fields).some(key => !allowed.has(key))) {throw new Error(`Field does not belong to node kind: ${kind} nodes accept ${[...allowed].join(", ")}`);}
   const result = { ...node, ...fields };
   for (const field of requiredFields(kind)) {
@@ -149,7 +152,8 @@ async function requireNode(tx: StorageTransaction, id: NodeId): Promise<NodeReco
 }
 async function requireEdge(tx: StorageTransaction, id: EdgeId): Promise<EdgeRecord> {
   assertValid(removeEdgeInput, "removeEdge", { id });
-  if (/^(note|entity|intake_chunk):/.test(id)) {throw new Error("Not an edge ID");}
+  if (/^(article|entity|intake_chunk|article_chunk):/.test(id)) {throw new Error("Not an edge ID");}
+  assertExplicitEdgeType(id.split(":")[0]);
   const edge = await tx.getEdge(id);
   if (!edge) {throw new Error(`Missing edge ${id}`);}
   return edge;
@@ -167,6 +171,7 @@ export async function storeNode(storage: Storage, input: StoreNodeInput, context
 
 export async function storeEdge(storage: Storage, input: StoreEdgeInput, context?: KnowledgeContext): Promise<EdgeWriteResult> {
   assertValid(storeEdgeInput, "storeEdge", input);
+  assertExplicitRelationship(input.edgeType, input.fromId, input.toId);
   return storage.withTransaction(async tx => {
     await requireNode(tx, input.fromId);
     await requireNode(tx, input.toId);
@@ -186,7 +191,7 @@ export async function updateNode(storage: Storage, input: { id: NodeId; field: E
     const fields = { [input.field]: text.replace(input.oldText, () => input.newText) };
     validateFields(node, fields);
     const updated = requireWritten(await tx.updateNodeFields(input.id, fields, context), input.id);
-    return projectNode(updated, await tx.getEdgesForNodes([input.id]));
+    return projectNode(updated, explicitEdges(await tx.getEdgesForNodes([input.id])));
   });
 }
 
@@ -194,7 +199,7 @@ export async function getNode(storage: Storage, input: { id: NodeId }): Promise<
   assertValid(getNodeInput, "getNode", input);
   const node = await storage.getNode(input.id);
   if (!node) {return undefined;}
-  const edges = await storage.getEdgesForNodes([node.id]);
+  const edges = explicitEdges(await storage.getEdgesForNodes([node.id]));
   await recordAccessBestEffort(storage, [node.id, ...edges.map(edge => edge.id)], new Date().toISOString());
   return projectNode(node, edges);
 }
@@ -261,7 +266,7 @@ export async function exploreGraph(storage: Storage, input: { id: NodeId; depth?
   const limit = bounded(input.limit, 50);
   const depth = input.depth ?? 1;
   const root = await storage.getNode(input.id);
-  if (!root) {return { entities: [], notes: [], edges: [] };}
+  if (!root) {return { entities: [], articles: [], edges: [] };}
   const nodes = new Map([[root.id, root]]);
   const edges = new Map<string, EdgeRecord>();
   let frontier = [root.id];
@@ -313,7 +318,7 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
     const lastAccessedAt = maxTimestamp([survivor.lastAccessedAt, ...losers.map(node => node.lastAccessedAt)]);
     const allEdges = new Map<string, EdgeRecord>();
     for (const id of [input.survivorId, ...input.loserIds]) {
-      for (const edge of [...await tx.getIncomingEdges(id), ...await tx.getOutgoingEdges(id)]) {
+      for (const edge of explicitEdges(await tx.getEdgesForNodes([id]))) {
         allEdges.set(edge.id, edge);
       }
     }
@@ -348,13 +353,16 @@ export async function mergeNodes(storage: Storage, input: { survivorId: NodeId; 
       relationships.set(key, retained);
     }
     const survivorFields: NodeFields = { ...(input.survivorFields ?? {}) };
+    const evidence = [...new Set([survivor, ...losers].flatMap(node => node.evidence ?? []))];
+    if (evidence.length) {survivorFields.evidence = evidence;}
     if (citationCount) {survivorFields.citationCount = citationCount;}
     if (lastCitedAt) {survivorFields.lastCitedAt = lastCitedAt;}
     if (accessCount) {survivorFields.accessCount = accessCount;}
     if (lastAccessedAt) {survivorFields.lastAccessedAt = lastAccessedAt;}
     const updated = Object.keys(survivorFields).length || freshnessAt !== survivor.freshnessAt ? requireWritten(await tx.updateNodeFields(survivor.id, survivorFields, freshnessAt ? { freshnessAt } : undefined), survivor.id) : survivor;
+    await tx.redirectArticleReferences(survivor.id, input.loserIds);
     for (const id of input.loserIds) {await tx.deleteNode(id);}
-    return { survivor: projectNode(updated, await tx.getEdgesForNodes([survivor.id])), removedIds: input.loserIds };
+    return { survivor: projectNode(updated, explicitEdges(await tx.getEdgesForNodes([survivor.id]))), removedIds: input.loserIds };
   });
 }
 
@@ -386,7 +394,8 @@ export async function mergeEdges(storage: Storage, input: { survivorId: EdgeId; 
 
 export async function removeEdge(storage: Storage, input: { id: EdgeId }): Promise<RemovedEdgeResult> {
   assertValid(removeEdgeInput, "removeEdge", input);
-  if (/^(note|entity|intake_chunk):/.test(input.id)) {throw new Error("Not an edge ID");}
+  if (/^(article|entity|intake_chunk|article_chunk):/.test(input.id)) {throw new Error("Not an edge ID");}
+  assertExplicitEdgeType(input.id.split(":")[0]);
   return storage.withTransaction(async tx => {
     const edge = await tx.getEdge(input.id);
     if (edge) {await tx.deleteEdge(input.id);}
@@ -396,6 +405,8 @@ export async function removeEdge(storage: Storage, input: { id: EdgeId }): Promi
 
 export async function renameEdgeType(storage: Storage, input: { fromType: string; toType: string }): Promise<RenameEdgeTypeResult> {
   assertValid(renameEdgeTypeInput, "renameEdgeType", input);
+  assertExplicitEdgeType(input.fromType);
+  assertExplicitEdgeType(input.toType);
   if (input.fromType === input.toType) {return { renamed: 0, merged: 0 };}
   return storage.withTransaction(async tx => {
     const edges = await tx.getEdgesByType(input.fromType);
@@ -456,6 +467,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
     getNode: id => checked(() => tx.getNode(id)),
     updateNodeFields: (id, fields, context) => checked(() => tx.updateNodeFields(id, fields, context)),
     deleteNode: id => checked(() => tx.deleteNode(id)),
+    redirectArticleReferences: (survivorId, loserIds) => checked(() => tx.redirectArticleReferences(survivorId, loserIds)),
     createEdge: (input, context) => checked(() => tx.createEdge(input, context)),
     getEdge: id => checked(() => tx.getEdge(id)),
     deleteEdge: id => checked(() => tx.deleteEdge(id)),
@@ -500,7 +512,7 @@ export function cancellableStorage(storage: Storage, signal: AbortSignal): Stora
     createIntakeChunks: (intakeId, chunks, idempotencyKey) => checked(() => storage.createIntakeChunks(intakeId, chunks, idempotencyKey)),
     claimIntakeBatch: (workerId, maxChars, leaseSeconds) => checked(() => storage.claimIntakeBatch(workerId, maxChars, leaseSeconds)),
     renewIntakeBatch: (leaseToken, leaseSeconds) => checked(() => storage.renewIntakeBatch(leaseToken, leaseSeconds)),
-    completeIntakeBatch: (leaseToken, noteIds) => checked(() => storage.completeIntakeBatch(leaseToken, noteIds)),
+    completeIntakeBatch: (leaseToken, articleIds) => checked(() => storage.completeIntakeBatch(leaseToken, articleIds)),
     releaseIntakeBatch: (leaseToken, error, nextAttemptAt) => checked(() => storage.releaseIntakeBatch(leaseToken, error, nextAttemptAt)),
     getIntakeChunks: ids => checked(() => storage.getIntakeChunks(ids)),
     searchIntakeChunks: (query, limit) => checked(() => storage.searchIntakeChunks(query, limit)),

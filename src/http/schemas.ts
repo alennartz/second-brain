@@ -29,7 +29,7 @@ export function createHttpSchemas(): HttpSchemas {
   const nullableTime = Type.Union([Type.String(), Type.Null()]);
   const optionalCount = Type.Optional(count);
   const optionalText = Type.Optional(Type.String());
-  const nodeTable = Type.Union([Type.Literal("note"), Type.Literal("entity")]);
+  const nodeTable = Type.Union([Type.Literal("article"), Type.Literal("entity")]);
   const nodeProjection = Type.Object({
     id: Type.String({ minLength: 1 }),
     table: Type.Optional(nodeTable),
@@ -55,6 +55,7 @@ export function createHttpSchemas(): HttpSchemas {
     to: Type.String({ minLength: 1 }),
     table: Type.String({ minLength: 1 }),
     context: optionalText,
+    count: Type.Optional(Type.Integer({ minimum: 1 })),
     createdAt: optionalText,
     updatedAt: optionalText,
     freshness_at: optionalText,

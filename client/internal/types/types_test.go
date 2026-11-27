@@ -9,8 +9,8 @@ import (
 
 func TestNodeJSON(t *testing.T) {
 	n := types.Node{
-		ID:          "note:abc123",
-		Table:       "note",
+		ID:          "article:abc123",
+		Table:       "article",
 		Content:     "GTD workflow overview",
 		Name:        "",
 		Description: "",
@@ -37,8 +37,8 @@ func TestConverseRequestJSON(t *testing.T) {
 				Assistant: types.AssistantResponse{
 					Response: "previous answer",
 					Context: &types.Context{
-						Nodes: []types.Node{{ID: "note:1", Table: "note"}},
-						Edges: []types.Edge{{ID: "relates_to:1", Table: "relates_to", Out: "entity:1", In: "entity:2"}},
+						Nodes: []types.Node{{ID: "article:1", Table: "article"}},
+						Edges: []types.Edge{{ID: "relates_to:1", Table: "relates_to", From: "entity:1", To: "entity:2"}},
 					},
 				},
 			},

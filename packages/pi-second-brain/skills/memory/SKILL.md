@@ -5,8 +5,9 @@ description: Use when capturing, recalling, or organizing knowledge in the Secon
 
 # Second Brain Memory
 
-The brain is a graph. Notes hold captured facts and source attribution. Entities
-hold people, projects, and concepts. Typed edges relate them.
+Articles organize facts and source attribution by topic. Entities represent
+people, projects, and concepts. Articles link to entities in their text.
+Explicit edges connect related entities or articles.
 
 ## Recall
 
@@ -22,7 +23,7 @@ identified. Read [ingest.md](ingest.md) before organizing it. Summarize what was
 stored or reconciled and report unresolved issues.
 
 For additional relationship discovery, `memory_suggest_edges` lists pairs
-that share notes. Read those notes before judging a candidate relationship.
+that share articles. Read those articles before judging a candidate relationship.
 
 ## Maintenance
 

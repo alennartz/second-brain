@@ -21,17 +21,17 @@ const settled = { settled: true, aborted: false, toolResults: [] };
 const batch = {
   intakeId: "capture", leaseToken: "lease",
   chunks: [
-    { id: "intake_chunk:a", chunkIndex: 0, content: "First paragraph.", hints: ["topic"], capturedAt: "2026-01-01T00:00:00Z" },
-    { id: "intake_chunk:b", chunkIndex: 1, content: "Second paragraph.", hints: [], capturedAt: "2026-01-01T00:00:00Z" },
+    { id: "intake_chunk:a", chunkIndex: 0, content: "First paragraph.", source: "Project log", hints: ["topic"], capturedAt: "2026-01-01T00:00:00Z" },
+    { id: "intake_chunk:b", chunkIndex: 1, content: "Second paragraph.", source: "Project log", hints: [], capturedAt: "2026-01-01T00:00:00Z" },
   ],
 };
 const sorted = (names: ReadonlyArray<string>) => [...names].sort();
 /** The runtime refuses to execute a call whose arguments the output token limit truncated. */
-const refusedStoreEdge = {
-  toolName: "memory_store_edge",
+const refusedUpdateNode = {
+  toolName: "memory_update_node",
   isError: true,
   structuredContent: {
-    content: [{ type: "text", text: 'Tool call "memory_store_edge" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.' }],
+    content: [{ type: "text", text: 'Tool call "memory_update_node" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.' }],
     details: {},
   },
 };
@@ -40,7 +40,8 @@ describe("ingest workflow", () => {
   test("uses only ingest tool names and submits the leased text in source order", async () => {
     const requests: Array<Parameters<WorkflowRuntime["run"]>[0]> = [];
     const workflow = createIngestWorkflow(dependencies(async request => { requests.push(request); return settled; }));
-    expect(await workflow.run(batch)).toEqual({ clean: true, aborted: false, errors: [] });
+    const outcome = await workflow.run({ ...batch, chunks: [...batch.chunks].reverse() });
+    expect(outcome).toEqual({ clean: true, aborted: false, errors: [] });
     expect(requests).toHaveLength(1);
     expect(sorted(requests[0].toolNames)).toEqual(["memory_explore", "memory_get_node", "memory_search", "memory_store_edge", "memory_store_node", "memory_update_node"]);
     expect(requests[0].customTools ?? []).toEqual([]);
@@ -51,13 +52,10 @@ describe("ingest workflow", () => {
     expect(requests[0].systemPrompt).not.toContain(dreamGuidance.distill);
     expect(requests[0].systemPrompt).not.toContain(dreamGuidance.deduplicate);
     expect(requests[0].systemPrompt).not.toContain(dreamGuidance.connect);
-    expect(requests[0].prompt).toContain("topic");
-    expect(requests[0].prompt).toContain("capturedAt");
-    expect(requests[0].prompt).toContain("2026-01-01T00:00:00Z");
-    expect(requests[0].prompt.indexOf("First paragraph.")).toBeLessThan(requests[0].prompt.indexOf("Second paragraph."));
+    expect(JSON.parse(requests[0].prompt)).toMatchObject({ chunks: batch.chunks });
   });
   test("does not tolerate a refused mutation call, so an incomplete batch retries", async () => {
-    const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedStoreEdge] })));
+    const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedUpdateNode] })));
     const outcome = await workflow.run(batch);
     expect(outcome.clean).toBe(false);
     expect(outcome.errors.length).toBeGreaterThan(0);
@@ -68,16 +66,18 @@ describe("ingest workflow", () => {
     expect(outcome.clean).toBe(false);
     expect(outcome.errors.length).toBeGreaterThan(0);
   });
-  test("collects touched note IDs from successful mutations for evidence recording", async () => {
+  test("reports only created or updated articles for evidence recording", async () => {
     const workflow = createIngestWorkflow(dependencies(async request => {
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", toolCallId: "call-1", isError: false, result: { structuredContent: { id: "note:new" } } });
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_update_node", toolCallId: "call-2", isError: false, result: { structuredContent: { id: "note:old" } } });
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_edge", toolCallId: "call-3", isError: false, result: { structuredContent: { status: "created", edge: { id: "references:e1" } } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "article:read_only" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", isError: false, result: { structuredContent: { id: "article:new" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_update_node", isError: false, result: { structuredContent: { id: "article:old" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", isError: false, result: { structuredContent: { id: "entity:new" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_edge", isError: false, result: { structuredContent: { status: "created", edge: { id: "relates_to:e1" } } } });
       return settled;
     }));
     const outcome = await workflow.run(batch);
     expect(outcome.clean).toBe(true);
-    expect([...outcome.touchedNoteIds ?? []].sort()).toEqual(["note:new", "note:old"]);
+    expect([...outcome.touchedArticleIds ?? []].sort()).toEqual(["article:new", "article:old"]);
   });
   test("marks deterministic node validation errors as non-retryable", async () => {
     const workflow = createIngestWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_update_node", isError: true, structuredContent: { error: "Field does not belong to node kind" } }] })));
@@ -89,7 +89,7 @@ describe("ingest workflow", () => {
     const diagnostics: Array<unknown> = [];
     const workflow = createIngestWorkflow({
       ...dependencies(async request => {
-        request.onEvent?.({ type: "tool_execution_start", toolName: "memory_store_node", toolCallId: "call-1", args: { kind: "note", content: "private evidence", name: "wrong field" } });
+        request.onEvent?.({ type: "tool_execution_start", toolName: "memory_store_node", toolCallId: "call-1", args: { kind: "article", content: "private evidence", name: "wrong field" } });
         request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", toolCallId: "call-1", isError: true, result: { structuredContent: { error: "Invalid tool parameters" } } });
         return settled;
       }),
@@ -98,8 +98,7 @@ describe("ingest workflow", () => {
     const outcome = await workflow.run(batch);
     const serialized = JSON.stringify(diagnostics);
     expect(diagnostics).toHaveLength(1);
-    expect(serialized).toContain('"tool_name":"memory_store_node"');
-    expect(serialized).toContain('"argument_keys":["content","kind","name"]');
+    expect(diagnostics[0]).toMatchObject({ tool_name: "memory_store_node", kind: "article", argument_keys: ["content", "kind", "name"] });
     expect(serialized).toContain('"payload_hash"');
     expect(serialized).not.toContain("private evidence");
     expect(outcome.errors.some(error => error.includes("Ingest mutation failed"))).toBe(true);
@@ -170,32 +169,35 @@ describe("recall workflow", () => {
     expect(await workflow.run("What do I know?")).toEqual(answer);
   });
   test("accepts graph and unprocessed citations collected from tool events", async () => {
-    const answer = { answer: "Evidence.", nodeIds: ["note:a", "entity:b"], edgeIds: ["references:a"], unprocessedIds: ["intake_chunk:a"] };
+    const answer = { answer: "Evidence.", nodeIds: ["article:a", "entity:b"], edgeIds: ["relates_to:a"], unprocessedIds: ["intake_chunk:a"] };
     const workflow = createRecallWorkflow(dependencies(async request => {
       request.onEvent?.({
         type: "tool_execution_end",
         toolName: "memory_search",
         isError: false,
-        result: { structuredContent: { entities: [{ id: "entity:b", inbound: [], outbound: [] }], notes: [{ id: "note:a", summary: "Evidence.", inbound: [], outbound: [] }], edges: [{ id: "references:a" }], unprocessed: [{ id: "intake_chunk:a", content: "Raw." }] } },
+        result: { structuredContent: { entities: [{ id: "entity:b", inbound: [], outbound: [] }], articles: [{ id: "article:a", summary: "Evidence.", inbound: [], outbound: [] }], edges: [{ id: "relates_to:a", from: "article:a", to: "article:b" }], unprocessed: [{ id: "intake_chunk:a", content: "Raw." }] } },
       });
       await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
       return settled;
     }));
     expect(await workflow.run("topic")).toEqual(answer);
   });
-  test("accepts a node citation from a single node read", async () => {
-    const answer = { answer: "Evidence.", nodeIds: ["note:a"] };
+  test("accepts a fetched article citation but not an unread entity linked in its text", async () => {
+    const answer = { answer: "Evidence.", nodeIds: ["article:a"] };
     const workflow = createRecallWorkflow(dependencies(async request => {
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "note:a", content: "Evidence.", inbound: [], outbound: [] } } });
-      await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "article:a", content: "[[Ada|entity:b]] wrote about an engine.", inbound: [], outbound: [] } } });
+      const tool = request.customTools!.find(tool => tool.name === "answerRecall")!;
+      const signal = new AbortController().signal;
+      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["article:a", "entity:b"] }, signal)).rejects.toThrow("Unknown citation"));
+      await tool.execute(answer, signal);
       return settled;
     }));
     expect(await workflow.run("topic")).toEqual(answer);
   });
-  test("accepts edge citations embedded in a single node read", async () => {
-    const answer = { answer: "Evidence.", edgeIds: ["references:a"] };
+  test("accepts explicit edge citations embedded in a single node read", async () => {
+    const answer = { answer: "Evidence.", edgeIds: ["relates_to:a"] };
     const workflow = createRecallWorkflow(dependencies(async request => {
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "note:a", inbound: [{ id: "references:a", other: "entity:b", edgeType: "references" }], outbound: [] } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_get_node", isError: false, result: { structuredContent: { id: "article:a", inbound: [], outbound: [{ id: "relates_to:a", other: "article:b", edgeType: "relates_to" }] } } });
       await request.customTools!.find(tool => tool.name === "answerRecall")!.execute(answer, new AbortController().signal);
       return settled;
     }));
@@ -204,11 +206,14 @@ describe("recall workflow", () => {
   test("ignores citations from error results and non-read tools", async () => {
     const answer = { answer: "No evidence." };
     const workflow = createRecallWorkflow(dependencies(async request => {
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", isError: false, result: { structuredContent: { id: "note:unrelated" } } });
-      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_search", isError: true, result: { structuredContent: { nodes: [{ id: "note:errored" }] } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_store_node", isError: false, result: { structuredContent: { id: "article:unrelated" } } });
+      request.onEvent?.({ type: "tool_execution_end", toolName: "memory_search", isError: true, result: { structuredContent: { articles: [{ id: "article:errored" }] } } });
       const tool = request.customTools!.find(tool => tool.name === "answerRecall")!;
-      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["note:unrelated"] }, new AbortController().signal)).rejects.toThrow());
-      await tool.execute(answer, new AbortController().signal);
+      const signal = new AbortController().signal;
+      for (const id of ["article:unrelated", "article:errored"]) {
+        await assertSettled(expect(tool.execute({ ...answer, nodeIds: [id] }, signal)).rejects.toThrow("Unknown citation"));
+      }
+      await tool.execute(answer, signal);
       return settled;
     }));
     expect(await workflow.run("topic")).toEqual(answer);
@@ -217,7 +222,7 @@ describe("recall workflow", () => {
     const answer = { answer: "No evidence." };
     const workflow = createRecallWorkflow(dependencies(async request => {
       const tool = request.customTools!.find(tool => tool.name === "answerRecall")!;
-      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["note:invented"] }, new AbortController().signal)).rejects.toThrow());
+      await assertSettled(expect(tool.execute({ ...answer, nodeIds: ["article:invented"] }, new AbortController().signal)).rejects.toThrow());
       await tool.execute(answer, new AbortController().signal);
       return settled;
     }));
@@ -241,16 +246,16 @@ describe("dream workflow", () => {
   test("runs distillation, deduplication, and connection in separate runtime calls with closed tool sets", async () => {
     const requests: Array<Parameters<WorkflowRuntime["run"]>[0]> = [];
     const workflow = createDreamWorkflow(dependencies(async request => { requests.push(request); return settled; }), dreamGuidance);
-    await workflow.distill([{ id: "note:a", content: "Ada wrote notes." }]);
+    await workflow.distill([{ id: "article:a", content: "Ada wrote about an engine." }]);
     await workflow.deduplicate([{ id: "entity:a" }]);
-    await workflow.connect([{ id: "entity:a" }, { id: "note:b" }]);
+    await workflow.connect([{ id: "entity:a" }, { id: "article:b" }]);
     expect(requests).toHaveLength(3);
-    expect(sorted(requests[0].toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_evidence", "memory_get_node", "memory_search", "memory_store_edge", "memory_store_node"]);
+    expect(sorted(requests[0].toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_evidence", "memory_get_node", "memory_search", "memory_store_node", "memory_update_node"]);
     expect(sorted(requests[1].toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_merge_edges", "memory_merge_nodes", "memory_remove_edge", "memory_rename_edge_type", "memory_update_node"]);
     expect(sorted(requests[2].toolNames)).toEqual(["memory_explore", "memory_find_similar", "memory_get_node", "memory_store_edge", "memory_suggest_edges", "memory_update_node"]);
-    expect(requests[0].prompt).toContain("Ada wrote notes.");
+    expect(requests[0].prompt).toContain("Ada wrote about an engine.");
     expect(requests[1].prompt).toContain("entity:a");
-    expect(requests[2].prompt).toContain("note:b");
+    expect(requests[2].prompt).toContain("article:b");
     expect(requests[0].systemPrompt).toContain("server-side distillation curator");
     expect(requests[0].systemPrompt).toContain("scheduler has already selected");
     expect(requests[1].systemPrompt).toContain("server-side deduplication curator");
@@ -266,9 +271,9 @@ describe("dream workflow", () => {
       dreamGuidance,
     );
 
-    await workflow.distill([{ id: "note:a" }]);
+    await workflow.distill([{ id: "article:a" }]);
     await workflow.deduplicate([{ id: "entity:a" }]);
-    await workflow.connect([{ id: "entity:a" }, { id: "note:b" }]);
+    await workflow.connect([{ id: "entity:a" }, { id: "article:b" }]);
 
     expect(requests[0].workflow).toBe("distill");
     expect(requests[1].workflow).toBe("deduplicate");
@@ -280,26 +285,35 @@ describe("dream workflow", () => {
     expect(requests[1].systemPrompt).not.toContain(dreamGuidance.connect);
     expect(requests[2].systemPrompt).toContain(dreamGuidance.connect);
     expect(requests[2].systemPrompt).not.toContain(dreamGuidance.deduplicate);
-    expect(JSON.parse(requests[0].prompt)).toEqual([{ id: "note:a" }]);
+    expect(JSON.parse(requests[0].prompt)).toEqual([{ id: "article:a" }]);
     expect(JSON.parse(requests[1].prompt)).toEqual([{ id: "entity:a" }]);
-    expect(JSON.parse(requests[2].prompt)).toEqual([{ id: "entity:a" }, { id: "note:b" }]);
+    expect(JSON.parse(requests[2].prompt)).toEqual([{ id: "entity:a" }, { id: "article:b" }]);
+  });
+  test("reports articles and entities touched by distillation", async () => {
+    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [
+      { toolName: "memory_store_node", isError: false, structuredContent: { id: "entity:ada" } },
+      { toolName: "memory_update_node", isError: false, structuredContent: { id: "article:a" } },
+    ] })), dreamGuidance);
+    const outcome = await workflow.distill([{ id: "article:a" }]);
+    expect(outcome.errors).toEqual([]);
+    expect([...(outcome.touchedNodeIds ?? [])].sort()).toEqual(["article:a", "entity:ada"]);
   });
   test("reports phase mutation failures", async () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [{ toolName: "memory_merge_nodes", isError: true, structuredContent: { error: "merge failed" } }] })), dreamGuidance);
     expect((await workflow.deduplicate([{ id: "entity:a" }])).errors.length).toBeGreaterThan(0);
   });
   test("tolerates a mutation call the runtime refused to execute", async () => {
-    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedStoreEdge] })), dreamGuidance);
-    const outcome = await workflow.distill([{ id: "note:a" }]);
+    const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [refusedUpdateNode] })), dreamGuidance);
+    const outcome = await workflow.distill([{ id: "article:a" }]);
     expect(outcome.aborted).toBe(false);
     expect(outcome.errors).toEqual([]);
   });
   test("still fails a dream phase on a mutation the tool rejected", async () => {
     const workflow = createDreamWorkflow(dependencies(async () => ({ ...settled, toolResults: [
-      refusedStoreEdge,
-      { toolName: "memory_store_edge", isError: true, structuredContent: { error: "Missing node entity:gone" } },
+      refusedUpdateNode,
+      { toolName: "memory_update_node", isError: true, structuredContent: { error: "Missing node entity:gone" } },
     ] })), dreamGuidance);
-    const outcome = await workflow.distill([{ id: "note:a" }]);
+    const outcome = await workflow.distill([{ id: "article:a" }]);
     expect(outcome.errors.length).toBe(1);
     expect(outcome.errors[0]).toContain("Missing node");
   });
@@ -308,7 +322,7 @@ describe("dream workflow", () => {
       { toolName: "memory_get_node", isError: true, structuredContent: { error: "Expected a valid RecordID value" } },
       { toolName: "memory_find_similar", isError: true, structuredContent: { error: "Invalid record ID" } },
     ] })), dreamGuidance);
-    const outcome = await workflow.distill([{ id: "note:a" }]);
+    const outcome = await workflow.distill([{ id: "article:a" }]);
     expect(outcome.aborted).toBe(false);
     expect(outcome.errors).toEqual([]);
   });
@@ -318,6 +332,6 @@ describe("dream workflow", () => {
       expect(request.signal).toBe(controller.signal);
       return { ...settled, aborted: true };
     }), dreamGuidance);
-    expect((await workflow.connect([{ id: "note:a" }], controller.signal)).aborted).toBe(true);
+    expect((await workflow.connect([{ id: "article:a" }], controller.signal)).aborted).toBe(true);
   });
 });

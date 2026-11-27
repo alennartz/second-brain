@@ -10,7 +10,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool(defineTool({
     name: "memory_find_similar",
     label: "Find Similar",
-    description: "Return same-kind notes or entities most similar to one node using lexical and embedding evidence, excluding the source. Each node lists its inbound and outbound edges, and the edges array holds the full record for every listed edge. limit defaults to 10, maximum 100.",
+    description: "Return similar articles or entities of the same kind, excluding the source. Results include article summaries and explicit edges. limit defaults to 10, maximum 100.",
     promptSnippet: "Find same-kind nodes near one known node by lexical and embedding similarity.",
     promptGuidelines: ["Use memory_search for a text query and memory_find_similar for a known node ID.", "Read candidate names, types, descriptions, and relationships before judging identity."],
     parameters: findSimilarInput,

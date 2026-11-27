@@ -128,8 +128,9 @@ void main() {
               LinkedEdge(
                   id: 'references:1',
                   table: 'references',
-                  from: 'entity:garden',
-                  to: 'note:layout',
+                  from: 'article:layout',
+                  to: 'entity:garden',
+                  count: 1,
                   context: 'Location',
                   freshnessAt: '2026-01-03T03:04:05+02:00')
             ],
@@ -157,7 +158,7 @@ void main() {
     final item = saved.evidence.whereType<GraphNodeEvidence>().single;
     expect(item.node.name, 'Garden');
     expect(item.node.id, garden.id);
-    expect(item.links.single.to, layout.id);
+    expect(item.links.single.from, layout.id);
     expect(item.node.table, 'entity');
     expect(item.node.content, 'Garden content');
     expect(item.node.type, 'place');
@@ -166,7 +167,8 @@ void main() {
     expect(item.node.freshnessAt, '2026-01-02T03:04:05+02:00');
     expect(item.links.single.id, edge.id);
     expect(item.links.single.table, 'references');
-    expect(item.links.single.from, garden.id);
+    expect(item.links.single.to, garden.id);
+    expect(item.links.single.count, 1);
     expect(item.links.single.context, 'Location');
     expect(item.links.single.freshnessAt, '2026-01-03T03:04:05+02:00');
     final raw = saved.evidence.whereType<UnprocessedEvidence>().single.chunk;
@@ -207,6 +209,7 @@ void main() {
     expect(saved.nodes.first.expanded, isTrue);
     expect(saved.nodes.last.status, WorkspaceItemStatus.missing);
     expect(saved.edges.single.edge.id, edge.id);
+    expect(saved.edges.single.edge.count, edge.count);
     expect(saved.edges.single.status, WorkspaceItemStatus.newItem);
     expect(saved.fetchedAt, fetched);
     expect(await store.workspaces.load(other), isNull);

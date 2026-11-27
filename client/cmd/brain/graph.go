@@ -12,7 +12,7 @@ import (
 func newGraphCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "graph [id]",
-		Short: "Show a node and its connections",
+		Short: "Show an article or entity and its connections",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c := api.New(serverURL)
@@ -27,7 +27,7 @@ func newGraphCmd() *cobra.Command {
 				return nil
 			}
 			for _, conn := range resp.Connections {
-				_, _ = fmt.Fprintf(out, "  ──%s──> [%s] %s\n", conn.Edge.Table, conn.Node.Table, types.NodeLabel(conn.Node))
+				_, _ = fmt.Fprintf(out, "  ──%s──> [%s] %s\n", types.EdgeLabel(conn.Edge), conn.Node.Table, types.NodeLabel(conn.Node))
 			}
 			return nil
 		},

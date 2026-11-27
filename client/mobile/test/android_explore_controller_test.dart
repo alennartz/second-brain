@@ -103,6 +103,73 @@ void main() {
         isNot(contains(another.id)));
     expect(reopened.state.edges.map((e) => e.edge.id), contains(next.id));
   });
+  test('refresh keeps previously cached article nodes and links in place',
+      () async {
+    const previous = GraphNode(
+      id: 'note:layout',
+      table: 'note',
+      content: 'Cached text',
+    );
+    const soil = GraphNode(
+      id: 'article:soil',
+      table: 'article',
+      summary: 'Soil test',
+    );
+    const link = LinkedEdge(
+      id: 'relates_to:2',
+      table: 'relates_to',
+      from: 'article:soil',
+      to: 'article:layout',
+      context: 'Preparing the beds',
+    );
+    await store.workspaces.save(
+        home,
+        const Workspace(
+          nodes: [WorkspaceNode(node: previous, expanded: true)],
+          edges: [
+            WorkspaceEdge(
+                edge: LinkedEdge(
+              id: 'references:1',
+              table: 'references',
+              from: 'note:layout',
+              to: 'entity:garden',
+            )),
+            WorkspaceEdge(
+                edge: LinkedEdge(
+              id: 'relates_to:2',
+              table: 'relates_to',
+              from: 'note:soil',
+              to: 'note:layout',
+              context: 'Preparing the beds',
+            )),
+          ],
+        ));
+    gateway.refreshResult = const GraphRefreshResult(results: [
+      GraphRefreshFound(id: 'article:layout', node: layout, connections: [
+        GraphConnection(edge: edge, node: garden),
+        GraphConnection(edge: link, node: soil),
+      ]),
+    ]);
+    final c = await controller();
+    expect(c.state.nodes.single.node.content, 'Cached text');
+    final cachedLink = c.state.edges.singleWhere((e) => e.edge.id == link.id);
+    expect(cachedLink.edge.from, soil.id);
+    expect(cachedLink.edge.to, layout.id);
+
+    await c.refresh();
+
+    expect(gateway.refreshRequests.single, [layout.id]);
+    final refreshed = c.state.nodes.single;
+    expect(refreshed.node.id, layout.id);
+    expect(refreshed.node.content, layout.content);
+    expect(refreshed.expanded, isTrue);
+    expect(c.state.edges.map((item) => item.edge.id),
+        unorderedEquals([edge.id, link.id]));
+    expect(
+        c.state.edges
+            .every((item) => item.status == WorkspaceItemStatus.loaded),
+        isTrue);
+  });
   test('failed refresh retains cached node and edge content and status',
       () async {
     final c = await controller();
@@ -155,7 +222,7 @@ void main() {
         layout.content);
     c.selectNode(garden.id);
     expect(c.state.selectedNodeId, garden.id);
-    expect(c.state.edges.single.edge.to, layout.id);
+    expect(c.state.edges.single.edge.from, layout.id);
   });
   test('explicit clear persists an empty workspace without server requests',
       () async {

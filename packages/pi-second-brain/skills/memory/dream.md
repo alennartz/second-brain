@@ -8,11 +8,12 @@ the graph and choose useful maintenance through judgment. Keep the work bounded.
 
 ## Procedure
 
-1. For duplicate identities, corrections, or edge cleanup, read
-   [deduplicate.md](deduplicate.md) before doing that work.
-2. For missing relationships, read [connect.md](connect.md) before doing that
-   work. If both tasks are needed, finish deduplication before loading connection
-   guidance.
-3. When a required maintenance tool is deferred, activate it with `tool_search`
-   before use. Search for `memory_merge`, `memory_remove`, or `memory_rename`.
-4. Summarize changes and unresolved issues within the chosen scope.
+1. For missing entities or inline article links, read [distill.md](distill.md).
+2. For duplicate identities, corrections, or edge cleanup, read
+   [deduplicate.md](deduplicate.md).
+3. For missing explicit relationships, read [connect.md](connect.md).
+4. If more than one phase is needed, distill before deduplication and deduplicate
+   before connection discovery. If a required maintenance tool is deferred,
+   activate it with `tool_search` before use. Search for `memory_merge`,
+   `memory_remove`, or `memory_rename`.
+5. Summarize changes and unresolved issues within the chosen scope.

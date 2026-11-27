@@ -63,21 +63,19 @@ not expose conversation or MCP routes.
 
 Organized knowledge uses two node kinds:
 
-- **Note** — source-derived knowledge with content, summary, source, timestamps,
-  and child chunks. Each chunk carries its own embedding so long notes stay
-  searchable by their parts; chunks embed with a header naming the note summary
-  and source.
-- **Entity** — a named concept with a type, description, timestamps, and an
-  embedding.
+- **Article:** a topic page with a summary, source attribution, and sections.
+- **Entity:** a distinct person, project, object, or concept with a name and type.
+  Distinct entities can share a name.
 
-Directed, named edges connect graph nodes. The `references` relation links notes
-to entities. Other edge types describe knowledge relationships and remain
-explicit graph records.
+Article text links to entities as `[[Name|entity:id]]`. The ID selects the
+target and the name is display text. Storage maintains one counted `references`
+edge per article and entity. Pi tools show the links in full article text
+instead of returning those edges. HTTP graph reads include the counted edges.
+Directed relationships between articles or between entities remain explicit.
 
-Before organization, intake documents consist of ordered, searchable document
-chunks outside the graph. Recall returns these chunks separately as unprocessed
-evidence. A clean processing batch removes its chunks after the workflow has
-organized them.
+Search treats new document chunks as unprocessed evidence. After a clean
+processing batch, the pipeline keeps the chunks for provenance and records their
+IDs on the articles it touched. Processed document chunks leave hybrid search.
 
 The fresh TypeScript-owned SurrealDB schema defines graph records, queue state,
 search indexes, and vector indexes. Public domain records omit embeddings and
@@ -106,23 +104,22 @@ separately from graph context.
 
 ### Dream
 
-Dream has two request-scoped sessions: deduplication and connection discovery.
-Deduplication can merge nodes and edges, make exact edits, remove edges, and
-rename edge types. Connection discovery can find shared-note co-occurrences and
-create edges. The scheduler runs deduplication first, cancels on new activity,
-limits repeated idle cycles through convergence tracking, and fails a cycle
-that exceeds its configured timeout.
+Dream runs distillation, deduplication, and connection discovery in order.
+Distillation adds verified entity links to articles. Deduplication merges
+duplicate identities and repairs explicit edges. Entity merges retarget
+inline links to the survivor. Connection discovery proposes relationships
+from entities that share articles. The scheduler cancels on new activity,
+backs off after cycles without changes, and enforces a cycle timeout.
 
 ## Search and Embeddings
 
 Storage combines chunk-level BM25 lexical search with chunk-level vector
-similarity through reciprocal rank fusion inside the database query. For notes,
-the fusion runs over child chunks and surfaces one candidate per note, scored
-by its best chunk. Search results carry note summaries only; consumers fetch
-full note content per node. It searches graph nodes and unprocessed chunks,
-then returns bounded candidates. Embeddings use the official OpenAI TypeScript
-client and remain independent of Pi chat model selection. The configured model
-and vector dimensions must match the fresh database indexes.
+similarity through reciprocal rank fusion inside the database query. Article
+search returns one hit per article, ranked by its best chunk. Each article
+chunk embeds the display text of its links with a summary and source header.
+Search returns article summaries. Fetch an article by ID to read its full text.
+Embedding model selection is independent of Pi chat model selection. The
+embedding dimensions must match the database indexes.
 
 ## Provider Configuration
 

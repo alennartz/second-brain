@@ -428,14 +428,15 @@ final class _DurableConfiguredApplication extends StatefulWidget {
       _DurableConfiguredApplicationState();
 }
 
-enum _HomeTab { wiki, capture, ask, explore }
+enum _HomeTab { capture, wiki, ask, explore }
 
 final class _DurableConfiguredApplicationState
     extends State<_DurableConfiguredApplication> with WidgetsBindingObserver {
   late BrainProfile _activeProfile;
   late BrainGateway _gateway;
   String? _healthNotice;
-  _HomeTab _selectedTab = _HomeTab.wiki;
+  _HomeTab _selectedTab = _HomeTab.capture;
+  bool _wikiVisited = false;
   int _outboxCount = 0;
   int _answerCount = 0;
   bool _routeOpen = false;
@@ -471,12 +472,6 @@ final class _DurableConfiguredApplicationState
     final shell = IndexedStack(
       index: _selectedTab.index,
       children: [
-        WikiScreen(
-          key: ValueKey(brainId),
-          gateway: gateway,
-          brainName: brainName,
-          onOpenBrains: _openBrains,
-        ),
         CaptureScreen(
           gateway: gateway,
           createIdempotencyKey: widget.createIdempotencyKey,
@@ -489,6 +484,14 @@ final class _DurableConfiguredApplicationState
           healthNotice: _healthNotice,
           onCaptureSaved: () => unawaited(_refreshOutbox()),
         ),
+        _wikiVisited
+            ? WikiScreen(
+                key: ValueKey(brainId),
+                gateway: gateway,
+                brainName: brainName,
+                onOpenBrains: _openBrains,
+              )
+            : const SizedBox.shrink(),
         AskScreen(
           gateway: gateway,
           onOpenSettings: _openBrains,
@@ -516,18 +519,21 @@ final class _DurableConfiguredApplicationState
               selectedIndex: _selectedTab.index,
               onDestinationSelected: (index) {
                 FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _selectedTab = _HomeTab.values[index]);
+                setState(() {
+                  _selectedTab = _HomeTab.values[index];
+                  if (_selectedTab == _HomeTab.wiki) _wikiVisited = true;
+                });
               },
               destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book),
-                  label: 'Wiki',
-                ),
                 NavigationDestination(
                   icon: Icon(Icons.edit_note_outlined),
                   selectedIcon: Icon(Icons.edit_note),
                   label: 'Capture',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book),
+                  label: 'Wiki',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.search_outlined),

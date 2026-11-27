@@ -165,11 +165,11 @@ Pass `after` to browse the next page or `query` to search articles.
 
 Second Brain has a Go CLI and TUI and an Android-first Flutter app. They use the
 HTTP API and remain separate from server implementation code. The Go client
-supports intake, recall, and graph operations. The mobile app opens the active
-Brain's Wiki. It provides an article directory, Markdown reader, and entity
-details. Capture uses a per-profile outbox. Ask saves answer snapshots, and
-Explore keeps a per-profile graph workspace. Access credentials use platform
-secure storage.
+supports intake, recall, and graph operations. The mobile app opens Capture,
+which uses a per-profile outbox. The Wiki tab provides an article directory,
+Markdown reader, and entity details for the active Brain. Ask saves answer
+snapshots, and Explore keeps a per-profile graph workspace. Access credentials
+use platform secure storage.
 
 Explore is graph-first. Search matches appear directly on the canvas while their
 connections load in the background. Following nodes and edges stays on the map.

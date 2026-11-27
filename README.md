@@ -95,8 +95,8 @@ All commands accept `--server URL` and default to `http://localhost:8000`.
 
 ## Android mobile client
 
-The Android app opens the active Brain's Wiki. Browse or search articles, read
-Markdown, and tap entity links for details. Capture, Ask, and Explore stay in
+The Android app opens Capture. In the Wiki tab, browse or search articles,
+read Markdown, and tap entity links for details. Ask and Explore also stay in
 the bottom navigation. The app keeps Brain profiles, pending captures, and
 saved answers on the phone. Optional Cloudflare Access secrets use Android
 secure storage.

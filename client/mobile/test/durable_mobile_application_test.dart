@@ -40,8 +40,6 @@ void main() {
         gatewayForProfile: (profile) =>
             profile.id == home ? homeGateway : workGateway,
         createIdempotencyKey: () => 'capture-key'));
-    await _waitFor(tester, find.text('Work articles').hitTestable());
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Capture'));
     await _waitFor(
         tester, find.textContaining('then sent to Work.').hitTestable(),
         complete: () async => (await store.outbox.pendingAll()).isEmpty);
@@ -72,8 +70,6 @@ void main() {
       gatewayForProfile: (_) => gateway,
       createIdempotencyKey: () => 'capture-key',
     ));
-    await _waitFor(tester, find.text('Home articles').hitTestable());
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Capture'));
     await _waitFor(tester, find.byTooltip('Brains').hitTestable());
 
     final beganAt = DateTime.now();
@@ -112,7 +108,7 @@ void main() {
   });
 
   testWidgets(
-      'opens the active Brain Wiki first and keeps other tabs available',
+      'opens Capture first and shows the active Brain when Wiki is selected',
       (tester) async {
     final home = await tester.runAsync(() => addBrain(store));
     await tester.runAsync(() => addBrain(store,
@@ -131,6 +127,10 @@ void main() {
         gatewayForProfile: (profile) =>
             profile.id == home ? homeGateway : workGateway,
         createIdempotencyKey: () => 'capture-key'));
+    await _waitFor(
+        tester, find.textContaining('then sent to Work.').hitTestable());
+    expect(find.text('Project plan').hitTestable(), findsNothing);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Wiki'));
     await _waitFor(tester, find.text('Project plan').hitTestable());
     expect(
         find.widgetWithText(NavigationDestination, 'Explore'), findsOneWidget);

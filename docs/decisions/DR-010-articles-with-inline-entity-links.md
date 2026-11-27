@@ -24,11 +24,12 @@ time the parser resolves each ID and materializes one `references` edge per
 article-entity pair with an occurrence count. Updates re-chunk, re-embed, and
 recount together.
 
-Link policy is resolve-only. Save-time parsing never creates entities, and
-the system never invents links. Distillation creates entities from article
-content and injects links into the text, so text stays the single source of
-truth. Legacy `references` edges survive migration with a count of 1 and gain
-inline links as dream cycles revisit each article.
+Link policy is resolve-only. Save-time parsing never creates entities or
+invents link targets. It completes bare links only when one entity matches.
+Distillation creates entities from article content and injects links into the
+text, so text stays the single source of truth. Legacy `references` edges
+survive migration with a count of 1 and gain inline links as dream cycles
+revisit each article.
 
 Entity names stay non-unique. Namesakes are real: two people can share a
 name, so a unique-name invariant was rejected. The ID inside a link

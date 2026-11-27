@@ -21,6 +21,7 @@ function unusedApplication(): HttpApplication {
     recall: unused,
     getGraph: unused,
     search: unused,
+    listArticles: unused,
     refreshGraph: unused,
   };
 }

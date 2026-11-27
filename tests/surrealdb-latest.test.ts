@@ -173,6 +173,41 @@ describe("fresh SurrealKV storage", () => {
     }
   });
 
+  test("article directory cursors preserve legacy record keys after deletion", async () => {
+    const root = await mkdtemp(join(tmpdir(), "second-brain-surreal-article-cursors-"));
+    const dbPath = join(root, "brain.surreal");
+    const storage = createEmbeddedStorage({ dbPath, embeddingDimensions: 3, embedder: new EmbedderStub(() => [1, 0, 0]) });
+    try {
+      const raw = await openRaw(dbPath);
+      try {
+        await raw.query(`
+          CREATE note:2 SET content = 'First', source = 'archive';
+          CREATE note:10 SET content = 'Second', source = 'archive';
+          CREATE note:⟨garden:notes⟩ SET content = 'Third', source = 'archive';
+          CREATE note:z SET content = 'Last', source = 'archive';
+        `);
+      } finally {
+        await raw.close();
+      }
+      await storage.init();
+      const first = await storage.listArticles({ limit: 2 });
+      expect(first.articles.map(({ id }) => id)).toEqual(["article:2", "article:10"]);
+      expect(first.nextCursor).toBe("article:10");
+      await storage.deleteNode(first.nextCursor!);
+
+      const second = await storage.listArticles({ after: first.nextCursor, limit: 1 });
+      expect(second.articles.map(({ id }) => id)).toEqual(["article:⟨garden:notes⟩"]);
+      expect(second.nextCursor).toBe("article:⟨garden:notes⟩");
+      const last = await storage.listArticles({ after: second.nextCursor, limit: 1 });
+      expect(last.articles.map(({ id }) => id)).toEqual(["article:z"]);
+      expect(last).not.toHaveProperty("nextCursor");
+      expect(await storage.listArticles({ after: last.articles[0].id, limit: 1 })).toEqual({ articles: [] });
+    } finally {
+      await storage.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   test("reopens a fresh database without migration and preserves normalized records", async () => {
     const root = await mkdtemp(join(tmpdir(), "second-brain-surreal-reopen-"));
     const dbPath = join(root, "brain.surreal");

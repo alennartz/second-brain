@@ -19,6 +19,7 @@ function fixture(overrides: Partial<HttpApplication> = {}) {
     recall: async request => { requests.push(request); return { answer: "Found it", context: { nodes: [], edges: [], unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "raw", source: "api", hints: [], unprocessed: true }] } }; },
     getGraph: async id => ({ node: { id }, connections: [] }),
     search: async request => { requests.push(request); return { nodes: [], unprocessed: [] }; },
+    listArticles: async () => ({ articles: [] }),
     refreshGraph: async ids => { requests.push(ids); return { results: [] }; },
     ...overrides,
   };

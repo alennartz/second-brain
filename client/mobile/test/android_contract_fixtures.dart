@@ -41,12 +41,13 @@ Future<MobileStore> openTestMobileStore(
   );
 }
 
-final class ControlledGateway implements BrainGraphGateway {
+final class ControlledGateway implements BrainWikiGateway {
   Object? failure;
   Completer<GraphRefreshResult>? refreshGate;
   Completer<IngestReceipt>? intakeGate;
   GraphRefreshResult refreshResult = const GraphRefreshResult(results: []);
   GraphNodeDetail nodeDetail = detail;
+  List<ArticlePreview> articles = const [];
   final delivered = <({String text, String key, String time})>[];
   final refreshRequests = <List<String>>[];
   final nodeRequests = <String>[];
@@ -73,6 +74,13 @@ final class ControlledGateway implements BrainGraphGateway {
   @override
   Future<MemorySearchResult> searchMemory(String query, {int? limit}) async =>
       const MemorySearchResult(nodes: [garden], unprocessed: []);
+  @override
+  Future<ArticlePage> listArticles(
+      {String? query, String? after, int? limit}) async {
+    if (failure != null) throw failure!;
+    return ArticlePage(articles: articles);
+  }
+
   @override
   Future<GraphNodeDetail> getGraph(String recordId) async {
     nodeRequests.add(recordId);

@@ -147,6 +147,7 @@ graph lookup:
 - `POST /ingest/pipeline/:intake_id/discard`
 - `POST /recall`
 - `POST /search`
+- `GET /articles`
 - `POST /graph/refresh`
 - `POST /dream` and `GET /dream/jobs/:job_id`
 - `GET /graph/:record_id`
@@ -155,18 +156,20 @@ graph lookup:
 same content returns the original chunk count, including after its chunks are
 processed or discarded. Replaying the key with different content returns
 `409`. `POST /search` returns graph nodes and unprocessed chunks without
-answer generation. `POST /graph/refresh` refreshes up to 200 graph nodes in one
-request. `POST /dream` returns an asynchronous job location.
+answer generation. `GET /articles` returns article previews, not full bodies.
+Pass `after` to browse the next page or `query` to search articles.
+`POST /graph/refresh` refreshes up to 200 graph nodes in one request.
+`POST /dream` returns an asynchronous job location.
 
 ## Clients
 
 Second Brain has a Go CLI and TUI and an Android-first Flutter app. They use the
 HTTP API and remain separate from server implementation code. The Go client
-supports intake, recall, and graph operations. The mobile app supports offline-
-first Capture with a per-profile outbox, saved Ask answer snapshots, and a
-per-profile graph workspace for search and exploration. Brain profiles,
-captures, answers, and workspaces persist locally. Access credentials use
-platform secure storage.
+supports intake, recall, and graph operations. The mobile app opens the active
+Brain's Wiki. It provides an article directory, Markdown reader, and entity
+details. Capture uses a per-profile outbox. Ask saves answer snapshots, and
+Explore keeps a per-profile graph workspace. Access credentials use platform
+secure storage.
 
 Explore is graph-first. Search matches appear directly on the canvas while their
 connections load in the background. Following nodes and edges stays on the map.

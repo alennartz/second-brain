@@ -46,6 +46,11 @@ export type SearchResponse = {
   nodes: Array<NodeView>;
   unprocessed: Array<UnprocessedView>;
 };
+export type ArticlesQuery = { query?: string; after?: string; limit?: number };
+export type ArticlesResponse = {
+  articles: Array<{ id: string; summary?: string; preview: string }>;
+  next_cursor?: string;
+};
 export type GraphConnection = { edge: EdgeProjection; node: NodeProjection };
 export type GraphResponse = {
   node: NodeProjection;
@@ -74,6 +79,7 @@ export interface HttpApplication {
   recall(request: RecallBody): Promise<RecallResponse>;
   getGraph(recordId: string): Promise<GraphResponse | undefined>;
   search(request: { query: string; limit?: number }): Promise<SearchResponse>;
+  listArticles(request: ArticlesQuery): Promise<ArticlesResponse>;
   refreshGraph(ids: ReadonlyArray<string>): Promise<RefreshResponse>;
 }
 export interface RecallEvidenceStore {

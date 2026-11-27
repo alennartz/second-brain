@@ -40,7 +40,10 @@ void main() {
         gatewayForProfile: (profile) =>
             profile.id == home ? homeGateway : workGateway,
         createIdempotencyKey: () => 'capture-key'));
-    await _waitFor(tester, find.textContaining('then sent to Work.'),
+    await _waitFor(tester, find.text('Work articles').hitTestable());
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Capture'));
+    await _waitFor(
+        tester, find.textContaining('then sent to Work.').hitTestable(),
         complete: () async => (await store.outbox.pendingAll()).isEmpty);
     expect(find.textContaining('then sent to Work.'), findsOneWidget);
     expect(homeGateway.delivered.map((item) => item.text),
@@ -69,13 +72,15 @@ void main() {
       gatewayForProfile: (_) => gateway,
       createIdempotencyKey: () => 'capture-key',
     ));
-    await _waitFor(tester, find.byTooltip('Brains'));
+    await _waitFor(tester, find.text('Home articles').hitTestable());
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Capture'));
+    await _waitFor(tester, find.byTooltip('Brains').hitTestable());
 
     final beganAt = DateTime.now();
     final active = await tester.runAsync(store.profiles.active);
     expect(active?.id, home);
     await tester.enterText(
-        find.byType(TextField).first, 'Local recording time');
+        find.byType(TextField).hitTestable(), 'Local recording time');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Save thought'));
     await _waitFor(
@@ -106,34 +111,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('durable app switches Brain and opens Outbox and Answer history',
+  testWidgets(
+      'opens the active Brain Wiki first and keeps other tabs available',
       (tester) async {
     final home = await tester.runAsync(() => addBrain(store));
     await tester.runAsync(() => addBrain(store,
         profile: const BrainProfileDraft(
             name: 'Work', baseUrl: 'https://work.test')));
+    final homeGateway = ControlledGateway()
+      ..articles = const [
+        ArticlePreview(id: 'article:home', preview: '# House plants')
+      ];
+    final workGateway = ControlledGateway()
+      ..articles = const [
+        ArticlePreview(id: 'article:work', preview: '# Project plan')
+      ];
     await tester.pumpWidget(MobileApplication(
         store: store,
-        gatewayForProfile: (_) => ControlledGateway(),
+        gatewayForProfile: (profile) =>
+            profile.id == home ? homeGateway : workGateway,
         createIdempotencyKey: () => 'capture-key'));
-    await _waitFor(tester, find.byTooltip('Brains'));
-    await tester.tap(find.byTooltip('Brains'));
+    await _waitFor(tester, find.text('Project plan').hitTestable());
+    expect(
+        find.widgetWithText(NavigationDestination, 'Explore'), findsOneWidget);
+    await tester.tap(find.byTooltip('Brains').hitTestable());
     await _waitFor(tester, find.text('Use this brain'));
     final homeCard =
         find.ancestor(of: find.text('Home'), matching: find.byType(Card));
     await tester.tap(find.descendant(
         of: homeCard,
         matching: find.widgetWithText(OutlinedButton, 'Use this brain')));
-    await _waitFor(tester, find.textContaining('then sent to Home.'));
-    expect(find.textContaining('then sent to Home.'), findsOneWidget);
+    await _waitFor(tester, find.text('House plants').hitTestable());
+    expect(find.text('Project plan'), findsNothing);
     expect((await tester.runAsync(store.profiles.active))!.id, home);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Capture'));
+    await _waitFor(
+        tester, find.textContaining('then sent to Home.').hitTestable());
     await tester.tap(find.byTooltip('Outbox'));
     await _waitFor(tester, find.text('Outbox'));
     expect(find.text('Outbox'), findsOneWidget);
     await tester.tap(find.byTooltip('Back').last);
     await tester.pump();
-    await _waitFor(tester, find.byTooltip('Brains'));
-    await tester.tap(find.text('Ask').last);
+    await _waitFor(tester, find.byTooltip('Brains').hitTestable());
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Ask'));
     await _waitFor(tester, find.textContaining('Answer history'));
     await tester.tap(find.textContaining('Answer history'));
     await _waitFor(tester, find.text('Answer history'));

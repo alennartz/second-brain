@@ -9,7 +9,7 @@ import 'errors.dart';
 import 'models.dart';
 
 /// Production gateway adapter for the brain server REST API.
-final class HttpBrainGateway implements BrainGraphGateway {
+final class HttpBrainGateway implements BrainWikiGateway {
   HttpBrainGateway({
     ServerConfiguration? configuration,
     String? baseUrl,
@@ -118,6 +118,47 @@ final class HttpBrainGateway implements BrainGraphGateway {
         label: 'Search response unprocessed',
         requireMarker: false,
       ),
+    );
+  }
+
+  @override
+  Future<ArticlePage> listArticles({
+    String? query,
+    String? after,
+    int? limit,
+  }) async {
+    final search = _nonBlank(query);
+    final parameters = {
+      if (search != null) 'query': search,
+      if (after != null) 'after': after,
+      if (limit != null) 'limit': '$limit',
+    };
+    final endpoint = _endpoint('articles');
+    final uri = parameters.isEmpty
+        ? endpoint
+        : endpoint.replace(queryParameters: parameters);
+    final response = await _send(
+      () => client.get(uri, headers: _requestHeaders()),
+      timeout: requestTimeout,
+    );
+    final body = _decodeObject(response, endpoint: 'articles');
+    final rawArticles = body['articles'];
+    if (rawArticles is! List<Object?>) {
+      throw const MalformedResponseException('Articles must be an array');
+    }
+    final articles = rawArticles.map((raw) {
+      const label = 'Article preview';
+      final row = _requireObject(raw, label);
+      return ArticlePreview(
+        id: _articleId(_requiredString(row, 'id', label)),
+        preview: _requiredString(row, 'preview', label),
+        summary: _optionalString(row, 'summary', label),
+      );
+    }).toList(growable: false);
+    final cursor = _optionalString(body, 'next_cursor', 'Articles response');
+    return ArticlePage(
+      articles: articles,
+      nextCursor: cursor == null ? null : _articleId(cursor),
     );
   }
 
@@ -551,6 +592,13 @@ final class HttpBrainGateway implements BrainGraphGateway {
       throw MalformedResponseException('$label $field must be a string');
     }
     return value;
+  }
+
+  String _articleId(String id) {
+    if (!id.startsWith('article:') || id.length == 'article:'.length) {
+      throw const MalformedResponseException('Expected an article ID');
+    }
+    return id;
   }
 
   String _tableFromRecordId(String id) {

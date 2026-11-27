@@ -112,6 +112,51 @@ void main() {
     });
   }
 
+  test('Wiki directory decodes previews and sends its pagination cursor',
+      () async {
+    final gateway = gatewayFor((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/articles');
+      expect(request.url.queryParameters, {
+        'after': 'article:⟨015⟩',
+        'limit': '2',
+      });
+      return jsonResponse({
+        'articles': [
+          {'id': 'article:a', 'summary': 'Garden', 'preview': '# Garden'},
+          {'id': 'article:b', 'preview': ''},
+        ],
+        'next_cursor': 'article:b',
+      });
+    });
+
+    final page = await gateway.listArticles(after: 'article:⟨015⟩', limit: 2);
+    expect(
+        page.articles.map((article) => article.id), ['article:a', 'article:b']);
+    expect(page.articles.first.preview, '# Garden');
+    expect(page.articles.first.summary, 'Garden');
+    expect(page.articles.last.summary, isNull);
+    expect(page.nextCursor, 'article:b');
+  });
+
+  test('Wiki search encodes the query and rejects a non-article result',
+      () async {
+    final gateway = gatewayFor((request) async {
+      expect(request.url.path, '/articles');
+      expect(request.url.queryParameters, {'query': 'Herbs & flowers'});
+      return jsonResponse({
+        'articles': [
+          {'id': 'entity:a', 'preview': 'Herbs'},
+        ]
+      });
+    });
+
+    await expectLater(
+      gateway.listArticles(query: ' Herbs & flowers '),
+      throwsA(isA<MalformedResponseException>()),
+    );
+  });
+
   test('recall maps empty context to no evidence', () async {
     final gateway = gatewayFor((_) async => jsonResponse({
           'answer': 'Answer',
@@ -333,7 +378,8 @@ void main() {
             {
               'id': 'article:layout',
               'table': 'article',
-              'content': 'The [[Garden plot|entity:garden]] is in the south beds.',
+              'content':
+                  'The [[Garden plot|entity:garden]] is in the south beds.',
             },
           ],
           'edges': [

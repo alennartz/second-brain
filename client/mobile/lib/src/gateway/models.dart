@@ -111,6 +111,22 @@ final class RecallResult {
   final List<EvidenceItem> evidence;
 }
 
+/// An article entry in the Wiki directory.
+final class ArticlePreview {
+  const ArticlePreview({required this.id, required this.preview, this.summary});
+
+  final String id;
+  final String preview;
+  final String? summary;
+}
+
+final class ArticlePage {
+  const ArticlePage({required this.articles, this.nextCursor});
+
+  final List<ArticlePreview> articles;
+  final String? nextCursor;
+}
+
 /// Hybrid search projections returned without an answer-generation step.
 final class MemorySearchResult {
   const MemorySearchResult({required this.nodes, required this.unprocessed});

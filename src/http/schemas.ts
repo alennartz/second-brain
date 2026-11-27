@@ -1,6 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { TUnsafe } from '@sinclair/typebox';
-import type { DreamJob, GraphResponse, IntakeBody, PipelineSnapshot, RecallBody, RecallResponse, RefreshResponse, SearchResponse } from "./contracts";
+import { t } from "elysia";
+import type { ArticlesQuery, ArticlesResponse, DreamJob, GraphResponse, IntakeBody, PipelineSnapshot, RecallBody, RecallResponse, RefreshResponse, SearchResponse } from "./contracts";
 import { timestampPattern } from "../core/timestamps";
 
 export interface HttpSchemas {
@@ -11,6 +12,8 @@ export interface HttpSchemas {
   recallResponse: TUnsafe<RecallResponse>;
   searchBody: TUnsafe<{ query: string; limit?: number }>;
   searchResponse: TUnsafe<SearchResponse>;
+  articlesQuery: TUnsafe<ArticlesQuery>;
+  articlesResponse: TUnsafe<ArticlesResponse>;
   graphParams: TUnsafe<{ record_id: string }>;
   graphResponse: TUnsafe<GraphResponse>;
   refreshBody: TUnsafe<{ ids: Array<string> }>;
@@ -135,6 +138,19 @@ export function createHttpSchemas(): HttpSchemas {
     recallResponse: Type.Object({ answer: Type.String(), context: Type.Union([Type.Null(), Type.Object({ nodes: Type.Array(nodeProjection), edges: Type.Array(edgeProjection), unprocessed: Type.Array(chunkProjection) })]) }),
     searchBody: Type.Object({ query: Type.String({ minLength: 1 }), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })) }),
     searchResponse: Type.Object({ nodes: Type.Array(searchNode), unprocessed: Type.Array(searchChunk) }),
+    articlesQuery: Type.Object({
+      query: optionalText,
+      after: Type.Optional(Type.String({ minLength: 1 })),
+      limit: Type.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+    }),
+    articlesResponse: Type.Object({
+      articles: Type.Array(Type.Object({
+        id: Type.String({ minLength: 1 }),
+        summary: optionalText,
+        preview: Type.String(),
+      }, { additionalProperties: false })),
+      next_cursor: optionalText,
+    }, { additionalProperties: false }),
     graphParams: Type.Object({ record_id: Type.String({ minLength: 1 }) }),
     graphResponse: Type.Object({ node: nodeProjection, connections: Type.Array(connection) }),
     refreshBody: Type.Object({ ids: Type.Array(Type.String({ minLength: 1 }), { maxItems: 200 }) }),

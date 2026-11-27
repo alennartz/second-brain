@@ -15,6 +15,7 @@ import 'screens/explore_screen.dart';
 import 'screens/outbox_screen.dart';
 import 'screens/recall_result_screen.dart';
 import 'screens/server_settings_screen.dart';
+import 'screens/wiki_screen.dart';
 import 'sync/sync_engine.dart';
 import 'widgets/app_logo.dart';
 import 'workflow_contract.dart';
@@ -427,12 +428,14 @@ final class _DurableConfiguredApplication extends StatefulWidget {
       _DurableConfiguredApplicationState();
 }
 
+enum _HomeTab { wiki, capture, ask, explore }
+
 final class _DurableConfiguredApplicationState
     extends State<_DurableConfiguredApplication> with WidgetsBindingObserver {
   late BrainProfile _activeProfile;
   late BrainGateway _gateway;
   String? _healthNotice;
-  int _selectedTab = 0;
+  _HomeTab _selectedTab = _HomeTab.wiki;
   int _outboxCount = 0;
   int _answerCount = 0;
   bool _routeOpen = false;
@@ -466,8 +469,14 @@ final class _DurableConfiguredApplicationState
     final brainName = _activeProfile.name;
     final gateway = _gateway;
     final shell = IndexedStack(
-      index: _selectedTab,
+      index: _selectedTab.index,
       children: [
+        WikiScreen(
+          key: ValueKey(brainId),
+          gateway: gateway,
+          brainName: brainName,
+          onOpenBrains: _openBrains,
+        ),
         CaptureScreen(
           gateway: gateway,
           createIdempotencyKey: widget.createIdempotencyKey,
@@ -487,7 +496,7 @@ final class _DurableConfiguredApplicationState
           onOpenHistory: _openHistory,
           historyCount: _answerCount,
         ),
-        _selectedTab == 2
+        _selectedTab == _HomeTab.explore
             ? ExploreScreen(
                 brainId: brainId,
                 brainName: brainName,
@@ -504,11 +513,17 @@ final class _DurableConfiguredApplicationState
       bottomNavigationBar: _routeOpen
           ? null
           : NavigationBar(
-              selectedIndex: _selectedTab,
+              selectedIndex: _selectedTab.index,
               onDestinationSelected: (index) {
-                setState(() => _selectedTab = index);
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _selectedTab = _HomeTab.values[index]);
               },
               destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book),
+                  label: 'Wiki',
+                ),
                 NavigationDestination(
                   icon: Icon(Icons.edit_note_outlined),
                   selectedIcon: Icon(Icons.edit_note),

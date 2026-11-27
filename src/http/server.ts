@@ -30,7 +30,7 @@ export function createHttpServer(application: HttpApplication, schemas = createH
       set.status = { invalid: 400, conflict: 409, unavailable: 503, upstream: 502 }[error.kind];
       return { detail: error.message };
     }
-    if (code === "VALIDATION" && (path === "/search" || path === "/graph/refresh")) {
+    if (code === "VALIDATION" && (path === "/search" || path === "/graph/refresh" || path === "/articles")) {
       set.status = 400;
       return { detail: error.message };
     }
@@ -61,6 +61,7 @@ export function createHttpServer(application: HttpApplication, schemas = createH
   }, { params: schemas.dreamParams, response: { 200: schemas.dreamResponse, 404: notFoundResponse } });
   server.post("/recall", ({ body }) => callApplication(() => application.recall(body)), { body: schemas.recallBody, response: schemas.recallResponse });
   server.post("/search", ({ body }) => callApplication(() => application.search(body)), { body: schemas.searchBody, response: schemas.searchResponse });
+  server.get("/articles", ({ query }) => callApplication(() => application.listArticles(query)), { query: schemas.articlesQuery, response: schemas.articlesResponse });
   server.get("/graph/:record_id", async ({ params, status }) => {
     const graph = await callApplication(() => application.getGraph(params.record_id));
     if (!graph) {return status(404, { detail: "Node not found" });}

@@ -1,9 +1,9 @@
-import { Surreal, RecordId, StringRecordId } from "surrealdb";
+import { BoundExcluded, RecordId, RecordIdRange, StringRecordId, Surreal, Table, ValidationError } from "surrealdb";
 import type { SurrealQueryable } from "surrealdb";
 import { createNodeEngines } from "@surrealdb/node";
 import { createHash, randomUUID } from "node:crypto";
 import type { Embedder } from "../embeddings/embedder.ts";
-import type { EdgeUpdateFields, MutationContext, Storage, UnlinkedCooccurrenceCandidate } from "./storage.ts";
+import type { ArticleDirectoryEntry, ArticleDirectoryRequest, ArticleDirectoryStorage, EdgeUpdateFields, MutationContext, Storage, UnlinkedCooccurrenceCandidate } from "./storage.ts";
 import { assertTimestamp, maxTimestamp } from "../core/timestamps.ts";
 import { InvalidInputError } from '../core/types.ts';
 import type { Json } from '../core/json.ts';
@@ -14,7 +14,7 @@ import { splitIntoChunks } from "../core/chunking.ts";
 import { articlePlainText, assertExplicitEdgeType, assertExplicitRelationship, referenceType, replaceArticleLinkTargets, resolveArticleLinks } from "../core/article-links.ts";
 export interface EmbeddedStorageOptions { dbPath: string; embeddingDimensions: number; embedder: Embedder; articleChunkChars?: number; clock?: () => Date }
 /** A value the adapter sends to the driver: JSON plus the codec values SurrealDB encodes. */
-type BindingValue = Json | Date | RecordId | StringRecordId | undefined | ReadonlyArray<BindingValue> | { [key: string]: BindingValue };
+type BindingValue = Json | Date | RecordId | RecordIdRange | StringRecordId | Table | undefined | ReadonlyArray<BindingValue> | { [key: string]: BindingValue };
 type Vars = { [key: string]: BindingValue };
 /** A driver value after normalization: codec values become JSON text, other values keep their shape. */
 type Stored<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Stored<T[K]> } : T;
@@ -38,12 +38,15 @@ interface Row {
  count?: number;
  legacy?: boolean;
  score?: number;
+ preview?: string;
 }
 /** One edge field update; callers name the endpoints or the relation columns. */
 type EdgeFieldUpdate = EdgeUpdateFields & { edgeType?: string; fromId?: NodeId; toId?: NodeId };
 
 const ARTICLE_CHUNK_CHARS_DEFAULT = 2000;
 const ARTICLE_CHUNK_OVERLAP_RATIO = 0.2;
+const articlePreviewFields = "id, summary, string::slice(content ?? '', 0, 600) AS preview";
+type ArticleSearchFields = "*" | typeof articlePreviewFields;
 function table(value: string): string { if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {throw new InvalidInputError("Invalid table");} return value; }
 function rid(value: string): StringRecordId { const split = value.indexOf(":"); if (split < 1 || !value.slice(split + 1)) {throw new InvalidInputError("Invalid record ID");} table(value.slice(0, split)); return new StringRecordId(value); }
 function nullish<T>(value: T | null | undefined): value is null | undefined { return value === null || value === undefined; }
@@ -104,6 +107,9 @@ function node(row: Row): NodeRecord {
   ...(!nullish(access_count) && { accessCount: access_count }),
   ...(!nullish(last_accessed_at) && { lastAccessedAt: last_accessed_at }),
  };
+}
+function articleDirectoryEntry({ id, summary, preview }: Row): ArticleDirectoryEntry {
+ return { id, ...(typeof summary === "string" && { summary }), preview: preview ?? "" };
 }
 function edge(row: Row): EdgeRecord {
  return {
@@ -191,7 +197,7 @@ function rankCandidates(lists: ReadonlyArray<ReadonlyArray<Row>>, limit: number)
  for (const list of lists) {list.forEach((r,i) => { const { score, ...record } = r; records.set(r.id,record); scores.set(r.id,(scores.get(r.id) ?? 0)+1/(60+i+1)); });}
  return [...records.values()].sort((a,b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0)).slice(0,limit);
 }
-export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage {
+export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage & ArticleDirectoryStorage {
  const db = new Surreal({ engines: createNodeEngines() });
  const clock = options.clock ?? (() => new Date());
  const now = () => clock().toISOString();
@@ -205,7 +211,20 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    if (!(name in ((await info()).tables ?? {}))) {return [];}
    return query(`SELECT * FROM ${name}`);
   };
-  const get = async (id: string) => (await query("SELECT * FROM $id", { id: rid(id) }))[0];
+  const readRecord = async (id: string, fields: ArticleSearchFields) => (await query(`SELECT ${fields} FROM $id`, { id: rid(id) }))[0];
+  const get = (id: string) => readRecord(id, "*");
+  const articleDirectorySource = async (after?: NodeId): Promise<Table | RecordIdRange> => {
+   if (after === undefined) {return new Table("article");}
+   if (!after.startsWith("article:")) {throw new InvalidInputError("Invalid article cursor");}
+   try {
+    const [cursor] = await driver.query<[RecordId]>("RETURN type::record($after)", { after });
+    if (String(cursor) !== after) {throw new InvalidInputError("Invalid article cursor");}
+    return new RecordIdRange("article", new BoundExcluded(cursor.id), undefined);
+   } catch (error) {
+    if (error instanceof ValidationError) {throw new InvalidInputError("Invalid article cursor");}
+    throw error;
+   }
+  };
   const relationTables = async (): Promise<Array<string>> => Object.keys((await info()).tables ?? {}).filter(name => !nodeTables.has(name));
   const merge = async (id: string, fields: Vars) => (await query("UPDATE $id MERGE $fields RETURN AFTER", { id: rid(id), fields }))[0];
   const remove = async (id: string) => { await query("DELETE $id", { id: rid(id) }); };
@@ -339,7 +358,7 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
   };
   // Articles embed small: one vector per child chunk. The database fuses chunk BM25 and chunk cosine
   // with reciprocal rank fusion in one query, then surfaces one row per article scored by its best chunk.
-  const searchArticleHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
+  const searchArticleHybrid = async (text: string, vector: ReadonlyArray<number>, limit: number, fields: ArticleSearchFields): Promise<Array<Row>> => {
    const candidates = Math.max(limit * 3, 12);
    const results = plain(await driver.query<[unknown, unknown, unknown, Array<Row>]>(
     `LET $vs = SELECT id, article_id FROM article_chunk WHERE embedding <|${candidates},150|> $vector AND vector::similarity::cosine(embedding, $vector) > 0;
@@ -351,21 +370,21 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    const fused = results[3];
    const fusedRows: Array<Row> = Array.isArray(fused) ? fused : [];
    const articles: Array<Row> = [];
-   for (const row of fusedRows) { const parent = await get(String(row.article_id)); if (parent) {articles.push({ ...parent, score: row.score });} }
+   for (const row of fusedRows) { const parent = await readRecord(String(row.article_id), fields); if (parent) {articles.push({ ...parent, score: row.score });} }
    return articles;
   };
-  const searchArticleLegacy = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
-   const lexical = await query(`SELECT *, search::score(1) AS score FROM article WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
+  const searchArticleLegacy = async (text: string, vector: ReadonlyArray<number>, limit: number, fields: ArticleSearchFields): Promise<Array<Row>> => {
+   const lexical = await query(`SELECT ${fields}, search::score(1) AS score FROM article WHERE content @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
    const hits = await query(`SELECT *, vector::similarity::cosine(embedding, $vector) AS score FROM article_chunk WHERE embedding != NONE ORDER BY score DESC LIMIT $limit`, { vector: [...vector], limit: limit * 6 });
    const best = new Map<string, number>();
    for (const hit of hits) { const id = String(hit.article_id); const score = hit.score ?? 0; const current = best.get(id); if (score > 0 && (current === undefined || current < score)) {best.set(id, score);} }
    const semantic: Array<Row> = [];
-   for (const [articleId, score] of best.entries()) { const parent = await get(articleId); if (parent) {semantic.push({ ...parent, score });} }
+   for (const [articleId, score] of best.entries()) { const parent = await readRecord(articleId, fields); if (parent) {semantic.push({ ...parent, score });} }
    return [...lexical, ...semantic];
   };
-  const searchArticle = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
-   try { return await searchArticleHybrid(text, vector, limit); }
-   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) {throw error;} return searchArticleLegacy(text, vector, limit); }
+  const searchArticle = async (text: string, vector: ReadonlyArray<number>, limit: number, fields: ArticleSearchFields = "*"): Promise<Array<Row>> => {
+   try { return await searchArticleHybrid(text, vector, limit, fields); }
+   catch (error) { if (!(error instanceof Error) || !error.message.includes("rrf")) {throw error;} return searchArticleLegacy(text, vector, limit, fields); }
   };
   const searchEntity = async (text: string, vector: ReadonlyArray<number>, limit: number): Promise<Array<Row>> => {
    const lexical = await query(`SELECT *, search::score(1) AS score FROM entity WHERE name @1@ $text ORDER BY score DESC LIMIT $limit`, { text, limit: limit * 3 });
@@ -424,6 +443,20 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    async getEdgesForNodes(ids: ReadonlyArray<string>) { for (const id of ids) {rid(id);} return (await edgesTouching(ids)).map(edge); },
    async getEdgesByType(type: string) { return (await rows(type)).filter(r => r.in && r.out).map(edge); },
    async findEdges(from: string, type: string, to: string) { rid(from); rid(to); return (await rows(type)).filter(r => r.in === from && r.out === to).map(edge); },
+   async listArticles({ query: text, after, limit }: ArticleDirectoryRequest) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {throw new InvalidInputError("Invalid article directory limit");}
+    const searchText = text?.trim();
+    if (searchText) {
+     if (after !== undefined) {throw new InvalidInputError("Article search does not accept an after cursor");}
+     const vector = await options.embedder.embed(searchText);
+     const matches = await searchArticle(searchText, vector, limit, articlePreviewFields);
+     return { articles: rankCandidates([matches], limit).map(articleDirectoryEntry) };
+    }
+    const source = await articleDirectorySource(after);
+    const matches = await query(`SELECT ${articlePreviewFields} FROM $source ORDER BY id ASC LIMIT $limit`, { source, limit: limit + 1 });
+    const articles = matches.slice(0, limit).map(articleDirectoryEntry);
+    return { articles, ...(matches.length > limit && { nextCursor: articles[limit - 1].id }) };
+   },
    async searchCandidates(text: string, limit: number) {
     if (!Number.isInteger(limit) || limit < 0) {throw new Error("Invalid search limit");}
     if (limit === 0) {return { nodes: [], unprocessed: [] };}
@@ -603,5 +636,5 @@ export function createEmbeddedStorage(options: EmbeddedStorageOptions): Storage 
    await backfillArticleChunks();
   },
   close: async () => { await db.close(); },
- } satisfies Storage;
+ } satisfies Storage & ArticleDirectoryStorage;
 }

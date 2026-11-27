@@ -28,6 +28,21 @@ abstract interface class BrainGraphGateway extends BrainGateway {
   Future<GraphRefreshResult> refreshGraph(List<String> recordIds);
 }
 
+/// Article browsing and search for the Wiki.
+abstract interface class BrainWikiGateway extends BrainGraphGateway {
+  Future<ArticlePage> listArticles({String? query, String? after, int? limit});
+}
+
+extension BrainGatewayWikiOperations on BrainGateway {
+  Future<ArticlePage> listArticles({String? query, String? after, int? limit}) {
+    final gateway = this;
+    if (gateway is BrainWikiGateway) {
+      return gateway.listArticles(query: query, after: after, limit: limit);
+    }
+    return Future<ArticlePage>.error(StateError('Wiki is not available'));
+  }
+}
+
 /// Adapter methods for callers that receive the original gateway type.
 ///
 /// Implementations of [BrainGraphGateway] provide the operations directly.

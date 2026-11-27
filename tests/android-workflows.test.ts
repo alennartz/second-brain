@@ -5,10 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHttpServer } from "../src/http/server";
 import { HttpApplicationError } from '../src/http/contracts';
-import type { HttpApplication } from '../src/http/contracts';
+import type { ArticlesResponse, HttpApplication } from '../src/http/contracts';
 import { EmbedderStub } from "../src/embeddings/embedder";
 import { createEmbeddedStorage } from "../src/storage/embedded";
-import type { Storage } from "../src/storage/storage";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { parseSettings } from "../src/core/config";
 import { createProductionFactories } from "../src/application/composition";
@@ -25,9 +24,13 @@ const chunks = [
   },
 ] as const;
 
-async function withStorage<T>(body: (storage: Storage, reopen: () => Promise<Storage>) => Promise<T>): Promise<T> {
+type EmbeddedStorage = ReturnType<typeof createEmbeddedStorage>;
+
+async function withStorage<T>(
+  body: (storage: EmbeddedStorage, reopen: () => Promise<EmbeddedStorage>) => Promise<T>,
+  embedder = new EmbedderStub(() => [1, 0, 0]),
+): Promise<T> {
   const root = await mkdtemp(join(tmpdir(), "second-brain-android-workflows-"));
-  const embedder = new EmbedderStub(() => [1, 0, 0]);
   let storage = createEmbeddedStorage({
     dbPath: join(root, "brain.surreal"),
     embeddingDimensions: 3,
@@ -71,6 +74,7 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
     recall: async () => ({ answer: "", context: null }),
     getGraph: async () => undefined,
     search: async () => ({ nodes: [{ id: "entity:garden", name: "Garden", inbound: [], outbound: [] }], unprocessed: [{ id: "intake_chunk:1", intake_id: "intake-1", chunk_index: 0, total_chunks: 1, content: "Raw garden thought", source: "mobile", hints: [] }] }),
+    listArticles: async () => ({ articles: [] }),
     refreshGraph: async () => ({ results: [{ id: "entity:garden", status: "found", node: { id: "entity:garden", name: "Garden" }, connections: [] }, { id: "entity:deleted", status: "missing" }] }),
     ...overrides,
   };
@@ -80,7 +84,7 @@ function application(overrides: Partial<HttpApplication> = {}): HttpApplication 
 const modelRuntime = await ModelRuntime.create({ authPath: join(tmpdir(), "second-brain-android-auth.json"), modelsPath: join(tmpdir(), "second-brain-android-models.json"), allowModelNetwork: false, refreshOnCreate: false });
 modelRuntime.getModel = () => { throw new Error("Graph operations must not generate an answer"); };
 
-function productionApplication(storage: Storage): HttpApplication {
+function productionApplication(storage: EmbeddedStorage): HttpApplication {
   const embedder = new EmbedderStub(() => [1, 0, 0]);
   const settings = parseSettings({ BRAIN_INGEST_MODEL: "openai/gpt-4o:off", BRAIN_RECALL_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_MODEL: "openai/gpt-4o:off", BRAIN_DREAM_ENABLED: "false" });
   const factories = createProductionFactories(settings, modelRuntime, embedder, process.cwd(), process.cwd());
@@ -88,9 +92,9 @@ function productionApplication(storage: Storage): HttpApplication {
   return factories.createApplication({ ...dependencies, pipeline: factories.createPipeline(dependencies), scheduler: factories.createScheduler(dependencies), dreamJobs: new Map() });
 }
 
-function request(path: string, body: unknown, key?: string): Request {
+function request(path: string, body?: unknown, key?: string): Request {
   return new Request(`http://localhost${path}`, {
-    method: "POST",
+    method: body === undefined ? "GET" : "POST",
     headers: { "content-type": "application/json", ...(key && { "idempotency-key": key }) },
     body: JSON.stringify(body),
   });
@@ -234,6 +238,89 @@ describe("Android workflow application graph operations", () => {
         { id: "entity:absent", status: "missing" },
       ]);
       expect(await storage.getNode(node.id)).toMatchObject({ accessCount: 3 });
+    });
+  });
+});
+
+describe("Android article directory", () => {
+  test("browses bounded article previews without embeddings or explicit record access", async () => {
+    let embeddingsAvailable = true;
+    const embedder = new EmbedderStub(() => {
+      if (!embeddingsAvailable) {throw new Error("Embeddings are offline");}
+      return [1, 0, 0];
+    });
+    await withStorage(async storage => {
+      const heading = "# Garden log\n\n";
+      const content = `${heading}${"🌱".repeat(625)}`;
+      const summary = "Garden notes";
+      const article = await storage.createNode({ kind: "article", content, summary });
+      const articleIds = [article.id];
+      for (let i = 0; i < 30; i++) {
+        articleIds.push((await storage.createNode({ kind: "article", content: `Garden entry ${i}` })).id);
+      }
+      await storage.createNode({ kind: "entity", name: "Garden", type: "place" });
+      await storage.createIntakeChunks("raw", chunks);
+      const at = "2026-11-21T12:00:00.000Z";
+      await storage.recordAccess([article.id], at);
+      await storage.recordCitations([article.id], at);
+      embeddingsAvailable = false;
+
+      const server = createHttpServer(productionApplication(storage));
+      const response = await server.handle(request("/articles"));
+      expect(response.status).toBe(200);
+      const first: ArticlesResponse = await response.json();
+      expect(first.articles).toHaveLength(30);
+      expect(first.next_cursor).toBe(first.articles.at(-1)?.id);
+
+      const params = new URLSearchParams({ after: first.next_cursor!, query: " \t ", limit: "1" });
+      const next = await server.handle(request(`/articles?${params}`));
+      expect(next.status).toBe(200);
+      const last: ArticlesResponse = await next.json();
+      expect(last.articles).toHaveLength(1);
+      expect(last).not.toHaveProperty("next_cursor");
+
+      const entries = [...first.articles, ...last.articles];
+      expect(entries.map(entry => entry.id).sort()).toEqual(articleIds.sort());
+      expect(entries.find(entry => entry.id === article.id)).toEqual({
+        id: article.id, summary, preview: `${heading}${"🌱".repeat(600 - heading.length)}`,
+      });
+      expect(entries.find(entry => entry.id !== article.id)).not.toHaveProperty("summary");
+      expect(await storage.getNode(article.id)).toMatchObject({ accessCount: 1, citationCount: 1 });
+      const graph = await server.handle(request(`/graph/${encodeURIComponent(article.id)}`));
+      expect(graph.status).toBe(200);
+      expect(await graph.json()).toMatchObject({ node: { id: article.id, content } });
+    }, embedder);
+  });
+
+  test("searches article content beyond the preview and excludes entity and evidence matches", async () => {
+    const embedder = new EmbedderStub(text => text === "hellebore" ? [1, 0, 0] : [0, 1, 0]);
+    await withStorage(async storage => {
+      const prefix = `# Garden log\n\n${"The winter beds were quiet. ".repeat(90)}`;
+      const article = await storage.createNode({ kind: "article", content: `${prefix}\n\nWhite hellebore flowered.` });
+      await storage.createNode({ kind: "entity", name: "hellebore", type: "plant" });
+      await storage.createIntakeChunks("raw", [{ ...chunks[0], content: "hellebore" }]);
+      const server = createHttpServer(productionApplication(storage));
+
+      const response = await server.handle(request("/articles?query=+hellebore+&limit=100"));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ articles: [{ id: article.id, preview: prefix.slice(0, 600) }] });
+      expect(await storage.getNode(article.id)).not.toHaveProperty("accessCount");
+    }, embedder);
+  });
+
+  test("rejects malformed cursors and limits and rejects a cursor with search", async () => {
+    await withStorage(async storage => {
+      const server = createHttpServer(productionApplication(storage));
+      const invalidQueries: Array<Record<string, string>> = [
+        { after: "entity:a" }, { after: "" }, { after: "article:" }, { after: "article:a trailing" },
+        { after: "article:a", query: " hellebore " },
+        { limit: "0" }, { limit: "101" }, { limit: "2.5" }, { limit: "unknown" },
+      ];
+      for (const params of invalidQueries) {
+        const response = await server.handle(request(`/articles?${new URLSearchParams(params)}`));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ detail: expect.any(String) });
+      }
     });
   });
 });

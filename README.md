@@ -57,6 +57,7 @@ The server exposes the non-conversation API:
 - `POST /ingest/pipeline/{intake_id}/resume`
 - `POST /ingest/pipeline/{intake_id}/discard`
 - `POST /recall`
+- `GET /articles` with optional `query`, `after`, or `limit`
 - `POST /dream` and `GET /dream/jobs/{job_id}`
 - `GET /graph/{record_id}`
 
@@ -94,10 +95,13 @@ All commands accept `--server URL` and default to `http://localhost:8000`.
 
 ## Android mobile client
 
-The Android-first Flutter app provides Capture and one-shot Ask. It stores the
-server URL, optional Cloudflare Access service-token credentials, and one failed
-Capture draft. The service-token secret uses Android secure storage. Use the
-project-owned containerized workflow on Linux hosts with Docker and host ADB:
+The Android app opens the active Brain's Wiki. Browse or search articles, read
+Markdown, and tap entity links for details. Capture, Ask, and Explore stay in
+the bottom navigation. The app keeps Brain profiles, pending captures, and
+saved answers on the phone. Optional Cloudflare Access secrets use Android
+secure storage.
+
+Use the container workflow on Linux with Docker and host ADB:
 
 ```bash
 cp .env.mobile.example .env.mobile.local

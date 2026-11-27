@@ -22,6 +22,12 @@ import type {
  */
 export type UnlinkedCooccurrenceCandidate = { fromId: NodeId; toId: NodeId; sharedArticleIds: ReadonlyArray<NodeId> };
 export type MutationContext = { freshnessAt?: Timestamp };
+export type ArticleDirectoryRequest = { query?: string; after?: NodeId; limit: number };
+export type ArticleDirectoryEntry = Pick<NodeRecord, "id" | "summary"> & { preview: string };
+export type ArticleDirectoryPage = { articles: ReadonlyArray<ArticleDirectoryEntry>; nextCursor?: NodeId };
+export interface ArticleDirectoryStorage {
+  listArticles(request: ArticleDirectoryRequest): Promise<ArticleDirectoryPage>;
+}
 export type EdgeUpdateFields = { context?: string; edge_type?: string; in?: NodeId; out?: NodeId; freshnessAt?: Timestamp; citationCount?: number; lastCitedAt?: Timestamp; accessCount?: number; lastAccessedAt?: Timestamp };
 
 export interface StorageTransaction {

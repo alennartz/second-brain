@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Settings } from "../core/config";
 import type { Embedder } from "../embeddings/embedder";
-import type { Storage } from "../storage/storage";
+import type { ArticleDirectoryStorage, Storage } from "../storage/storage";
 import type { NodeRecord, EdgeRecord, IntakeChunkRecord } from "../core/types";
 import { createSdkAgentRuntime } from "../agent-runtime";
 import { createEmbeddedStorage } from "../storage/embedded";
@@ -82,7 +82,7 @@ function readWorkflowGuidance(cwd: string, packagePath: string, workflow: "inges
   if (!content) {throw new Error(`Empty workflow guidance: ${path}`);}
   return content;
 }
-export function createProductionFactories(settings: Settings, modelRuntime: ModelRuntime, embedder: Embedder, cwd: string, agentDir: string): CompositionFactories<Embedder, Storage, IntakePipeline, DreamScheduler, ModelRuntime> {
+export function createProductionFactories(settings: Settings, modelRuntime: ModelRuntime, embedder: Embedder, cwd: string, agentDir: string): CompositionFactories<Embedder, Storage & ArticleDirectoryStorage, IntakePipeline, DreamScheduler, ModelRuntime> {
   const runtime = createSdkAgentRuntime({ modelRuntime, cwd, agentDir, sessionDir: settings.sessionDir, providerTrace: settings.providerTrace, extensionPaths: [resolve(cwd, settings.piToolsPackage)] });
   const ingestGuidance = readWorkflowGuidance(cwd, settings.piToolsPackage, "ingest");
   const recallGuidance = readWorkflowGuidance(cwd, settings.piToolsPackage, "recall");
@@ -195,6 +195,10 @@ export function createProductionFactories(settings: Settings, modelRuntime: Mode
             nodes: [...result.entities, ...result.articles].map(node => ({ ...node })),
             unprocessed: result.unprocessed.map(chunk => ({ ...chunk })),
           };
+        },
+        async listArticles({ query, after, limit = 30 }) {
+          const { articles, nextCursor } = await storage.listArticles({ query, after, limit });
+          return { articles: [...articles], ...(nextCursor !== undefined && { next_cursor: nextCursor }) };
         },
         async refreshGraph(ids) {
           const results = [];

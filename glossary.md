@@ -22,6 +22,10 @@ _Avoid_: answer cache, consultation record
 The per-profile set of loaded graph nodes and connections that survives app restarts until cleared.
 _Avoid_: exploration graph, map cache
 
+**Wiki**:
+The Android article directory and reader for one Brain profile.
+_Avoid_: graph workspace
+
 ### Knowledge and intake
 
 **Article**:

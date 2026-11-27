@@ -59,8 +59,8 @@ sequenceDiagram
   H->>A: POST /dream
   A->>W: start dream cycle
   W->>AR: distillation session
-  AR->>K: entity and edge tools
-  K->>S: read notes and evidence, write entities and edges
+  AR->>K: entity and article tools
+  K->>S: read evidence, write entities and inline links
   W->>AR: deduplication session
   AR->>K: merge and edit tools
   K->>S: reconcile graph atomically
@@ -75,9 +75,9 @@ sequenceDiagram
 
 ### Core (`src/core/`)
 
-Shared configuration and domain types for the TypeScript server.
+Shared configuration and domain rules for the TypeScript server.
 
-**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, recursive structural text chunking, invalid-input errors, error reporting to stderr
+**Responsibilities:** workflow model parsing, environment settings, shared graph and intake types, article link resolution and formatting, structural text chunking, invalid-input errors, error reporting to stderr
 
 **Dependencies:** none
 
@@ -87,11 +87,11 @@ Shared configuration and domain types for the TypeScript server.
 
 Owns embedded SurrealKV persistence behind plain domain and transaction interfaces.
 
-**Responsibilities:** latest schema and indexes, SDK normalization, graph records with citation and access counters, chunked note child embeddings with context headers and legacy backfill, in-database hybrid rank fusion for note search, summary-only search projections, vector and lexical search, cooccurrence resolution, atomic transactions, permanent intake idempotency keys and replay receipts, processed-chunk retention with note evidence recording, intake queue and dream batch selection
+**Responsibilities:** schema and indexes, article migration, SDK normalization, transactional inline-reference and chunk projections, in-database article search fusion, entity cooccurrence, graph usage counters, intake idempotency, leases and provenance, dream batch selection
 
 **Dependencies:** Core for domain types, Embeddings for vector generation
 
-**Files:** `src/storage/**`, `tests/storage.test.ts`, `tests/surrealdb-latest.test.ts`, `tests/android-workflows.test.ts`
+**Files:** `src/storage/**`, `tests/storage*.test.ts`, `tests/article-migration.test.ts`, `tests/surrealdb-latest.test.ts`, `tests/android-workflows.test.ts`
 
 ### Embeddings (`src/embeddings/`)
 
@@ -127,7 +127,7 @@ Adapts Pi AgentSession to isolated, request-scoped workflow runs.
 
 Runs ingest, recall, and dream workflows, plus intake and dream background processing.
 
-**Responsibilities:** closed workflow tool-name sets, citation collection from tool events, the answerRecall custom tool, evidence-validated recall, bounded intake staging, queue leases and retries, processed-batch acknowledgement with note evidence recording, dream phase ordering with distillation before deduplication and connection, idle backoff and convergence, cancellation, prompts
+**Responsibilities:** closed workflow tool-name sets, citation collection from tool events, the answerRecall custom tool, evidence-validated recall, bounded intake staging, queue leases and retries, processed-batch acknowledgement with article evidence recording, dream phase ordering with distillation before deduplication and connection, idle backoff and convergence, cancellation, prompts
 
 **Dependencies:** Agent runtime for model runs, Core for shared types
 
@@ -165,7 +165,7 @@ supported by the Bun server.
 
 Provides offline-first Capture, saved Answer snapshots, named Brain profiles, and read-only Graph exploration over the HTTP API.
 
-**Responsibilities:** SQLite-backed profiles, Capture outbox, Answer snapshots, and per-Brain Graph workspaces; one-time migration from legacy settings; profile-scoped Access secrets; foreground sync across all Brain outboxes on app open and resume; cached-first Explore with search, graph refresh, and local workspace controls; Capture, Ask history, Outbox, Brains, and Graph screens
+**Responsibilities:** SQLite-backed profiles, Capture outbox, Answer snapshots, and per-Brain Graph workspaces; one-time migration from legacy settings; profile-scoped Access secrets; foreground sync across all Brain outboxes on app open and resume; cached-first Explore with search, graph refresh, and local workspace controls; inline article-link navigation; Capture, Ask history, Outbox, Brains, and Graph screens
 
 **Dependencies:** HTTP for server operations, Flutter storage and secure-storage plugins for local persistence
 

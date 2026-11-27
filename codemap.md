@@ -137,7 +137,7 @@ Runs ingest, recall, and dream workflows, plus intake and dream background proce
 
 Defines typed HTTP contracts and adapts Elysia routes to the application boundary.
 
-**Responsibilities:** TypeBox request and response schemas, application errors, live recall citation resolution and best-effort citation persistence, explicit graph-read access counters, health, ingest, pipeline controls, recall, hybrid search, batch graph refresh, dream jobs and graph lookup; conversation and MCP routes are absent
+**Responsibilities:** TypeBox request and response schemas, application errors, live recall citation resolution and best-effort citation persistence, explicit graph-read access counters, health, ingest, pipeline controls, recall, hybrid search, article discovery, batch graph refresh, dream jobs and graph lookup; conversation and MCP routes are absent
 
 **Dependencies:** Application for route operations, Core for input errors
 
@@ -147,7 +147,7 @@ Defines typed HTTP contracts and adapts Elysia routes to the application boundar
 
 Composes production dependencies and owns application startup, shutdown, and HTTP-facing services.
 
-**Responsibilities:** shared runtime composition, storage injection into the Pi package bridge, loading bundled guidance for separate ingest, recall, distill, dedup, and connect prompts, startup ordering, partial-start cleanup, worker shutdown, storage closure, intake and recall services, counter-bearing graph wire projections, hybrid search and ordered batch graph refresh, in-memory dream-job lifecycle, Bun entry point
+**Responsibilities:** shared runtime composition, storage injection into the Pi package bridge, loading bundled guidance for separate ingest, recall, distill, dedup, and connect prompts, startup ordering, partial-start cleanup, worker shutdown, storage closure, intake and recall services, counter-bearing graph wire projections, hybrid search, article directory, ordered batch graph refresh, in-memory dream-job lifecycle, Bun entry point
 
 **Dependencies:** Core, Embeddings, Storage, Pi package bridge, Agent runtime, Workflows, HTTP contracts
 
@@ -163,9 +163,9 @@ supported by the Bun server.
 
 ### Flutter mobile client (`client/mobile/`)
 
-Provides offline-first Capture, saved Answer snapshots, named Brain profiles, and read-only Graph exploration over the HTTP API.
+Provides Wiki reading, offline-first Capture, saved Answer snapshots, named Brain profiles, and Graph exploration.
 
-**Responsibilities:** SQLite-backed profiles, Capture outbox, Answer snapshots, and per-Brain Graph workspaces; one-time migration from legacy settings; profile-scoped Access secrets; foreground sync across all Brain outboxes on app open and resume; cached-first Explore with search, graph refresh, and local workspace controls; inline article-link navigation; Capture, Ask history, Outbox, Brains, and Graph screens
+**Responsibilities:** per-Brain Wiki browsing and search, Markdown article rendering, linked entity details, SQLite-backed profiles and workspaces, Capture outbox and sync, saved Answer snapshots, profile-scoped Access secrets, cached-first Explore
 
 **Dependencies:** HTTP for server operations, Flutter storage and secure-storage plugins for local persistence
 

@@ -1,5 +1,5 @@
 import { ModelRuntime, getAgentDir } from "@earendil-works/pi-coding-agent";
-import { parseSettings } from "./core/config";
+import { isLlamaEmbeddingModel, parseSettings } from "./core/config";
 import { consoleLogger } from "./core/logger";
 import { createConfiguredEmbedder } from "./embeddings/factory";
 import { createProductionFactories } from "./application/composition";
@@ -14,6 +14,12 @@ const embedder = createConfiguredEmbedder({
   model: settings.embeddingModel,
   dimensions: settings.embeddingDimensions,
   cacheDir: settings.embeddingCacheDir,
+  ...(isLlamaEmbeddingModel(settings.embeddingModel) && {
+    baseUrl: process.env.BRAIN_LLAMA_BASE_URL,
+    endpointFile: process.env.BRAIN_LLAMA_ENDPOINT_FILE,
+    apiKey: process.env.BRAIN_LLAMA_API_KEY,
+    apiKeyFile: process.env.BRAIN_LLAMA_API_KEY_FILE,
+  }),
 });
 const runtime = await startApplication(createProductionFactories(settings, modelRuntime, embedder, process.cwd(), getAgentDir()));
 const server = createHttpServer(runtime.application).listen(port);

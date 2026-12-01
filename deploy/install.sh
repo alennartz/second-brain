@@ -133,6 +133,15 @@ db_path_replacement="$(escape_sed_replacement "/data/$BRAIN_DEPLOY_DB_NAME")"
 env_replacement="$(escape_sed_replacement "$BRAIN_DEPLOY_ENV_FILE")"
 data_replacement="$(escape_sed_replacement "$BRAIN_DEPLOY_DATA_DIR")"
 backup_script_replacement="$(escape_sed_replacement "$DEPLOY_DIR/backup.sh")"
+llama_config_mount=""
+if [[ -n "${BRAIN_DEPLOY_LLAMA_CONFIG_DIR:-}" ]]; then
+  if [[ ! "$BRAIN_DEPLOY_LLAMA_CONFIG_DIR" =~ ^/[a-zA-Z0-9_./-]+$ || ! -d "$BRAIN_DEPLOY_LLAMA_CONFIG_DIR" ]]; then
+    echo "error: BRAIN_DEPLOY_LLAMA_CONFIG_DIR must be an absolute directory using letters, digits, slash, dot, underscore, or hyphen" >&2
+    exit 1
+  fi
+  llama_config_mount="-v \"$BRAIN_DEPLOY_LLAMA_CONFIG_DIR:/run/llama-embeddings:ro\""
+fi
+llama_mount_replacement="$(escape_sed_replacement "$llama_config_mount")"
 uid_replacement="$(escape_sed_replacement "$user_uid")"
 gid_replacement="$(escape_sed_replacement "$user_gid")"
 
@@ -146,6 +155,7 @@ render_template() {
     -e "s|{{DB_PATH}}|$db_path_replacement|g" \
     -e "s|{{ENV_FILE}}|$env_replacement|g" \
     -e "s|{{DATA_DIR}}|$data_replacement|g" \
+    -e "s|{{LLAMA_CONFIG_MOUNT}}|$llama_mount_replacement|g" \
     -e "s|{{USER_UID}}|$uid_replacement|g" \
     -e "s|{{USER_GID}}|$gid_replacement|g" \
     -e "s|{{DOCKER_STOP_TIMEOUT}}|$docker_stop_timeout|g" \

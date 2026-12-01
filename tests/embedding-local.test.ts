@@ -92,14 +92,11 @@ describe("local ONNX embedding provider", () => {
     expect(released).toBe(1);
   });
 
-  test("truncates over-length sequences while preserving the trailing SEP token", () => {
-    const prepared = prepareBatchInputs(
+  test("rejects over-length sequences instead of omitting their tail", () => {
+    expect(() => prepareBatchInputs(
       [{ ids: [50_281, 10, 11, 12, 13, 50_282], attention_mask: [1, 1, 1, 1, 1, 1] }],
       { maxTokens: 4, padTokenId: 50_283, sepTokenId: 50_282 },
-    );
-    expect(prepared.seqLen).toBe(4);
-    expect(Array.from(prepared.inputIds)).toEqual([50_281n, 10n, 11n, 50_282n]);
-    expect(Array.from(prepared.attentionMask)).toEqual([1n, 1n, 1n, 1n]);
+    )).toThrow("token limit");
   });
 
   test("retries model loading after a transient initialization failure", async () => {
@@ -170,6 +167,22 @@ describe("Pi package local embedding configuration", () => {
         dimensions: LOCAL_DEFAULT_EMBEDDING_DIMENSIONS,
       },
     });
+  });
+
+  test("accepts shared llama.cpp endpoint and key files", () => {
+    expect(parseSecondBrainConfig({
+      dbPath: "/tmp/brain.surreal",
+      embedding: { model: "llama", endpointFile: "/tmp/endpoint", apiKeyFile: "/tmp/key" },
+    })).toEqual({
+      dbPath: "/tmp/brain.surreal",
+      embedding: {
+        model: "llama:granite-embedding-small-english-r2",
+        dimensions: 384,
+        endpointFile: "/tmp/endpoint",
+        apiKeyFile: "/tmp/key",
+      },
+    });
+    expect(() => parseSecondBrainConfig({ dbPath: "/tmp/brain.surreal", embedding: { model: "llama" } })).toThrow("endpoint");
   });
 
   test("allows explicit local embedding without apiKey and requires apiKey for external models", () => {

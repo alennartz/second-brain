@@ -59,24 +59,20 @@ export function prepareBatchInputs(
   encodings: ReadonlyArray<TokenEncoding>,
   options: { maxTokens: number; padTokenId: number; sepTokenId: number },
 ): PreparedBatch {
-  const truncated = encodings.map(encoding => {
-    const ids = encoding.ids.length > options.maxTokens
-      ? [
-        ...encoding.ids.slice(0, options.maxTokens - 1),
-        encoding.ids.at(-1) === options.sepTokenId ? options.sepTokenId : encoding.ids[options.maxTokens - 1],
-      ]
-      : [...encoding.ids];
-    const mask = encoding.attention_mask.slice(0, ids.length);
-    return { ids, mask };
+  const prepared = encodings.map(encoding => {
+    if (encoding.ids.length > options.maxTokens) {
+      throw new Error(`Local embedding input exceeds the ${options.maxTokens} token limit`);
+    }
+    return { ids: [...encoding.ids], mask: encoding.attention_mask };
   });
-  const batchSize = truncated.length;
-  const seqLen = Math.max(1, ...truncated.map(item => item.ids.length));
+  const batchSize = prepared.length;
+  const seqLen = Math.max(1, ...prepared.map(item => item.ids.length));
   const inputIds = new BigInt64Array(batchSize * seqLen);
   const attentionMask = new BigInt64Array(batchSize * seqLen);
   const pad = BigInt(options.padTokenId);
 
   for (let b = 0; b < batchSize; b++) {
-    const row = truncated[b];
+    const row = prepared[b];
     const offset = b * seqLen;
     for (let t = 0; t < seqLen; t++) {
       if (t < row.ids.length) {

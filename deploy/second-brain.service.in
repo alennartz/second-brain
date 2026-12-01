@@ -2,7 +2,7 @@
 # Rendered by deploy/install.sh. The container is reachable only on loopback.
 # Placeholders: {{NAME}}, {{IMAGE}}, {{PORT}}, {{ENV_FILE}}, {{DATA_DIR}},
 # {{DOCKER}}, {{DB_PATH}}, {{USER_UID}}, {{USER_GID}}, {{DOCKER_STOP_TIMEOUT}},
-# and {{SYSTEMD_STOP_TIMEOUT}}.
+# {{SYSTEMD_STOP_TIMEOUT}}, and {{LLAMA_CONFIG_MOUNT}}.
 
 [Unit]
 Description=Second Brain server ({{IMAGE}})
@@ -24,6 +24,7 @@ ExecStart={{DOCKER}} run --name {{NAME}} \
   --env BRAIN_DB_PATH={{DB_PATH}} \
   -p 127.0.0.1:{{PORT}}:8000 \
   -v "{{DATA_DIR}}:/data" \
+  {{LLAMA_CONFIG_MOUNT}} \
   {{IMAGE}}
 ExecStop={{DOCKER}} stop --time {{DOCKER_STOP_TIMEOUT}} {{NAME}}
 ExecStopPost=-{{DOCKER}} rm {{NAME}}

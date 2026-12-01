@@ -4,6 +4,7 @@ import {
   defaultEmbeddingCacheDir,
   LOCAL_DEFAULT_EMBEDDING_DIMENSIONS,
   LOCAL_DEFAULT_EMBEDDING_MODEL,
+  isLlamaEmbeddingModel,
   resolveEmbeddingSelection,
 } from "../src/core/config.ts";
 import { createConfiguredEmbedder } from "../src/embeddings/factory.ts";
@@ -52,6 +53,8 @@ export interface ReembedOptions {
   readonly cacheDir?: string;
   readonly apiKey?: string;
   readonly baseUrl?: string;
+  readonly endpointFile?: string;
+  readonly apiKeyFile?: string;
 }
 
 export interface ReembedSummary {
@@ -71,6 +74,8 @@ export async function reembedDatabase(options: ReembedOptions): Promise<ReembedS
     cacheDir: options.cacheDir,
     apiKey: options.apiKey,
     baseUrl: options.baseUrl,
+    endpointFile: options.endpointFile,
+    apiKeyFile: options.apiKeyFile,
   });
   const db = new Surreal({ engines: createNodeEngines() });
 
@@ -169,8 +174,8 @@ if (import.meta.main) {
     process.stderr.write("Usage: bun run tools/reembed.ts --db <path> [--model <model>] [--dimensions <n>] [--cache-dir <dir>]\n");
     process.exit(1);
   }
-  const rawModel = parseArg(args, "--model") ?? LOCAL_DEFAULT_EMBEDDING_MODEL;
-  const rawDimensions = parseArg(args, "--dimensions");
+  const rawModel = parseArg(args, "--model") ?? process.env.BRAIN_EMBEDDING_MODEL ?? LOCAL_DEFAULT_EMBEDDING_MODEL;
+  const rawDimensions = parseArg(args, "--dimensions") ?? process.env.BRAIN_EMBEDDING_DIMENSIONS;
   const dimensionsArg = rawDimensions !== undefined ? Number(rawDimensions) : undefined;
   const selected = resolveEmbeddingSelection({
     model: rawModel,
@@ -184,6 +189,12 @@ if (import.meta.main) {
     model: selected.model,
     dimensions: selected.dimensions,
     cacheDir,
+    ...(isLlamaEmbeddingModel(selected.model) && {
+      baseUrl: process.env.BRAIN_LLAMA_BASE_URL,
+      endpointFile: process.env.BRAIN_LLAMA_ENDPOINT_FILE,
+      apiKey: process.env.BRAIN_LLAMA_API_KEY,
+      apiKeyFile: process.env.BRAIN_LLAMA_API_KEY_FILE,
+    }),
   });
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 }

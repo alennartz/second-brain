@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { EmbedderStub } from '../src/embeddings/embedder.ts';
 import type { EmbedderResolver } from '../src/embeddings/embedder.ts';
 import { createEmbeddedStorage } from '../src/storage/embedded.ts';
+import { splitSource } from "../src/core/chunking.ts";
 import type { EmbeddedStorageOptions } from '../src/storage/embedded.ts';
 import type { Storage } from "../src/storage/storage.ts";
 
@@ -66,6 +67,23 @@ const paragraph = (topic: string) =>
   Array.from({ length: 12 }, (_, i) => `The ${topic} pattern ${i} held steady through the period. `).join("");
 
 describe("Storage graph boundary", () => {
+  test("retains exact intake text across chunk storage and processing", async () => {
+    await withStorage(async ({ storage }) => {
+      const text = `  ${"x".repeat(3997)}😀${" ".repeat(8000)}end\n`;
+      const contents = splitSource(text, 4000);
+      await storage.createIntakeChunks("lossless", contents.map((content, chunk_index) => ({
+        content, chunk_index, total_chunks: contents.length,
+      })));
+      const batch = await storage.claimIntakeBatch("worker", 100_000, 60);
+      expect(batch).toBeDefined();
+      expect(batch!.chunks.map(chunk => chunk.content).join("")).toBe(text);
+      const ids = batch!.chunks.map(chunk => chunk.id);
+      await storage.completeIntakeBatch(batch!.lease_token);
+      const retained = await storage.getIntakeChunks(ids);
+      expect(retained.map(chunk => chunk.content).join("")).toBe(text);
+    });
+  });
+
   test("opens and closes an isolated database without leaking its driver", async () => {
     await withStorage(async ({ storage }) => {
       expect(storage).toHaveProperty("createNode");

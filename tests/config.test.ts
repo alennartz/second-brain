@@ -100,6 +100,15 @@ describe("configuration contracts", () => {
     expect(explicitLocal.embeddingCacheDir).toBe(join(homedir(), "models"));
   });
 
+  test("selects the shared llama.cpp Granite model with its dimensions", () => {
+    const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
+    const settings = parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "llama" });
+    expect(settings.embeddingModel).toBe("llama:granite-embedding-small-english-r2");
+    expect(settings.embeddingDimensions).toBe(384);
+    expect(() => parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "llama:other" })).toThrow("Unsupported llama.cpp");
+    expect(() => parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "llama", BRAIN_EMBEDDING_DIMENSIONS: "1536" })).toThrow("384");
+  });
+
   test("rejects unsupported local embedding models and mismatched local dimensions", () => {
     const models = { BRAIN_INGEST_MODEL: "provider/model:off", BRAIN_RECALL_MODEL: "provider/model:off", BRAIN_DREAM_MODEL: "provider/model:off" };
     expect(() => parseSettings({ ...models, BRAIN_EMBEDDING_MODEL: "local:unknown-model" })).toThrow("Unsupported local embedding model");

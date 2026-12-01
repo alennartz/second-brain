@@ -5,6 +5,7 @@ import { int, obj, opt, str } from '@earendil-works/pi-schema';
 import type { Static } from '@earendil-works/pi-schema';
 import {
   isLocalEmbeddingModel,
+  isLlamaEmbeddingModel,
   resolveEmbeddingSelection,
 } from "../../../src/core/config.ts";
 import { check } from "./schemas.ts";
@@ -14,6 +15,8 @@ export const embeddingConfigSchema = obj({
   model: opt(str({ minLength: 1 })),
   dimensions: opt(int({ minimum: 1 })),
   apiKey: opt(str({ minLength: 1 })),
+  endpointFile: opt(str({ minLength: 1 })),
+  apiKeyFile: opt(str({ minLength: 1 })),
   cacheDir: opt(str({ minLength: 1 })),
 });
 export const secondBrainConfigSchema = obj({
@@ -28,6 +31,8 @@ export interface ResolvedEmbeddingConfig {
   model: string;
   dimensions: number;
   apiKey?: string;
+  endpointFile?: string;
+  apiKeyFile?: string;
   cacheDir?: string;
 }
 
@@ -42,7 +47,7 @@ function expandHome(path: string): string {
 
 export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
   if (!check(secondBrainConfigSchema, value)) {
-    throw new Error("Invalid secondBrain configuration: expected dbPath and optional embedding { model?, dimensions?, apiKey?, baseUrl?, cacheDir? }");
+    throw new Error("Invalid secondBrain configuration: expected dbPath and optional embedding settings");
   }
   const rawEmbedding = value.embedding;
   const hasExternalConfig = Boolean(rawEmbedding?.apiKey || rawEmbedding?.baseUrl);
@@ -51,7 +56,11 @@ export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
     dimensions: rawEmbedding?.dimensions,
     hasExternalConfig,
   });
-  if (!isLocalEmbeddingModel(selected.model) && !rawEmbedding?.apiKey) {
+  if (isLlamaEmbeddingModel(selected.model)) {
+    if (Boolean(rawEmbedding?.baseUrl) === Boolean(rawEmbedding?.endpointFile) || Boolean(rawEmbedding?.apiKey) === Boolean(rawEmbedding?.apiKeyFile)) {
+      throw new Error("Invalid secondBrain configuration: llama.cpp requires one embedding endpoint and one API key");
+    }
+  } else if (!isLocalEmbeddingModel(selected.model) && !rawEmbedding?.apiKey) {
     throw new Error("Invalid secondBrain configuration: embedding.apiKey is required for non-local embedding models");
   }
   return {
@@ -61,6 +70,8 @@ export function parseSecondBrainConfig(value: unknown): SecondBrainConfig {
       model: selected.model,
       dimensions: selected.dimensions,
       ...(rawEmbedding?.apiKey && { apiKey: rawEmbedding.apiKey }),
+      ...(rawEmbedding?.endpointFile && { endpointFile: expandHome(rawEmbedding.endpointFile) }),
+      ...(rawEmbedding?.apiKeyFile && { apiKeyFile: expandHome(rawEmbedding.apiKeyFile) }),
       ...(rawEmbedding?.cacheDir && { cacheDir: expandHome(rawEmbedding.cacheDir) }),
     },
   };

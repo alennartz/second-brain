@@ -53,6 +53,9 @@ Set these values:
 - `BRAIN_DEPLOY_DATA_DIR`: the host directory mounted at `/data`.
 - `BRAIN_DEPLOY_BACKUP_DIR`: the sibling archive directory.
 - `BRAIN_DEPLOY_DB_NAME`: `brain.db`, the active database directory.
+- `BRAIN_DEPLOY_LLAMA_CONFIG_DIR`: optional host directory containing the shared
+  llama.cpp `endpoint` and `api-key` files. The container mounts it read-only at
+  `/run/llama-embeddings`. Set the application file paths to that directory.
 
 The application environment file must contain the three Bun workflow model
 settings and provider credentials. Set `BRAIN_SESSION_DIR=/data/sessions` to
@@ -84,6 +87,7 @@ uses them through `/opt/pi/agent`. It does not depend on the host's
 - `127.0.0.1:${BRAIN_DEPLOY_PORT}:8000` as its only published binding;
 - `--pull never` and the configured local image;
 - `${BRAIN_DEPLOY_DATA_DIR}:/data` as its persistent mount;
+- an optional read-only llama.cpp configuration directory mount;
 - `BRAIN_DB_PATH=/data/${BRAIN_DEPLOY_DB_NAME}`, injected by the unit so the
   application always uses the archived active database;
 - the current host UID:GID, so the host archive command can read database files;

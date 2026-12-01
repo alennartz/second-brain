@@ -64,6 +64,8 @@ async function initStorage(rawConfig: RawSecondBrainConfig): Promise<Storage> {
     cacheDir: config.embedding.cacheDir,
     apiKey,
     baseUrl: config.embedding.baseUrl,
+    endpointFile: config.embedding.endpointFile,
+    apiKeyFile: config.embedding.apiKeyFile,
   });
   const storage = createEmbeddedStorage({ dbPath: config.dbPath, embeddingDimensions: config.embedding.dimensions, embedder });
   try {

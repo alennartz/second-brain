@@ -41,6 +41,8 @@ export const DEFAULT_OPENAI_EMBEDDING_MODEL = "openai:text-embedding-3-small";
 export const DEFAULT_OPENAI_EMBEDDING_DIMENSIONS = 1536;
 export const LOCAL_DEFAULT_EMBEDDING_MODEL = "local:granite-embedding-small-english-r2";
 export const LOCAL_DEFAULT_EMBEDDING_DIMENSIONS = 384;
+export const LLAMA_GRANITE_MODEL = "llama:granite-embedding-small-english-r2";
+export const LLAMA_GRANITE_DIMENSIONS = 384;
 
 const LOCAL_MODEL_ALIASES = new Set([
   "local",
@@ -62,6 +64,10 @@ export function normalizeLocalEmbeddingModel(model: string): string {
   const normalized = model.trim();
   if (LOCAL_MODEL_ALIASES.has(normalized)) {return LOCAL_DEFAULT_EMBEDDING_MODEL;}
   throw new Error(`Unsupported local embedding model: ${model}`);
+}
+
+export function isLlamaEmbeddingModel(model: string): boolean {
+  return model === "llama" || model.startsWith("llama:");
 }
 
 export type EmbeddingSelection = { model: string; dimensions: number };
@@ -87,6 +93,17 @@ export function resolveEmbeddingSelection(options: {
       );
     }
     return { model: canonical, dimensions };
+  }
+
+  if (isLlamaEmbeddingModel(selectedModel)) {
+    if (selectedModel !== "llama" && selectedModel !== LLAMA_GRANITE_MODEL) {
+      throw new Error(`Unsupported llama.cpp embedding model: ${selectedModel}`);
+    }
+    const dimensions = options.dimensions ?? LLAMA_GRANITE_DIMENSIONS;
+    if (dimensions !== LLAMA_GRANITE_DIMENSIONS) {
+      throw new Error(`Invalid BRAIN_EMBEDDING_DIMENSIONS: ${LLAMA_GRANITE_MODEL} requires ${LLAMA_GRANITE_DIMENSIONS}, got ${dimensions}`);
+    }
+    return { model: LLAMA_GRANITE_MODEL, dimensions };
   }
 
   const dimensions = options.dimensions ?? DEFAULT_OPENAI_EMBEDDING_DIMENSIONS;

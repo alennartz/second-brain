@@ -137,6 +137,10 @@ All settings use environment variables. Workflow model references use
 | `BRAIN_EMBEDDING_MODEL` | `local:granite-embedding-small-english-r2` (or `openai:text-embedding-3-small` when `OPENAI_API_KEY` or `OPENAI_BASE_URL` is set) | Embedding model |
 | `BRAIN_EMBEDDING_DIMENSIONS` | `384` (local) / `1536` (OpenAI) | Vector dimensions |
 | `BRAIN_EMBEDDING_CACHE_DIR` | `~/.cache/second-brain/models` | Disk cache for downloaded local ONNX model files |
+| `BRAIN_LLAMA_ENDPOINT_FILE` | unset | File containing the llama.cpp service root URL |
+| `BRAIN_LLAMA_API_KEY_FILE` | unset | File containing the llama.cpp service API key |
+| `BRAIN_LLAMA_BASE_URL` | unset | Service root URL, instead of an endpoint file |
+| `BRAIN_LLAMA_API_KEY` | unset | Service API key, instead of a key file |
 | `BRAIN_ARTICLE_CHUNK_CHARS` | `2000` | Maximum article chunk length before adding the embedding context header |
 | `BRAIN_DREAM_ENABLED` | `true` | Enable idle dream scheduling |
 | `BRAIN_INTAKE_MAX_REQUEST_CHARS` | `100000` | Maximum intake request size |
@@ -163,6 +167,19 @@ Brain runs `ibm-granite/granite-embedding-small-english-r2` locally on CPU via
 `onnxruntime-node` and `@huggingface/tokenizers`, caching weights under
 `BRAIN_EMBEDDING_CACHE_DIR`.
 
+To share Amp's llama.cpp service, set `BRAIN_EMBEDDING_MODEL=llama` and
+`BRAIN_EMBEDDING_DIMENSIONS=384`. Set `BRAIN_LLAMA_ENDPOINT_FILE` and
+`BRAIN_LLAMA_API_KEY_FILE` to the service's endpoint and key files. Alternatively,
+set `BRAIN_LLAMA_BASE_URL` and `BRAIN_LLAMA_API_KEY`. Supply one endpoint and
+one key. The llama.cpp endpoint must be reachable from the server container.
+The connection uses HTTP or HTTPS. Use HTTP only on a trusted network.
+
+The adapter uses the service tokenizer and checks its model metadata. For text
+above the 8,192-token window, it embeds every token in separate windows and
+combines their vectors by token-weighted averaging. The original text remains
+stored. The local ONNX provider rejects oversized inputs rather than silently
+truncating them.
+
 Server workflows use only their declared direct tools. Codemode, MCP, and tool
 discovery are unavailable. Knowledge-tool inputs reject undeclared parameters.
 Direct Pi sessions retain their own tool configuration.
@@ -184,7 +201,18 @@ Payloads contain private evidence. Files use mode `0600`, have no automatic
 cleanup, and are not included in database archives. Disable tracing after the
 investigation. Trace-write failures report a warning without failing the workflow.
 
-Changing embedding dimensions after initialization requires a new database.
+Changing embedding models requires re-embedding all indexed records, even when
+both models use the same dimensions. Stop all writers, archive the database,
+and run `tools/reembed.ts` against a copy. The tool changes indexes and vectors
+in place and can leave a partial migration if interrupted. Verify the copy
+before replacing the active database. For llama.cpp, set the four embedding
+and service variables above, then run:
+
+```bash
+bun run tools/reembed.ts --db /path/to/database-copy
+```
+
+Keep the original database and archive until the migrated service is verified.
 The HNSW indexes store their configured dimension.
 
 ## Local production deployment

@@ -1,4 +1,8 @@
-# Historical experiment records
+# Experiments
+
+[Retrieval signals](retrieval-signals/README.md) benchmarks current article search against synthetic recall questions, including stale, popular, and recently opened distractors.
+
+## Historical experiment records
 
 This directory preserves benchmark journals, reliability notes, progress reports,
 and generated run artifacts from the former server stack. The executable Python

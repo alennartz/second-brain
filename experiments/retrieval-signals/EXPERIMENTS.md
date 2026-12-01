@@ -34,8 +34,7 @@ The fixed router is the published `querySignal`. No new keywords or thresholds a
 | ID | One policy change | Hypothesis and target | Status |
 |---|---|---|---|
 | E001 | Enable binary citation history on explicit reuse only (+1.5 if ever cited). | A past citation is evidence of reuse. A one-time source deserves as much eligibility as a popular one. Increase reuse MRR. | Kept on selection |
-
-| E002 | Select capped citation frequency instead of the current reuse transform: +1.5 × min(1, log2(1+n)/4). | Repeated support distinguishes previously cited near matches. Improve reuse beyond the current reference. | Queued after E001 |
+| E002 | Select capped citation frequency instead of the current reuse transform: +1.5 × min(1, log2(1+n)/4). | Repeated support distinguishes previously cited near matches. Improve reuse beyond the current reference. | Rejected |
 | E003 | Enable time-decayed access on explicit resume only: +1.5 × 2^(-days/7). | Last read can identify a work-in-progress better than text alone. Improve resume without rewarding incidental opens on controls. | Queued |
 | E004 | Enable relative freshness on explicit current only: swap adjacent candidates if the lower result is ≥90 days newer. Scan from the top and skip both after a swap. | A large vintage gap matters more than a small difference between a draft and a signed decision. Improve current-state rank with no general age penalty. | Queued |
 
@@ -43,4 +42,6 @@ Apply each to the last selection winner. Stop after the queue or an independentl
 
 ### Trial ledger
 
-**E001 — selection win.** Binary citation eligibility raised target MRR@5 from 0.7361 to 0.8056 hybrid (+0.0694, 95% interval +0.0278 to +0.1111) and 0.7912 to 0.8204 lexical (+0.0292). Five hybrid and three lexical gold ranks improved, none fell. Eight rankings changed on each engine. Current, resume, and controls stayed flat. No new traps. Both repeat pairs reproduced identical score files. Policy digest `717d86a78316` → `f4df3a37fdd4`. Use the new policy for E002–E004. Rollback: revert the E001 policy commit.
+**E001 — selection win.** Binary citation eligibility raised target MRR@5 from 0.7361 to 0.8056 hybrid (+0.0694, 95% interval +0.0278 to +0.1111) and 0.7912 to 0.8204 lexical (+0.0292). Five hybrid and three lexical gold ranks improved, none fell. Eight rankings changed on each engine. Current, resume, and controls stayed flat. No new traps. Both repeat pairs reproduced identical score files. Policy digest `717d86a78316` → `f4df3a37fdd4`. Use the new policy for E002–E004. Rollback: revert E001 (`bef587d`).
+
+**E002 — rejected.** Changing citation eligibility to log frequency (`844ab8316968`) moved target MRR to 0.8194 hybrid (+0.0139, interval 0 to +0.0417) and 0.8204 lexical (+0.0000). Two hybrid rankings and four lexical rankings changed, but only one gold rank improved. No veto triggered. Neither point met the +0.020 threshold. Repeat pairs matched. Restored E001 and reproduced its score files byte-for-byte.

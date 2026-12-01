@@ -4,8 +4,8 @@
 
 Second Brain is a Bun-native TypeScript memory server. Elysia exposes intake,
 recall, graph, pipeline, and dream-job HTTP routes. Application composition
-connects Pi workflows, the knowledge graph, embedded SurrealDB storage, and an
-OpenAI embedding adapter. Go and Flutter clients use the HTTP boundary.
+connects Pi workflows, the knowledge graph, embedded SurrealDB storage, and
+configurable embedding providers. Go and Flutter clients use the HTTP boundary.
 
 ```mermaid
 graph LR
@@ -95,13 +95,13 @@ Owns embedded SurrealKV persistence behind plain domain and transaction interfac
 
 ### Embeddings (`src/embeddings/`)
 
-Provides validated embedding calls, an OpenAI provider adapter, a local CPU ONNX provider (`granite-embedding-small-english-r2`), and a shared provider factory, independent of Pi chat model selection.
+Provides validated embedding calls through OpenAI, local CPU ONNX, and shared llama.cpp providers, independent of Pi chat model selection.
 
-**Responsibilities:** single and batch embedding, vector validation, cancellation, OpenAI client adaptation, local ONNX model download/caching, tokenization, CLS pooling, L2 normalization, provider selection
+**Responsibilities:** single and batch embedding, vector validation, cancellation, OpenAI client adaptation, local ONNX model download/caching, llama.cpp tokenization and overflow-window aggregation, CLS pooling, L2 normalization, provider selection
 
 **Dependencies:** Core for embedding defaults and model selection
 
-**Files:** `src/embeddings/**`, `tests/embedding.test.ts`, `tests/embedding-adapter.test.ts`, `tests/embedding-local.test.ts`
+**Files:** `src/embeddings/**`, `tests/embedding*.test.ts`, `tools/reembed.ts`
 
 ### Pi package (`packages/pi-second-brain/`)
 

@@ -27,7 +27,8 @@ export function judge(probe: Pick<Probe, 'gold' | 'trap'>, ids: readonly string[
     recall: probe.gold.filter(id => ids.includes(id)).length / probe.gold.length };
 }
 
-export function scorePool(docs: readonly BenchDocument[], probes: readonly Probe[], pool: Pool) {
+type Rankers = Readonly<Record<string, (query: string, pool: readonly Candidate[]) => readonly Candidate[]>>;
+export function scorePool(docs: readonly BenchDocument[], probes: readonly Probe[], pool: Pool, rankers: Rankers = policies) {
   const candidates = new Map(docs.map(({ id, freshDays, citations, citedDays, accesses, accessedDays }): [string, Candidate] =>
     [id, { id, freshDays, citations, citedDays, accesses, accessedDays }]));
   return probes.flatMap(p => {
@@ -39,7 +40,7 @@ export function scorePool(docs: readonly BenchDocument[], probes: readonly Probe
       return doc;
     });
     const baseline = judge(p, ids);
-    return Object.entries(policies).map(([policy, rerank]) => {
+    return Object.entries(rankers).map(([policy, rerank]) => {
       const ranking = rerank(p.text, found).map(d => d.id);
       const result = judge(p, ranking);
       return { query: p.id, text: p.text, topic: p.topic, slice: p.slice, gatedSignal: querySignal(p.text), policy, gold: p.gold, trap: p.trap,

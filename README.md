@@ -30,6 +30,25 @@ The server opens or creates a SurrealKV database at `BRAIN_DB_PATH`. It does not
 support database files from the former Python server. The Docker image uses the
 Pi model and settings files in `config/pi`, not the host's `~/.pi/agent` directory.
 
+### Direct memory for a Pi persona
+
+In the persona's working directory, add the following entries to `.pi/settings.json`.
+Replace both example paths with absolute paths on your machine.
+
+```json
+{
+  "packages": ["/path/to/second-brain/packages/pi-second-brain"],
+  "secondBrain": {
+    "dbPath": "/path/to/persona/.pi/private/brain.surreal"
+  }
+}
+```
+
+Use a separate database directory for each persona. Keep `.pi/private/` out of Git.
+The persona uses the package's `memory` skill and direct `memory_*` tools.
+The default embedder runs locally. No Second Brain server is required.
+Leave the package out of global settings and ordinary workspaces.
+
 ### Upgrade to articles
 
 Before upgrading a Bun database, stop the server and back up its database

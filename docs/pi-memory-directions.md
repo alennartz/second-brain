@@ -21,14 +21,10 @@ still open.
 - The Bun server loads the package through `additionalExtensionPaths` against
   an in-memory settings manager, whitelists tools by name per workflow, and
   passes workflow prompts through `systemPromptOverride`.
-- Direct Pi use registers the package through `.pi/settings.json`. Relative
-  package sources resolve from the settings file directory, so the entry is
-  `../packages/pi-second-brain`.
-- Two databases by design. The server owns `BRAIN_DB_PATH`; Pi sessions use
-  `data/pi-local.surreal`. Direct tool use is intentionally separate from the
-  server: a local brain, not a view of the server's. Consolidation happens
-  later by pointing Pi sessions at the server as clients instead of using
-  local shared tools.
+- Each opted-in persona registers the package in its own `.pi/settings.json`.
+  Package sources resolve relative to that settings file or can be absolute.
+  Use a distinct absolute `secondBrain.dbPath` for each persona. Direct tools
+  open the embedded database; they do not use the server's `BRAIN_DB_PATH`.
 
 ## Established constraints
 

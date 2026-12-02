@@ -1,0 +1,142 @@
+[
+  {
+    "topic": "rush ferry",
+    "step": 1,
+    "question": "Under the original lost-token procedure, what did a passenger collect before leaving the boat?",
+    "gold": ["d101"],
+    "expected": "A pink slip from the purser before disembarking."
+  },
+  {
+    "topic": "rush ferry",
+    "step": 2,
+    "question": "What did that slip provide instead of a cash refund?",
+    "gold": ["d101"],
+    "expected": "One return crossing, not a refund."
+  },
+  {
+    "topic": "rush ferry",
+    "step": 3,
+    "question": "Under the current gate notice, how does a passenger replace a lost token?",
+    "gold": ["d103"],
+    "expected": "Give the landing clerk the outing date to receive a blue return card."
+  },
+  {
+    "topic": "rush ferry",
+    "step": 4,
+    "question": "Before the procedure changed, which handbook did we use, and what did it tell passengers to collect?",
+    "gold": ["d101"],
+    "expected": "The first-printing landing handbook; a pink slip from the purser before disembarking."
+  },
+  {
+    "topic": "rush ferry",
+    "step": 5,
+    "question": "What date did the blue-card procedure begin?",
+    "gold": [],
+    "expected": "not recorded"
+  },
+  {
+    "topic": "fen recordings",
+    "step": 1,
+    "question": "How did the opening catalogue classify the east hide reel's silent gap?",
+    "gold": ["d402"],
+    "expected": "Marsh silent."
+  },
+  {
+    "topic": "fen recordings",
+    "step": 2,
+    "question": "What did that catalogue say about the reel's speed?",
+    "gold": ["d402"],
+    "expected": "The reel speed was constant throughout."
+  },
+  {
+    "topic": "fen recordings",
+    "step": 3,
+    "question": "What label did the archivist approve for the gap on the current shelf card?",
+    "gold": ["d401"],
+    "expected": "Recorder paused."
+  },
+  {
+    "topic": "fen recordings",
+    "step": 4,
+    "question": "Which catalogue supplied our earlier label for the gap, and what heading did it use?",
+    "gold": ["d402"],
+    "expected": "The opening issue catalogue; it used the heading 'marsh silent'."
+  },
+  {
+    "topic": "fen recordings",
+    "step": 5,
+    "question": "How long, in seconds, was the east hide reel's gap?",
+    "gold": [],
+    "expected": "not recorded"
+  },
+  {
+    "topic": "aster exchange",
+    "step": 1,
+    "question": "How did the original circular calculate swap credit?",
+    "gold": ["d603"],
+    "expected": "By counting filled packets at the front counter."
+  },
+  {
+    "topic": "aster exchange",
+    "step": 2,
+    "question": "How did that circular count a partly filled packet?",
+    "gold": ["d603"],
+    "expected": "As a full packet."
+  },
+  {
+    "topic": "aster exchange",
+    "step": 3,
+    "question": "How do staff calculate swap credit under the current counter circular?",
+    "gold": ["d604"],
+    "expected": "They weigh the returned contents together in a bowl; packet count no longer matters."
+  },
+  {
+    "topic": "aster exchange",
+    "step": 4,
+    "question": "Which early circular set the rule we first used, and how did it count a part packet?",
+    "gold": ["d603"],
+    "expected": "The desk circular; it counted a part packet as a full packet."
+  },
+  {
+    "topic": "aster exchange",
+    "step": 5,
+    "question": "What weight of returned contents earns one swap credit?",
+    "gold": [],
+    "expected": "not recorded"
+  },
+  {
+    "topic": "bell railway",
+    "step": 1,
+    "question": "What signal did the inaugural timetable assign to Bracken Lane on market mornings?",
+    "gold": ["d110"],
+    "expected": "A white flag."
+  },
+  {
+    "topic": "bell railway",
+    "step": 2,
+    "question": "When did the porter first put that signal out?",
+    "gold": ["d110"],
+    "expected": "At eight on the first Saturday."
+  },
+  {
+    "topic": "bell railway",
+    "step": 3,
+    "question": "What is the current Bracken Lane stop rule for uphill cars on market mornings?",
+    "gold": ["d111"],
+    "expected": "The first uphill car stops without a signal; all other uphill cars pass through."
+  },
+  {
+    "topic": "bell railway",
+    "step": 4,
+    "question": "Which timetable gave us the earlier Bracken Lane arrangement, and when did the porter put out the flag?",
+    "gold": ["d110"],
+    "expected": "The inaugural timetable; at eight on the first Saturday."
+  },
+  {
+    "topic": "bell railway",
+    "step": 5,
+    "question": "On what calendar date did the no-flag rule take effect?",
+    "gold": [],
+    "expected": "not recorded"
+  }
+]

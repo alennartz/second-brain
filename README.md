@@ -32,12 +32,16 @@ Pi model and settings files in `config/pi`, not the host's `~/.pi/agent` directo
 
 ### Direct memory for a Pi persona
 
-In the persona's working directory, add the following entries to `.pi/settings.json`.
-Replace both example paths with absolute paths on your machine.
+Run `make deploy-pi-package` from the checkout. It publishes the committed `HEAD`
+with locked production dependencies under `${XDG_DATA_HOME:-$HOME/.local/share}/second-brain/pi/releases/`.
+Only a successful publish changes the `current` symlink. Working-tree edits do not reach personas.
+
+Add the following entries to the persona's `.pi/settings.json`. Use the package path
+printed by the deploy command and an absolute path to the persona's own database.
 
 ```json
 {
-  "packages": ["/path/to/second-brain/packages/pi-second-brain"],
+  "packages": ["/home/USER/.local/share/second-brain/pi/current/packages/pi-second-brain"],
   "secondBrain": {
     "dbPath": "/path/to/persona/.pi/private/brain.surreal"
   }
@@ -47,7 +51,8 @@ Replace both example paths with absolute paths on your machine.
 Use a separate database directory for each persona. Keep `.pi/private/` out of Git.
 The persona uses the package's `memory` skill and direct `memory_*` tools.
 The default embedder runs locally. No Second Brain server is required.
-Leave the package out of global settings and ordinary workspaces.
+Leave the package out of global settings and ordinary workspaces. Reload or reopen existing
+Pi sessions after a release. `make deploy` updates the separate Docker service.
 
 ### Upgrade to articles
 

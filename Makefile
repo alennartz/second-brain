@@ -133,6 +133,10 @@ MODE ?= daily
 deploy: ## Build and install the local image and systemd user service
 	bash deploy/update.sh
 
+.PHONY: deploy-pi-package
+deploy-pi-package: ## Publish a versioned standalone package for Pi personas
+	bash deploy/pi-package.sh
+
 .PHONY: deploy-backup
 deploy-backup: ## Create a daily or pre-update archive (MODE=daily by default)
 	@test -n "$(MODE)" || { echo "MODE must be nonempty" >&2; exit 1; }

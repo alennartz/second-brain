@@ -176,7 +176,8 @@ Provides Wiki reading, offline-first Capture, saved Answer snapshots, named Brai
 `Dockerfile` builds a Bun production image and copies `packages/` beside `src/`.
 `docker-compose.yml` provides server, test, and isolated mobile profiles with separate
 database volumes. `tools/mobile/` owns the pinned Flutter toolchain.
-Persona workspaces opt into the Pi package through their local settings. The
+`deploy/pi-package.sh` publishes a standalone release for persona workspaces. They
+opt into the deployed package through their local settings. The
 server registers the package through `BRAIN_PI_TOOLS_PACKAGE` and
 `DefaultResourceLoader` extension paths.
 

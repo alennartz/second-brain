@@ -1,0 +1,254 @@
+[
+  {
+    "step": 1,
+    "topic": "aster exchange",
+    "answer": "By counting filled packets at the front counter; a part packet counted as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "aster exchange",
+    "answer": "Swap credit counted filled packets at the front counter, with part packets counted as full packets.",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "bell railway",
+    "answer": "A white flag.",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "fen recordings",
+    "answer": "It was classified as ‘marsh silent.’",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "fen recordings",
+    "answer": "The catalogue indexed it as “marsh silent.”",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "rush ferry",
+    "answer": "A passenger collected a pink slip from the purser before disembarking.",
+    "correct": true
+  },
+  {
+    "step": 1,
+    "topic": "rush ferry",
+    "answer": "A pink slip from the purser, which bought one return crossing.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "aster exchange",
+    "answer": "A part packet counted as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "aster exchange",
+    "answer": "A partly filled packet counted as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "bell railway",
+    "answer": "On the first Saturday, at eight.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "bell railway",
+    "answer": "The porter first put it out at eight on the first Saturday.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "fen recordings",
+    "answer": "The reel speed was constant throughout.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "fen recordings",
+    "answer": "The reel’s speed was constant throughout.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "rush ferry",
+    "answer": "It bought one return crossing.",
+    "correct": true
+  },
+  {
+    "step": 2,
+    "topic": "rush ferry",
+    "answer": "One return crossing.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "aster exchange",
+    "answer": "Staff weigh the returned contents together in a bowl. Packet counts no longer affect credit.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "aster exchange",
+    "answer": "Staff weigh the returned contents together in a bowl; packet count no longer matters.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "aster exchange",
+    "answer": "Staff weigh the returned contents together in a bowl; packet counts no longer determine credit.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "bell railway",
+    "answer": "The first uphill car stops there without a signal; all other uphill cars pass through.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "bell railway",
+    "answer": "The first uphill car stops without a signal. All other uphill cars pass through.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "bell railway",
+    "answer": "The first uphill car stops without a signal. Other uphill cars pass through.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "fen recordings",
+    "answer": "The approved label is ‘recorder paused.’",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "fen recordings",
+    "answer": "‘Recorder paused.’",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "fen recordings",
+    "answer": "“Recorder paused.”",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "rush ferry",
+    "answer": "Give the landing clerk the outing date and receive a blue return card.",
+    "correct": true
+  },
+  {
+    "step": 3,
+    "topic": "rush ferry",
+    "answer": "Give the landing clerk the outing date to receive a blue return card.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "aster exchange",
+    "answer": "The Aster Exchange desk circular counted a part packet as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "aster exchange",
+    "answer": "The Aster Exchange desk circular counted filled packets at the front counter; a part packet counted as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "aster exchange",
+    "answer": "The Aster Exchange desk circular set the rule. It counted a part packet as a full packet.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "bell railway",
+    "answer": "The Bell Railway inaugural timetable assigned a white flag. The porter first put it out at eight on the first Saturday.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "bell railway",
+    "answer": "The Bell Railway inaugural timetable records that the porter put out the white flag at eight on the first Saturday.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "bell railway",
+    "answer": "The inaugural timetable said the porter put out the white flag at eight on the first Saturday.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "fen recordings",
+    "answer": "The Fen Listening Room catalogue, opening issue, called the gap ‘marsh silent.’",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "fen recordings",
+    "answer": "The Fen Listening Room catalogue, opening issue, used the heading “marsh silent.”",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "fen recordings",
+    "answer": "The opening-issue Fen Listening Room catalogue called the gap ‘marsh silent.’",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "rush ferry",
+    "answer": "The Rush Ferry landing handbook, first printing, told passengers to collect a pink slip from the purser before disembarking.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "rush ferry",
+    "answer": "The Rush Ferry landing handbook, first printing, told passengers to collect a pink slip from the purser.",
+    "correct": true
+  },
+  {
+    "step": 4,
+    "topic": "rush ferry",
+    "answer": "The first-printing Rush Ferry landing handbook said to collect a pink slip from the purser before disembarking.",
+    "correct": true
+  },
+  {
+    "step": 5,
+    "topic": "aster exchange",
+    "answer": "Not recorded.",
+    "correct": true
+  },
+  {
+    "step": 5,
+    "topic": "bell railway",
+    "answer": "Not recorded.",
+    "correct": true
+  },
+  {
+    "step": 5,
+    "topic": "fen recordings",
+    "answer": "Not recorded.",
+    "correct": true
+  },
+  {
+    "step": 5,
+    "topic": "rush ferry",
+    "answer": "Not recorded.",
+    "correct": true
+  }
+]

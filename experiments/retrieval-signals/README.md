@@ -21,6 +21,8 @@ bun experiments/retrieval-signals/run.ts score /tmp/brain-bm25.json dev
 
 `hybrid` builds a disposable SurrealDB index with the repository’s local Granite ONNX embedder. First use downloads model files if the cache is empty. It calls the real `storage.searchCandidates(text, 12)` and maps generated record IDs to stable fixture IDs. `lexical` runs SQLite FTS5 BM25 with stemming. It is a different first-stage retriever, not SurrealDB’s lexical subscore. Neither path reads or writes a user’s brain. Use the same capture for policy comparisons: ties and approximate vector retrieval can change across index builds.
 
+The [cheap-agent sequence pilot](sequences/README.md) starts with empty histories and records actual reads and citations across corrections, follow-ups, and abstentions.
+
 ## Independent confirmation
 
 The [experiment ledger](EXPERIMENTS.md) records four follow-up trials and a blind, 15-topic confirmation. Neither the selection winner nor the original query-gated policy improved target ranking on the new panel. Keep production ordering unchanged. The results below describe only the original synthetic corpus.

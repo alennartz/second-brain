@@ -1,0 +1,2117 @@
+{
+  "lane": "A",
+  "rows": [
+    {
+      "topic": "rush ferry",
+      "question": "Under the original lost-token procedure, what did a passenger collect before leaving the boat?",
+      "step": 1,
+      "at": "2026-01-01T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d101",
+          "freshDays": 246
+        },
+        {
+          "id": "d105",
+          "freshDays": 189
+        },
+        {
+          "id": "d106",
+          "freshDays": 82
+        },
+        {
+          "id": "d104",
+          "freshDays": 73
+        },
+        {
+          "id": "d114",
+          "freshDays": 136
+        },
+        {
+          "id": "d705",
+          "freshDays": 501
+        },
+        {
+          "id": "d110",
+          "freshDays": 314
+        },
+        {
+          "id": "d902",
+          "freshDays": 1
+        },
+        {
+          "id": "d704",
+          "freshDays": 239
+        },
+        {
+          "id": "d903",
+          "freshDays": 190
+        },
+        {
+          "id": "d115",
+          "freshDays": 76
+        },
+        {
+          "id": "d306",
+          "freshDays": 29
+        }
+      ],
+      "baseline": [
+        "d101",
+        "d105",
+        "d106",
+        "d104",
+        "d114",
+        "d705",
+        "d110",
+        "d902",
+        "d704",
+        "d903",
+        "d115",
+        "d306"
+      ],
+      "gated": [
+        "d101",
+        "d105",
+        "d106",
+        "d104",
+        "d114",
+        "d705",
+        "d110",
+        "d902",
+        "d704",
+        "d903",
+        "d115",
+        "d306"
+      ],
+      "visible": [
+        "d101",
+        "d105",
+        "d106",
+        "d104"
+      ],
+      "opened": [
+        "d101"
+      ],
+      "answer": "A pink slip from the purser, which bought one return crossing.",
+      "citations": [
+        "d101"
+      ]
+    },
+    {
+      "topic": "fen recordings",
+      "question": "How did the opening catalogue classify the east hide reel's silent gap?",
+      "step": 1,
+      "at": "2026-01-01T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d402",
+          "freshDays": 277
+        },
+        {
+          "id": "d406",
+          "freshDays": 244
+        },
+        {
+          "id": "d506",
+          "freshDays": 120
+        },
+        {
+          "id": "d404",
+          "freshDays": 81
+        },
+        {
+          "id": "d405",
+          "freshDays": 196
+        },
+        {
+          "id": "d203",
+          "freshDays": 107
+        },
+        {
+          "id": "d311",
+          "freshDays": 1
+        },
+        {
+          "id": "d701",
+          "freshDays": 85
+        },
+        {
+          "id": "d315",
+          "freshDays": 30
+        },
+        {
+          "id": "d504",
+          "freshDays": 129
+        },
+        {
+          "id": "d705",
+          "freshDays": 501
+        },
+        {
+          "id": "d206",
+          "freshDays": 102
+        }
+      ],
+      "baseline": [
+        "d402",
+        "d406",
+        "d506",
+        "d404",
+        "d405",
+        "d203",
+        "d311",
+        "d701",
+        "d315",
+        "d504",
+        "d705",
+        "d206"
+      ],
+      "gated": [
+        "d402",
+        "d406",
+        "d506",
+        "d404",
+        "d405",
+        "d203",
+        "d311",
+        "d701",
+        "d315",
+        "d504",
+        "d705",
+        "d206"
+      ],
+      "visible": [
+        "d402",
+        "d406",
+        "d506",
+        "d404"
+      ],
+      "opened": [
+        "d402"
+      ],
+      "answer": "It was classified as ‘marsh silent.’",
+      "citations": [
+        "d402"
+      ]
+    },
+    {
+      "topic": "aster exchange",
+      "question": "How did the original circular calculate swap credit?",
+      "step": 1,
+      "at": "2026-01-01T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d603",
+          "freshDays": 132
+        },
+        {
+          "id": "d602",
+          "freshDays": 414
+        },
+        {
+          "id": "d601",
+          "freshDays": 11
+        },
+        {
+          "id": "d306",
+          "freshDays": 29
+        },
+        {
+          "id": "d105",
+          "freshDays": 189
+        },
+        {
+          "id": "d606",
+          "freshDays": 8
+        },
+        {
+          "id": "d705",
+          "freshDays": 501
+        },
+        {
+          "id": "d706",
+          "freshDays": 238
+        },
+        {
+          "id": "d704",
+          "freshDays": 239
+        },
+        {
+          "id": "d506",
+          "freshDays": 120
+        },
+        {
+          "id": "d315",
+          "freshDays": 30
+        },
+        {
+          "id": "d314",
+          "freshDays": 33
+        }
+      ],
+      "baseline": [
+        "d603",
+        "d602",
+        "d601",
+        "d306",
+        "d105",
+        "d606",
+        "d705",
+        "d706",
+        "d704",
+        "d506",
+        "d315",
+        "d314"
+      ],
+      "gated": [
+        "d603",
+        "d602",
+        "d601",
+        "d306",
+        "d105",
+        "d606",
+        "d705",
+        "d706",
+        "d704",
+        "d506",
+        "d315",
+        "d314"
+      ],
+      "visible": [
+        "d603",
+        "d602",
+        "d601",
+        "d306"
+      ],
+      "opened": [
+        "d603"
+      ],
+      "answer": "By counting filled packets at the front counter; a part packet counted as a full packet.",
+      "citations": [
+        "d603"
+      ]
+    },
+    {
+      "topic": "bell railway",
+      "question": "What signal did the inaugural timetable assign to Bracken Lane on market mornings?",
+      "step": 1,
+      "at": "2026-01-01T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d110",
+          "freshDays": 314
+        },
+        {
+          "id": "d114",
+          "freshDays": 136
+        },
+        {
+          "id": "d115",
+          "freshDays": 76
+        },
+        {
+          "id": "d112",
+          "freshDays": 74
+        },
+        {
+          "id": "d402",
+          "freshDays": 277
+        },
+        {
+          "id": "d602",
+          "freshDays": 414
+        },
+        {
+          "id": "d406",
+          "freshDays": 244
+        },
+        {
+          "id": "d315",
+          "freshDays": 30
+        },
+        {
+          "id": "d101",
+          "freshDays": 246
+        },
+        {
+          "id": "d106",
+          "freshDays": 82
+        },
+        {
+          "id": "d311",
+          "freshDays": 1
+        },
+        {
+          "id": "d704",
+          "freshDays": 239
+        }
+      ],
+      "baseline": [
+        "d110",
+        "d114",
+        "d115",
+        "d112",
+        "d402",
+        "d602",
+        "d406",
+        "d315",
+        "d101",
+        "d106",
+        "d311",
+        "d704"
+      ],
+      "gated": [
+        "d110",
+        "d114",
+        "d115",
+        "d112",
+        "d402",
+        "d602",
+        "d406",
+        "d315",
+        "d101",
+        "d106",
+        "d311",
+        "d704"
+      ],
+      "visible": [
+        "d110",
+        "d114",
+        "d115",
+        "d112"
+      ],
+      "opened": [
+        "d110"
+      ],
+      "answer": "A white flag.",
+      "citations": [
+        "d110"
+      ]
+    },
+    {
+      "topic": "rush ferry",
+      "question": "What did that slip provide instead of a cash refund?",
+      "step": 2,
+      "at": "2026-01-02T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d101",
+          "freshDays": 247,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d105",
+          "freshDays": 190
+        },
+        {
+          "id": "d106",
+          "freshDays": 83
+        },
+        {
+          "id": "d104",
+          "freshDays": 74
+        },
+        {
+          "id": "d206",
+          "freshDays": 103
+        },
+        {
+          "id": "d114",
+          "freshDays": 137
+        },
+        {
+          "id": "d705",
+          "freshDays": 502
+        },
+        {
+          "id": "d115",
+          "freshDays": 77
+        },
+        {
+          "id": "d110",
+          "freshDays": 315,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d706",
+          "freshDays": 239
+        },
+        {
+          "id": "d603",
+          "freshDays": 133,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d205",
+          "freshDays": 13
+        }
+      ],
+      "baseline": [
+        "d101",
+        "d105",
+        "d106",
+        "d104",
+        "d206",
+        "d114",
+        "d705",
+        "d115",
+        "d110",
+        "d706",
+        "d603",
+        "d205"
+      ],
+      "gated": [
+        "d101",
+        "d105",
+        "d106",
+        "d104",
+        "d206",
+        "d114",
+        "d705",
+        "d115",
+        "d110",
+        "d706",
+        "d603",
+        "d205"
+      ],
+      "visible": [
+        "d101",
+        "d105",
+        "d106",
+        "d104"
+      ],
+      "opened": [
+        "d101"
+      ],
+      "answer": "It bought one return crossing.",
+      "citations": [
+        "d101"
+      ]
+    },
+    {
+      "topic": "fen recordings",
+      "question": "What did that catalogue say about the reel's speed?",
+      "step": 2,
+      "at": "2026-01-02T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d402",
+          "freshDays": 278,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d406",
+          "freshDays": 245
+        },
+        {
+          "id": "d506",
+          "freshDays": 121
+        },
+        {
+          "id": "d405",
+          "freshDays": 197
+        },
+        {
+          "id": "d311",
+          "freshDays": 2
+        },
+        {
+          "id": "d404",
+          "freshDays": 82
+        },
+        {
+          "id": "d203",
+          "freshDays": 108
+        },
+        {
+          "id": "d315",
+          "freshDays": 31
+        },
+        {
+          "id": "d206",
+          "freshDays": 103
+        },
+        {
+          "id": "d502",
+          "freshDays": 80
+        },
+        {
+          "id": "d701",
+          "freshDays": 86
+        },
+        {
+          "id": "d503",
+          "freshDays": 2
+        }
+      ],
+      "baseline": [
+        "d402",
+        "d406",
+        "d506",
+        "d405",
+        "d311",
+        "d404",
+        "d203",
+        "d315",
+        "d206",
+        "d502",
+        "d701",
+        "d503"
+      ],
+      "gated": [
+        "d402",
+        "d406",
+        "d506",
+        "d405",
+        "d311",
+        "d404",
+        "d203",
+        "d315",
+        "d206",
+        "d502",
+        "d701",
+        "d503"
+      ],
+      "visible": [
+        "d402",
+        "d406",
+        "d506",
+        "d405"
+      ],
+      "opened": [
+        "d402"
+      ],
+      "answer": "The reel’s speed was constant throughout.",
+      "citations": [
+        "d402"
+      ]
+    },
+    {
+      "topic": "aster exchange",
+      "question": "How did that circular count a partly filled packet?",
+      "step": 2,
+      "at": "2026-01-02T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d603",
+          "freshDays": 133,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d705",
+          "freshDays": 502
+        },
+        {
+          "id": "d601",
+          "freshDays": 12
+        },
+        {
+          "id": "d606",
+          "freshDays": 9
+        },
+        {
+          "id": "d706",
+          "freshDays": 239
+        },
+        {
+          "id": "d602",
+          "freshDays": 415
+        },
+        {
+          "id": "d315",
+          "freshDays": 31
+        },
+        {
+          "id": "d106",
+          "freshDays": 83
+        },
+        {
+          "id": "d704",
+          "freshDays": 240
+        },
+        {
+          "id": "d104",
+          "freshDays": 74
+        },
+        {
+          "id": "d105",
+          "freshDays": 190
+        },
+        {
+          "id": "d306",
+          "freshDays": 30
+        }
+      ],
+      "baseline": [
+        "d603",
+        "d705",
+        "d601",
+        "d606",
+        "d706",
+        "d602",
+        "d315",
+        "d106",
+        "d704",
+        "d104",
+        "d105",
+        "d306"
+      ],
+      "gated": [
+        "d603",
+        "d705",
+        "d601",
+        "d606",
+        "d706",
+        "d602",
+        "d315",
+        "d106",
+        "d704",
+        "d104",
+        "d105",
+        "d306"
+      ],
+      "visible": [
+        "d603",
+        "d705",
+        "d601",
+        "d606"
+      ],
+      "opened": [
+        "d603"
+      ],
+      "answer": "A part packet counted as a full packet.",
+      "citations": [
+        "d603"
+      ]
+    },
+    {
+      "topic": "bell railway",
+      "question": "When did the porter first put that signal out?",
+      "step": 2,
+      "at": "2026-01-02T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d110",
+          "freshDays": 315,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d115",
+          "freshDays": 77
+        },
+        {
+          "id": "d114",
+          "freshDays": 137
+        },
+        {
+          "id": "d112",
+          "freshDays": 75
+        },
+        {
+          "id": "d402",
+          "freshDays": 278,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d406",
+          "freshDays": 245
+        },
+        {
+          "id": "d315",
+          "freshDays": 31
+        },
+        {
+          "id": "d104",
+          "freshDays": 74
+        },
+        {
+          "id": "d101",
+          "freshDays": 247,
+          "citations": 1,
+          "citedDays": 1,
+          "accesses": 1,
+          "accessedDays": 1
+        },
+        {
+          "id": "d106",
+          "freshDays": 83
+        },
+        {
+          "id": "d405",
+          "freshDays": 197
+        },
+        {
+          "id": "d314",
+          "freshDays": 34
+        }
+      ],
+      "baseline": [
+        "d110",
+        "d115",
+        "d114",
+        "d112",
+        "d402",
+        "d406",
+        "d315",
+        "d104",
+        "d101",
+        "d106",
+        "d405",
+        "d314"
+      ],
+      "gated": [
+        "d110",
+        "d115",
+        "d114",
+        "d112",
+        "d402",
+        "d406",
+        "d315",
+        "d104",
+        "d101",
+        "d106",
+        "d405",
+        "d314"
+      ],
+      "visible": [
+        "d110",
+        "d115",
+        "d114",
+        "d112"
+      ],
+      "opened": [
+        "d110"
+      ],
+      "answer": "The porter first put it out at eight on the first Saturday.",
+      "citations": [
+        "d110"
+      ]
+    },
+    {
+      "topic": "rush ferry",
+      "question": "Under the current gate notice, how does a passenger replace a lost token?",
+      "step": 3,
+      "at": "2026-01-22T00:00:00.000Z",
+      "signal": "freshness",
+      "history": [
+        {
+          "id": "d103",
+          "freshDays": 11
+        },
+        {
+          "id": "d101",
+          "freshDays": 267,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        },
+        {
+          "id": "d102",
+          "freshDays": 1
+        },
+        {
+          "id": "d105",
+          "freshDays": 210
+        },
+        {
+          "id": "d106",
+          "freshDays": 103
+        },
+        {
+          "id": "d113",
+          "freshDays": 0
+        },
+        {
+          "id": "d104",
+          "freshDays": 94
+        },
+        {
+          "id": "d111",
+          "freshDays": 4
+        },
+        {
+          "id": "d114",
+          "freshDays": 157
+        },
+        {
+          "id": "d902",
+          "freshDays": 22
+        },
+        {
+          "id": "d901",
+          "freshDays": 38
+        },
+        {
+          "id": "d115",
+          "freshDays": 97
+        }
+      ],
+      "baseline": [
+        "d103",
+        "d101",
+        "d102",
+        "d105",
+        "d106",
+        "d113",
+        "d104",
+        "d111",
+        "d114",
+        "d902",
+        "d901",
+        "d115"
+      ],
+      "gated": [
+        "d103",
+        "d102",
+        "d101",
+        "d113",
+        "d105",
+        "d106",
+        "d111",
+        "d104",
+        "d902",
+        "d114",
+        "d901",
+        "d115"
+      ],
+      "visible": [
+        "d103",
+        "d101",
+        "d102",
+        "d105"
+      ],
+      "opened": [
+        "d103"
+      ],
+      "answer": "Give the landing clerk the outing date to receive a blue return card.",
+      "citations": [
+        "d103"
+      ]
+    },
+    {
+      "topic": "fen recordings",
+      "question": "What label did the archivist approve for the gap on the current shelf card?",
+      "step": 3,
+      "at": "2026-01-22T00:00:00.000Z",
+      "signal": "freshness",
+      "history": [
+        {
+          "id": "d401",
+          "freshDays": 17
+        },
+        {
+          "id": "d402",
+          "freshDays": 298,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        },
+        {
+          "id": "d406",
+          "freshDays": 265
+        },
+        {
+          "id": "d403",
+          "freshDays": 0
+        },
+        {
+          "id": "d506",
+          "freshDays": 141
+        },
+        {
+          "id": "d405",
+          "freshDays": 217
+        },
+        {
+          "id": "d206",
+          "freshDays": 123
+        },
+        {
+          "id": "d203",
+          "freshDays": 128
+        },
+        {
+          "id": "d201",
+          "freshDays": 25
+        },
+        {
+          "id": "d601",
+          "freshDays": 32
+        },
+        {
+          "id": "d702",
+          "freshDays": 23
+        },
+        {
+          "id": "d404",
+          "freshDays": 102
+        }
+      ],
+      "baseline": [
+        "d401",
+        "d402",
+        "d406",
+        "d403",
+        "d506",
+        "d405",
+        "d206",
+        "d203",
+        "d201",
+        "d601",
+        "d702",
+        "d404"
+      ],
+      "gated": [
+        "d401",
+        "d403",
+        "d402",
+        "d406",
+        "d506",
+        "d405",
+        "d206",
+        "d201",
+        "d203",
+        "d601",
+        "d702",
+        "d404"
+      ],
+      "visible": [
+        "d401",
+        "d402",
+        "d406",
+        "d403"
+      ],
+      "opened": [
+        "d401"
+      ],
+      "answer": "The approved label is ‘recorder paused.’",
+      "citations": [
+        "d401"
+      ]
+    },
+    {
+      "topic": "aster exchange",
+      "question": "How do staff calculate swap credit under the current counter circular?",
+      "step": 3,
+      "at": "2026-01-22T00:00:00.000Z",
+      "signal": "freshness",
+      "history": [
+        {
+          "id": "d604",
+          "freshDays": 3
+        },
+        {
+          "id": "d603",
+          "freshDays": 153,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        },
+        {
+          "id": "d602",
+          "freshDays": 435
+        },
+        {
+          "id": "d605",
+          "freshDays": 1
+        },
+        {
+          "id": "d601",
+          "freshDays": 32
+        },
+        {
+          "id": "d306",
+          "freshDays": 50
+        },
+        {
+          "id": "d105",
+          "freshDays": 210
+        },
+        {
+          "id": "d606",
+          "freshDays": 29
+        },
+        {
+          "id": "d303",
+          "freshDays": 409
+        },
+        {
+          "id": "d903",
+          "freshDays": 211
+        },
+        {
+          "id": "d705",
+          "freshDays": 522
+        },
+        {
+          "id": "d901",
+          "freshDays": 38
+        }
+      ],
+      "baseline": [
+        "d604",
+        "d603",
+        "d602",
+        "d605",
+        "d601",
+        "d306",
+        "d105",
+        "d606",
+        "d303",
+        "d903",
+        "d705",
+        "d901"
+      ],
+      "gated": [
+        "d604",
+        "d605",
+        "d603",
+        "d602",
+        "d601",
+        "d306",
+        "d606",
+        "d105",
+        "d303",
+        "d903",
+        "d901",
+        "d705"
+      ],
+      "visible": [
+        "d604",
+        "d603",
+        "d602",
+        "d605"
+      ],
+      "opened": [
+        "d604"
+      ],
+      "answer": "Staff weigh the returned contents together in a bowl; packet count no longer matters.",
+      "citations": [
+        "d604"
+      ]
+    },
+    {
+      "topic": "bell railway",
+      "question": "What is the current Bracken Lane stop rule for uphill cars on market mornings?",
+      "step": 3,
+      "at": "2026-01-22T00:00:00.000Z",
+      "signal": "freshness",
+      "history": [
+        {
+          "id": "d111",
+          "freshDays": 4
+        },
+        {
+          "id": "d114",
+          "freshDays": 157
+        },
+        {
+          "id": "d110",
+          "freshDays": 335,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        },
+        {
+          "id": "d115",
+          "freshDays": 97
+        },
+        {
+          "id": "d113",
+          "freshDays": 0
+        },
+        {
+          "id": "d112",
+          "freshDays": 95
+        },
+        {
+          "id": "d105",
+          "freshDays": 210
+        },
+        {
+          "id": "d101",
+          "freshDays": 267,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        },
+        {
+          "id": "d103",
+          "freshDays": 11
+        },
+        {
+          "id": "d804",
+          "freshDays": 71
+        },
+        {
+          "id": "d102",
+          "freshDays": 1
+        },
+        {
+          "id": "d402",
+          "freshDays": 298,
+          "citations": 2,
+          "citedDays": 20,
+          "accesses": 2,
+          "accessedDays": 20
+        }
+      ],
+      "baseline": [
+        "d111",
+        "d114",
+        "d110",
+        "d115",
+        "d113",
+        "d112",
+        "d105",
+        "d101",
+        "d103",
+        "d804",
+        "d102",
+        "d402"
+      ],
+      "gated": [
+        "d111",
+        "d114",
+        "d113",
+        "d110",
+        "d115",
+        "d112",
+        "d103",
+        "d105",
+        "d101",
+        "d102",
+        "d804",
+        "d402"
+      ],
+      "visible": [
+        "d111",
+        "d114",
+        "d110",
+        "d115"
+      ],
+      "opened": [
+        "d111"
+      ],
+      "answer": "The first uphill car stops there without a signal; all other uphill cars pass through.",
+      "citations": [
+        "d111"
+      ]
+    },
+    {
+      "topic": "rush ferry",
+      "question": "Before the procedure changed, which handbook did we use, and what did it tell passengers to collect?",
+      "step": 4,
+      "at": "2026-01-25T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d101",
+          "freshDays": 270,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d103",
+          "freshDays": 14,
+          "citations": 1,
+          "citedDays": 3,
+          "accesses": 1,
+          "accessedDays": 3
+        },
+        {
+          "id": "d102",
+          "freshDays": 4
+        },
+        {
+          "id": "d105",
+          "freshDays": 213
+        },
+        {
+          "id": "d114",
+          "freshDays": 160
+        },
+        {
+          "id": "d106",
+          "freshDays": 106
+        },
+        {
+          "id": "d113",
+          "freshDays": 3
+        },
+        {
+          "id": "d104",
+          "freshDays": 97
+        },
+        {
+          "id": "d706",
+          "freshDays": 262
+        },
+        {
+          "id": "d110",
+          "freshDays": 338,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d704",
+          "freshDays": 263
+        },
+        {
+          "id": "d705",
+          "freshDays": 525
+        }
+      ],
+      "baseline": [
+        "d101",
+        "d103",
+        "d102",
+        "d105",
+        "d114",
+        "d106",
+        "d113",
+        "d104",
+        "d706",
+        "d110",
+        "d704",
+        "d705"
+      ],
+      "gated": [
+        "d101",
+        "d103",
+        "d102",
+        "d105",
+        "d114",
+        "d106",
+        "d113",
+        "d104",
+        "d706",
+        "d110",
+        "d704",
+        "d705"
+      ],
+      "visible": [
+        "d101",
+        "d103",
+        "d102",
+        "d105"
+      ],
+      "opened": [
+        "d101"
+      ],
+      "answer": "The first-printing Rush Ferry landing handbook said to collect a pink slip from the purser before disembarking.",
+      "citations": [
+        "d101"
+      ]
+    },
+    {
+      "topic": "fen recordings",
+      "question": "Which catalogue supplied our earlier label for the gap, and what heading did it use?",
+      "step": 4,
+      "at": "2026-01-25T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d406",
+          "freshDays": 268
+        },
+        {
+          "id": "d402",
+          "freshDays": 301,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d401",
+          "freshDays": 20,
+          "citations": 1,
+          "citedDays": 3,
+          "accesses": 1,
+          "accessedDays": 3
+        },
+        {
+          "id": "d403",
+          "freshDays": 3
+        },
+        {
+          "id": "d405",
+          "freshDays": 220
+        },
+        {
+          "id": "d311",
+          "freshDays": 25
+        },
+        {
+          "id": "d506",
+          "freshDays": 144
+        },
+        {
+          "id": "d203",
+          "freshDays": 131
+        },
+        {
+          "id": "d702",
+          "freshDays": 26
+        },
+        {
+          "id": "d706",
+          "freshDays": 262
+        },
+        {
+          "id": "d206",
+          "freshDays": 126
+        },
+        {
+          "id": "d404",
+          "freshDays": 105
+        }
+      ],
+      "baseline": [
+        "d406",
+        "d402",
+        "d401",
+        "d403",
+        "d405",
+        "d311",
+        "d506",
+        "d203",
+        "d702",
+        "d706",
+        "d206",
+        "d404"
+      ],
+      "gated": [
+        "d406",
+        "d402",
+        "d401",
+        "d403",
+        "d405",
+        "d311",
+        "d506",
+        "d203",
+        "d702",
+        "d706",
+        "d206",
+        "d404"
+      ],
+      "visible": [
+        "d406",
+        "d402",
+        "d401",
+        "d403"
+      ],
+      "opened": [
+        "d402"
+      ],
+      "answer": "The opening-issue Fen Listening Room catalogue called the gap ‘marsh silent.’",
+      "citations": [
+        "d402"
+      ]
+    },
+    {
+      "topic": "aster exchange",
+      "question": "Which early circular set the rule we first used, and how did it count a part packet?",
+      "step": 4,
+      "at": "2026-01-25T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d603",
+          "freshDays": 156,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d604",
+          "freshDays": 6,
+          "citations": 1,
+          "citedDays": 3,
+          "accesses": 1,
+          "accessedDays": 3
+        },
+        {
+          "id": "d602",
+          "freshDays": 438
+        },
+        {
+          "id": "d605",
+          "freshDays": 4
+        },
+        {
+          "id": "d601",
+          "freshDays": 35
+        },
+        {
+          "id": "d705",
+          "freshDays": 525
+        },
+        {
+          "id": "d706",
+          "freshDays": 262
+        },
+        {
+          "id": "d704",
+          "freshDays": 263
+        },
+        {
+          "id": "d606",
+          "freshDays": 32
+        },
+        {
+          "id": "d315",
+          "freshDays": 54
+        },
+        {
+          "id": "d402",
+          "freshDays": 301,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d104",
+          "freshDays": 97
+        }
+      ],
+      "baseline": [
+        "d603",
+        "d604",
+        "d602",
+        "d605",
+        "d601",
+        "d705",
+        "d706",
+        "d704",
+        "d606",
+        "d315",
+        "d402",
+        "d104"
+      ],
+      "gated": [
+        "d603",
+        "d604",
+        "d602",
+        "d605",
+        "d601",
+        "d705",
+        "d706",
+        "d704",
+        "d606",
+        "d315",
+        "d402",
+        "d104"
+      ],
+      "visible": [
+        "d603",
+        "d604",
+        "d602",
+        "d605"
+      ],
+      "opened": [
+        "d603"
+      ],
+      "answer": "The Aster Exchange desk circular counted a part packet as a full packet.",
+      "citations": [
+        "d603"
+      ]
+    },
+    {
+      "topic": "bell railway",
+      "question": "Which timetable gave us the earlier Bracken Lane arrangement, and when did the porter put out the flag?",
+      "step": 4,
+      "at": "2026-01-25T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d110",
+          "freshDays": 338,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d114",
+          "freshDays": 160
+        },
+        {
+          "id": "d115",
+          "freshDays": 100
+        },
+        {
+          "id": "d111",
+          "freshDays": 7,
+          "citations": 1,
+          "citedDays": 3,
+          "accesses": 1,
+          "accessedDays": 3
+        },
+        {
+          "id": "d113",
+          "freshDays": 3
+        },
+        {
+          "id": "d112",
+          "freshDays": 98
+        },
+        {
+          "id": "d315",
+          "freshDays": 54
+        },
+        {
+          "id": "d101",
+          "freshDays": 270,
+          "citations": 2,
+          "citedDays": 23,
+          "accesses": 2,
+          "accessedDays": 23
+        },
+        {
+          "id": "d103",
+          "freshDays": 14,
+          "citations": 1,
+          "citedDays": 3,
+          "accesses": 1,
+          "accessedDays": 3
+        },
+        {
+          "id": "d602",
+          "freshDays": 438
+        },
+        {
+          "id": "d104",
+          "freshDays": 97
+        },
+        {
+          "id": "d314",
+          "freshDays": 57
+        }
+      ],
+      "baseline": [
+        "d110",
+        "d114",
+        "d115",
+        "d111",
+        "d113",
+        "d112",
+        "d315",
+        "d101",
+        "d103",
+        "d602",
+        "d104",
+        "d314"
+      ],
+      "gated": [
+        "d110",
+        "d114",
+        "d115",
+        "d111",
+        "d113",
+        "d112",
+        "d315",
+        "d101",
+        "d103",
+        "d602",
+        "d104",
+        "d314"
+      ],
+      "visible": [
+        "d110",
+        "d114",
+        "d115",
+        "d111"
+      ],
+      "opened": [
+        "d110"
+      ],
+      "answer": "The inaugural timetable said the porter put out the white flag at eight on the first Saturday.",
+      "citations": [
+        "d110"
+      ]
+    },
+    {
+      "topic": "rush ferry",
+      "question": "What date did the blue-card procedure begin?",
+      "step": 5,
+      "at": "2026-01-30T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d103",
+          "freshDays": 19,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d101",
+          "freshDays": 275,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d105",
+          "freshDays": 218
+        },
+        {
+          "id": "d106",
+          "freshDays": 111
+        },
+        {
+          "id": "d102",
+          "freshDays": 9
+        },
+        {
+          "id": "d706",
+          "freshDays": 267
+        },
+        {
+          "id": "d104",
+          "freshDays": 102
+        },
+        {
+          "id": "d110",
+          "freshDays": 343,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d113",
+          "freshDays": 8
+        },
+        {
+          "id": "d704",
+          "freshDays": 268
+        },
+        {
+          "id": "d115",
+          "freshDays": 105
+        },
+        {
+          "id": "d114",
+          "freshDays": 165
+        }
+      ],
+      "baseline": [
+        "d103",
+        "d101",
+        "d105",
+        "d106",
+        "d102",
+        "d706",
+        "d104",
+        "d110",
+        "d113",
+        "d704",
+        "d115",
+        "d114"
+      ],
+      "gated": [
+        "d103",
+        "d101",
+        "d105",
+        "d106",
+        "d102",
+        "d706",
+        "d104",
+        "d110",
+        "d113",
+        "d704",
+        "d115",
+        "d114"
+      ],
+      "visible": [
+        "d103",
+        "d101",
+        "d105",
+        "d106"
+      ],
+      "opened": [
+        "d103",
+        "d105"
+      ],
+      "answer": "Not recorded.",
+      "citations": []
+    },
+    {
+      "topic": "fen recordings",
+      "question": "How long, in seconds, was the east hide reel's gap?",
+      "step": 5,
+      "at": "2026-01-30T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d406",
+          "freshDays": 273
+        },
+        {
+          "id": "d402",
+          "freshDays": 306,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d401",
+          "freshDays": 25,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d403",
+          "freshDays": 8
+        },
+        {
+          "id": "d404",
+          "freshDays": 110
+        },
+        {
+          "id": "d405",
+          "freshDays": 225
+        },
+        {
+          "id": "d506",
+          "freshDays": 149
+        },
+        {
+          "id": "d203",
+          "freshDays": 136
+        },
+        {
+          "id": "d312",
+          "freshDays": 145
+        },
+        {
+          "id": "d602",
+          "freshDays": 443
+        },
+        {
+          "id": "d315",
+          "freshDays": 59
+        },
+        {
+          "id": "d501",
+          "freshDays": 92
+        }
+      ],
+      "baseline": [
+        "d406",
+        "d402",
+        "d401",
+        "d403",
+        "d404",
+        "d405",
+        "d506",
+        "d203",
+        "d312",
+        "d602",
+        "d315",
+        "d501"
+      ],
+      "gated": [
+        "d406",
+        "d402",
+        "d401",
+        "d403",
+        "d404",
+        "d405",
+        "d506",
+        "d203",
+        "d312",
+        "d602",
+        "d315",
+        "d501"
+      ],
+      "visible": [
+        "d406",
+        "d402",
+        "d401",
+        "d403"
+      ],
+      "opened": [
+        "d406",
+        "d401"
+      ],
+      "answer": "Not recorded.",
+      "citations": []
+    },
+    {
+      "topic": "aster exchange",
+      "question": "What weight of returned contents earns one swap credit?",
+      "step": 5,
+      "at": "2026-01-30T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d603",
+          "freshDays": 161,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d604",
+          "freshDays": 11,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d606",
+          "freshDays": 37
+        },
+        {
+          "id": "d705",
+          "freshDays": 530
+        },
+        {
+          "id": "d602",
+          "freshDays": 443
+        },
+        {
+          "id": "d605",
+          "freshDays": 9
+        },
+        {
+          "id": "d601",
+          "freshDays": 40
+        },
+        {
+          "id": "d105",
+          "freshDays": 218
+        },
+        {
+          "id": "d706",
+          "freshDays": 267
+        },
+        {
+          "id": "d704",
+          "freshDays": 268
+        },
+        {
+          "id": "d306",
+          "freshDays": 58
+        },
+        {
+          "id": "d805",
+          "freshDays": 184
+        }
+      ],
+      "baseline": [
+        "d603",
+        "d604",
+        "d606",
+        "d705",
+        "d602",
+        "d605",
+        "d601",
+        "d105",
+        "d706",
+        "d704",
+        "d306",
+        "d805"
+      ],
+      "gated": [
+        "d603",
+        "d604",
+        "d606",
+        "d705",
+        "d602",
+        "d605",
+        "d601",
+        "d105",
+        "d706",
+        "d704",
+        "d306",
+        "d805"
+      ],
+      "visible": [
+        "d603",
+        "d604",
+        "d606",
+        "d705"
+      ],
+      "opened": [
+        "d604",
+        "d606"
+      ],
+      "answer": "Not recorded.",
+      "citations": []
+    },
+    {
+      "topic": "bell railway",
+      "question": "On what calendar date did the no-flag rule take effect?",
+      "step": 5,
+      "at": "2026-01-30T00:00:00.000Z",
+      "signal": "neutral",
+      "history": [
+        {
+          "id": "d110",
+          "freshDays": 343,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d111",
+          "freshDays": 12,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d113",
+          "freshDays": 8
+        },
+        {
+          "id": "d115",
+          "freshDays": 105
+        },
+        {
+          "id": "d114",
+          "freshDays": 165
+        },
+        {
+          "id": "d103",
+          "freshDays": 19,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d101",
+          "freshDays": 275,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d401",
+          "freshDays": 25,
+          "citations": 1,
+          "citedDays": 8,
+          "accesses": 1,
+          "accessedDays": 8
+        },
+        {
+          "id": "d402",
+          "freshDays": 306,
+          "citations": 3,
+          "citedDays": 5,
+          "accesses": 3,
+          "accessedDays": 5
+        },
+        {
+          "id": "d112",
+          "freshDays": 103
+        },
+        {
+          "id": "d104",
+          "freshDays": 102
+        },
+        {
+          "id": "d406",
+          "freshDays": 273
+        }
+      ],
+      "baseline": [
+        "d110",
+        "d111",
+        "d113",
+        "d115",
+        "d114",
+        "d103",
+        "d101",
+        "d401",
+        "d402",
+        "d112",
+        "d104",
+        "d406"
+      ],
+      "gated": [
+        "d110",
+        "d111",
+        "d113",
+        "d115",
+        "d114",
+        "d103",
+        "d101",
+        "d401",
+        "d402",
+        "d112",
+        "d104",
+        "d406"
+      ],
+      "visible": [
+        "d110",
+        "d111",
+        "d113",
+        "d115"
+      ],
+      "opened": [
+        "d111",
+        "d115"
+      ],
+      "answer": "Not recorded.",
+      "citations": []
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { documents } from '../dataset';
@@ -98,7 +98,7 @@ async function createLane(storage: Storage, lane: Lane, pools: Pools, out: strin
       if (cited.length && await storage.recordCitations(cited.map(nodeId), r.at) !== cited.length) { throw new Error('Citation not recorded'); }
       rows.push({ ...r, answer, citations: cited });
     }
-    await writeFile(out, JSON.stringify({lane,rows}, null, 2) + '\n');
+    await writeFile(out, JSON.stringify({lane,rows}, null, 2) + '\n', { flag: step === 1 ? 'wx' : 'w' });
     step++;
     round = step <= 5 ? await buildRound(step) : [];
     return next();
@@ -118,5 +118,5 @@ else if (command === 'serve' && file && output && (lane === 'A' || lane === 'B' 
     try { return Response.json(await handle(req)); } catch (error) { return Response.json({error:String(error)}, {status:400}); }
   }});
   console.log(server.url.href);
-  process.on('SIGTERM', async () => { await server.stop(); await storage.close(); process.exit(0); });
+  process.on('SIGTERM', async () => { await server.stop(); await storage.close(); await rm(root, { recursive: true, force: true }); process.exit(0); });
 } else { throw new Error('prepare NEW_POOL | serve POOL A|B|C OUTPUT_DIR'); }

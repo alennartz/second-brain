@@ -16,6 +16,7 @@ run.local.sh
 # Test scenario output artifacts
 test_*.json
 test_*_output.txt
+/experiments/progress/*-run.log
 server.log
 deploy/deploy.env
 .env.mobile.local

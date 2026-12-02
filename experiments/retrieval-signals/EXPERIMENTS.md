@@ -33,7 +33,7 @@ The fixed router is the published `querySignal`. No new keywords or thresholds a
 
 | ID | One policy change | Hypothesis and target | Status |
 |---|---|---|---|
-| E001 | Enable binary citation history on explicit reuse only (+1.5 if ever cited). | A past citation is evidence of reuse. A one-time source deserves as much eligibility as a popular one. Increase reuse MRR. | Kept on selection |
+| E001 | Enable binary citation history on explicit reuse only (+1.5 if ever cited). | A past citation is evidence of reuse. A one-time source deserves as much eligibility as a popular one. Increase reuse MRR. | Passed selection, rejected on confirmation |
 | E002 | Select capped citation frequency instead of the current reuse transform: +1.5 × min(1, log2(1+n)/4). | Repeated support distinguishes previously cited near matches. Improve reuse beyond the current reference. | Rejected |
 | E003 | Enable time-decayed access on explicit resume only: +1.5 × 2^(-days/7). | Last read can identify a work-in-progress better than text alone. Improve resume without rewarding incidental opens on controls. | Rejected |
 | E004 | Enable relative freshness on explicit current only: swap adjacent candidates if the lower result is ≥90 days newer. Scan from the top and skip both after a swap. | A large vintage gap matters more than a small difference between a draft and a signed decision. Improve current-state rank with no general age penalty. | Rejected |
@@ -50,4 +50,30 @@ Apply each to the last selection winner. Stop after the queue or an independentl
 
 **E004 — rejected.** Large vintage-gap swaps (`1ad17ad2dd62`) changed three rankings per engine. Each gained one correct first-ranked result on current questions. Target MRR reached 0.8194 / 0.8343, +0.0139 on each engine (both intervals 0 to +0.0417). No new trap or control loss. Improvement did not meet the minimum effect. Repeats and restored E001 scores matched exactly.
 
-**Freeze:** queue exhausted. Only E001, digest `f4df3a37fdd4`, advances to independent confirmation. No changes to policy or gates after this point.
+**Freeze:** queue exhausted. Only E001, digest `f4df3a37fdd4`, advances to independent confirmation. No changes to the tested policy or gates before confirmation.
+
+### Independent confirmation: no candidate qualifies
+
+The blind author supplied 90 articles and 60 questions on 15 new topics (15 per slice). The author saw neither old questions nor policies. Fixture SHA-256: `b377c5f8f869b5d55c43d5959ee9662e6d88f3557ddb6acdae143bcb398f5a73`. Dataset commit: `fcb22ef`. All three policies used the same frozen pool per retriever. One of 45 target answers was outside each retriever's pool.
+
+| Target metric (45 questions) | Hybrid | BM25 |
+|---|---:|---:|
+| Original / restored MRR@5 | 0.8600 | 0.7619 |
+| E001 MRR@5 | 0.8489 | 0.7507 |
+| Paired delta, 95% interval | −0.0111 [−0.0333, 0] | −0.0111 [−0.0333, 0] |
+| Correct first: original → E001 | 35 → 34 | 31 → 30 |
+| New named first-place traps | 1 | 0 |
+| Controls losing rank credit | 0 | 0 |
+| Published `gated` MRR@5 (diagnostic only) | 0.8081 | 0.6878 |
+
+**Why selection did not transfer.** Only 1 of 15 source-reuse questions activated the citation signal. Twelve routed to neutral and two to last-read. On the one active question (`a0939c20`), text retrieval already ranked the correct article first on both engines. The lookout inventory credited a mapper's postcard method. That article had no recorded citations. On hybrid, E001 promoted a gazetteer with 180 citations that supplied spellings, not the method. This is missing history, not evidence against the source. Lexical retrieval promoted a different wrong article. Neither engine had a gold-rank win. The old `gated` comparator introduced three hybrid traps and one lexical trap. No confirmatory policy lost control MRR. Byte-identical repeats rule out replay noise, not sampling uncertainty.
+
+**Decision:** do not change production defaults. E001 failed both effect thresholds and the hybrid trap veto. Restored the experimental policy to identity (`a89fb41`); rankings match the original order on both panels and both retrievers. The original benchmark's diagnostic policies remain available. No service or database was changed. Kept assets: preregistration `a11cbf1`, paired runner `0eaf701`, comparison test `bda34fd`, confirmation panel `fcb22ef`, and frozen pools beside this log. E001's code remains reproducible at `bef587d`. Raw per-query A/B files from this run are outside git in `/tmp/sb-rank-campaign.8Ec4D6/`.
+
+### Next campaign, not part of this result
+
+1. **Context-specific citation evidence.** Compare a citation tied to the named project or answer with the global counter. First verify that such provenance exists or can be collected with consent. Global popularity cannot identify what a project cited.
+2. **Separate routing from ranking.** On a new labeled panel, measure intent coverage and false activations. Compare explicit caller-provided intent with inferred intent at the same rank budget. Do not add keywords from this confirmation panel.
+3. **Broaden evidence beyond synthetic questions.** Have users judge conflicting sources on authorized, de-identified recall examples before seeing either ranking. Keep unseen users or projects for the final test. Do not tune and reconfirm on these 15 topics.
+
+To reproduce the failed policy, use a detached checkout at `fcb22ef` and the two `confirmation-*.json` pool files from this checkout. From that detached checkout, run the `score` and `compare` commands above with absolute paths to the fixture and pools. At current HEAD, `score` without an override returns the restored reference.

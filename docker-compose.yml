@@ -8,12 +8,6 @@ services:
       BRAIN_DB_PATH: /data/brain.surreal
     volumes:
       - brain-data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 15s
 
   server-test:
     build: .
@@ -24,12 +18,6 @@ services:
       BRAIN_DB_PATH: /data/brain-test.surreal
     volumes:
       - test-brain-data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 15s
     profiles:
       - test
 
@@ -42,12 +30,6 @@ services:
       BRAIN_DB_PATH: /data/brain.surreal
     volumes:
       - mobile-brain-data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 15s
     profiles:
       - mobile
 

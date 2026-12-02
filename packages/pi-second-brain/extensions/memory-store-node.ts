@@ -1,12 +1,12 @@
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import type { Static } from "@earendil-works/pi-schema";
-import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
+import { bindExtensionKnowledge } from "../lib/bridge.ts";
 import { prepareToolArguments } from "../lib/graph.ts";
 import { storeNodeInput, storeNodeOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
-  registerBridgeSettings(pi);
+  const scopedKnowledge = bindExtensionKnowledge(pi);
   pi.registerTool(defineTool({
     name: "memory_store_node",
     label: "Store Node",

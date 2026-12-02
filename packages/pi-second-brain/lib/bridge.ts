@@ -1,26 +1,33 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { resolve } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Embedder } from "../../../src/embeddings/embedder.ts";
 import type { Storage } from "../../../src/storage/storage.ts";
 import { parseSecondBrainConfig, resolveSecret } from './config.ts';
-import type { RawSecondBrainConfig } from './config.ts';
+import type { RawSecondBrainConfig, SecondBrainConfig } from './config.ts';
 import { bindKnowledge, cancellableStorage } from './graph.ts';
 import type { KnowledgeContext, KnowledgeFunctions } from './graph.ts';
-import type { JsonObject } from "../../../src/core/json.ts";
 
+type Resources = { storage: Storage; embedder: Embedder };
+type SharedDatabase = {
+  path: string;
+  embedding: string;
+  resources: Promise<Resources>;
+  users: number;
+  closing?: Promise<void>;
+};
 type BridgeState = {
   storage?: Storage;
   config?: RawSecondBrainConfig;
-  settings?: () => JsonObject;
-  selfCreated?: Storage;
-  selfCreatedEmbedder?: Embedder;
-  init?: Promise<Storage>;
+  databases?: Map<string, SharedDatabase>;
+  loading?: ReturnType<typeof loadFactories>;
   context?: AsyncLocalStorage<KnowledgeContext>;
 };
 
 declare global {
   var __secondBrain: BridgeState | undefined;
 }
-/** One bridge per process, shared by every loaded copy of this module. */
+/** Pi can load separate copies of this module for different extension files. */
 function state(): BridgeState {
   return globalThis.__secondBrain ??= {};
 }
@@ -37,36 +44,24 @@ export function injectSecondBrainConfig(config: RawSecondBrainConfig): void {
   state().config = config;
 }
 
-function settingsReader(source: unknown): () => JsonObject {
-  if (!source || typeof source !== "object") {return () => ({});}
-  const read = (source as { getSettings?: () => JsonObject }).getSettings;
-  return typeof read === "function" ? () => read.call(source) : () => ({});
-}
-
-export function registerBridgeSettings(source: unknown): void {
-  state().settings = settingsReader(source);
-}
-
 export function withKnowledgeContext<T>(context: KnowledgeContext, operation: () => Promise<T>): Promise<T> {
   return contextStore().run(context, operation);
 }
 
-async function initStorage(rawConfig: RawSecondBrainConfig): Promise<Storage> {
-  const config = parseSecondBrainConfig(rawConfig);
-  const [{ createEmbeddedStorage }, { createConfiguredEmbedder }] = await Promise.all([
+function loadFactories() {
+  return Promise.all([
     import("../../../src/storage/embedded.ts"),
     import("../../../src/embeddings/factory.ts"),
   ]);
+}
+
+async function openDatabase(config: SecondBrainConfig): Promise<Resources> {
+  // Concurrent jiti imports from different extensions can see partially loaded dependencies.
+  const bridge = state();
+  const loading = bridge.loading ??= loadFactories().finally(() => { bridge.loading = undefined; });
+  const [{ createEmbeddedStorage }, { createConfiguredEmbedder }] = await loading;
   const apiKey = config.embedding.apiKey ? resolveSecret(config.embedding.apiKey) : undefined;
-  const embedder = createConfiguredEmbedder({
-    model: config.embedding.model,
-    dimensions: config.embedding.dimensions,
-    cacheDir: config.embedding.cacheDir,
-    apiKey,
-    baseUrl: config.embedding.baseUrl,
-    endpointFile: config.embedding.endpointFile,
-    apiKeyFile: config.embedding.apiKeyFile,
-  });
+  const embedder = createConfiguredEmbedder({ ...config.embedding, apiKey });
   const storage = createEmbeddedStorage({ dbPath: config.dbPath, embeddingDimensions: config.embedding.dimensions, embedder });
   try {
     await storage.init();
@@ -75,38 +70,81 @@ async function initStorage(rawConfig: RawSecondBrainConfig): Promise<Storage> {
     await embedder.close?.().catch(() => undefined);
     throw error;
   }
-  state().selfCreatedEmbedder = embedder;
-  return storage;
+  return { storage, embedder };
 }
 
-async function resolveStorage(): Promise<Storage> {
-  const bridge = state();
-  if (bridge.storage) {return bridge.storage;}
-  if (bridge.config) {return bridge.init ??= initStorage(bridge.config).then(storage => bridge.selfCreated = storage);}
-  const settings = bridge.settings?.();
-  const raw = settings?.secondBrain;
-  if (raw) {return bridge.init ??= initStorage(parseSecondBrainConfig(raw)).then(storage => bridge.selfCreated = storage);}
+function extensionConfig(pi: ExtensionAPI): SecondBrainConfig {
+  const config = state().config;
+  if (config) {return parseSecondBrainConfig(config);}
+  const settings = pi.getSettings?.();
+  if (settings && "secondBrain" in settings) {return parseSecondBrainConfig(settings.secondBrain);}
   throw new Error("Second Brain tools are not configured: inject a storage instance, inject configuration, or set the secondBrain key in Pi settings");
 }
 
-export async function scopedKnowledge(signal: AbortSignal | undefined): Promise<KnowledgeFunctions> {
-  const scope = signal ?? new AbortController().signal;
-  scope.throwIfAborted();
-  const storage = await resolveStorage();
-  scope.throwIfAborted();
-  return bindKnowledge(cancellableStorage(storage, scope), contextStore().getStore());
+function acquireDatabase(config: SecondBrainConfig): SharedDatabase {
+  const path = resolve(config.dbPath);
+  const databases = state().databases ??= new Map<string, SharedDatabase>();
+  const current = databases.get(path);
+  const embedding = JSON.stringify(config.embedding);
+  if (current && !current.closing) {
+    if (current.embedding !== embedding) {throw new Error(`Conflicting secondBrain embedding settings for ${path}`);}
+    current.users++;
+    return current;
+  }
+  const resources = Promise.resolve(current?.closing).then(() => openDatabase({ ...config, dbPath: path }));
+  const database = { path, embedding, resources, users: 1 };
+  databases.set(path, database);
+  return database;
 }
 
-export async function closeBridgedStorage(): Promise<void> {
-  const bridge = state();
-  const storage = bridge.selfCreated;
-  const embedder = bridge.selfCreatedEmbedder;
-  bridge.selfCreated = undefined;
-  bridge.selfCreatedEmbedder = undefined;
-  bridge.init = undefined;
+async function releaseDatabase(database: SharedDatabase): Promise<void> {
+  if (--database.users > 0) {return;}
+  database.closing = database.resources.then(async ({ storage, embedder }) => {
+    try {
+      await storage.close();
+    } finally {
+      await embedder.close?.();
+    }
+  }, () => undefined); // A failed open already cleaned up its resources.
   try {
-    if (storage) {await storage.close();}
+    await database.closing;
   } finally {
-    await embedder?.close?.();
+    const databases = state().databases;
+    if (databases?.get(database.path) === database) {databases.delete(database.path);}
   }
+}
+
+export function bindExtensionKnowledge(pi: ExtensionAPI) {
+  let lease: SharedDatabase | undefined;
+  let closed = false;
+  pi.on("session_shutdown", async () => {
+    closed = true;
+    if (lease) {
+      const database = lease;
+      lease = undefined;
+      await releaseDatabase(database);
+    }
+  });
+
+  return async (signal: AbortSignal | undefined): Promise<KnowledgeFunctions> => {
+    const scope = signal ?? new AbortController().signal;
+    scope.throwIfAborted();
+    if (closed) {throw new Error("Second Brain extension has shut down");}
+    let storage = state().storage;
+    if (!storage) {
+      const database = lease ??= acquireDatabase(extensionConfig(pi));
+      try {
+        storage = (await database.resources).storage;
+      } catch (error) {
+        if (lease === database) {
+          lease = undefined;
+          await releaseDatabase(database);
+        }
+        throw error;
+      }
+      if (closed) {throw new Error("Second Brain extension has shut down");}
+    }
+    scope.throwIfAborted();
+    return bindKnowledge(cancellableStorage(storage, scope), contextStore().getStore());
+  };
 }

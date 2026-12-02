@@ -4,11 +4,11 @@ import type { Static } from "@earendil-works/pi-schema";
 import { InvalidInputError } from "../../../src/core/types.ts";
 import { consoleLogger } from "../../../src/core/logger.ts";
 import { createCitationTurnRecorder } from "../lib/citation-turn.ts";
-import { registerBridgeSettings, scopedKnowledge } from "../lib/bridge.ts";
+import { bindExtensionKnowledge } from "../lib/bridge.ts";
 import { recordCitationsInput, recordCitationsOutput, check } from "../lib/schemas.ts";
 
 export default function (pi: ExtensionAPI) {
-  registerBridgeSettings(pi);
+  const scopedKnowledge = bindExtensionKnowledge(pi);
   const citations = createCitationTurnRecorder();
   pi.on("session_start", () => citations.reset());
   pi.on("turn_start", event => citations.startTurn(event.turnIndex));

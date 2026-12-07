@@ -114,8 +114,9 @@ Ships the knowledge tools as a pi package: one idiomatic extension file per tool
 **Files:** `packages/pi-second-brain/**`, `tests/knowledge.test.ts`, `tests/knowledge-schemas.test.ts`
 
 The `pimote/` entry point reads session archives and queues private memory forks
-by workspace. Pi package resolution and effective database settings determine
-eligibility. Forks load only the shipped Second Brain tools and helpers.
+by workspace. Pi resolves workspace packages and any extra extension paths from
+the host. Resolved tools and effective database settings determine eligibility.
+Forks load only the shipped Second Brain tools and helpers.
 
 ### Agent runtime (`src/agent-runtime/`)
 

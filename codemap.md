@@ -113,6 +113,10 @@ Ships the knowledge tools as a pi package: one idiomatic extension file per tool
 
 **Files:** `packages/pi-second-brain/**`, `tests/knowledge.test.ts`, `tests/knowledge-schemas.test.ts`
 
+The `pimote/` entry point reads session archives and queues private memory forks
+by workspace. Pi package resolution and effective database settings determine
+eligibility. Forks load only the shipped Second Brain tools and helpers.
+
 ### Agent runtime (`src/agent-runtime/`)
 
 Adapts Pi AgentSession to isolated, request-scoped workflow runs.
@@ -176,9 +180,9 @@ Provides Wiki reading, offline-first Capture, saved Answer snapshots, named Brai
 `Dockerfile` builds a Bun production image and copies `packages/` beside `src/`.
 `docker-compose.yml` provides server, test, and isolated mobile profiles with separate
 database volumes. `tools/mobile/` owns the pinned Flutter toolchain.
-`deploy/pi-package.sh` publishes a standalone release for persona workspaces. They
-opt into the deployed package through their local settings. The
-server registers the package through `BRAIN_PI_TOOLS_PACKAGE` and
+`deploy/pi-package.sh` publishes a versioned Pi release and registers its Pimote
+archive listener. Workspaces opt into the package through their local settings.
+The server registers the package through `BRAIN_PI_TOOLS_PACKAGE` and
 `DefaultResourceLoader` extension paths.
 
 ### Manual Test Tools (`tools/manual-test/`)

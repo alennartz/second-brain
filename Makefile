@@ -134,7 +134,7 @@ deploy: ## Build and install the local image and systemd user service
 	bash deploy/update.sh
 
 .PHONY: deploy-pi-package
-deploy-pi-package: ## Publish a versioned standalone package for Pi personas
+deploy-pi-package: ## Publish the Pi package and install its Pimote archive listener
 	bash deploy/pi-package.sh
 
 .PHONY: deploy-backup

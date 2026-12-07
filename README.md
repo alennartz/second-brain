@@ -30,29 +30,51 @@ The server opens or creates a SurrealKV database at `BRAIN_DB_PATH`. It does not
 support database files from the former Python server. The Docker image uses the
 Pi model and settings files in `config/pi`, not the host's `~/.pi/agent` directory.
 
-### Direct memory for a Pi persona
+### Direct memory for a Pi workspace
 
 Run `make deploy-pi-package` from the checkout. It publishes the committed `HEAD`
 with locked production dependencies under `${XDG_DATA_HOME:-$HOME/.local/share}/second-brain/pi/releases/`.
-Only a successful publish changes the `current` symlink. Working-tree edits do not reach personas.
+Only a successful publish changes the `current` symlink. Working-tree edits do not reach workspaces.
 
-Add the following entries to the persona's `.pi/settings.json`. Use the package path
-printed by the deploy command and an absolute path to the persona's own database.
+Add these entries to the workspace's `.pi/settings.json`. Use the package path
+printed by the deploy command and an absolute path to the workspace's database.
 
 ```json
 {
   "packages": ["/home/USER/.local/share/second-brain/pi/current/packages/pi-second-brain"],
   "secondBrain": {
-    "dbPath": "/path/to/persona/.pi/private/brain.surreal"
+    "dbPath": "/path/to/workspace/.pi/private/brain.surreal"
   }
 }
 ```
 
-Use a separate database directory for each persona. Keep `.pi/private/` out of Git.
-The persona uses the package's `memory` skill and direct `memory_*` tools.
-The default embedder runs locally. No Second Brain server is required.
-Leave the package out of global settings and ordinary workspaces. Reload or reopen existing
-Pi sessions after a release. `make deploy` updates the separate Docker service.
+Use a separate database directory for each workspace. Keep `.pi/private/` out of Git.
+The package adds the `memory` skill and direct `memory_*` tools. The default
+embedder runs locally. No Second Brain server is required. Keep the package local
+to each workspace to limit where its tools load. Reload or reopen existing Pi
+sessions after a release. `make deploy` updates the separate Docker service.
+
+#### Capture memory on archive in Pimote
+
+`make deploy-pi-package` also installs the Pimote listener. Run `/reload` in
+Pimote after publishing. Keep `pi-parse` on the Pimote service's `PATH`.
+
+When you archive a session, the listener checks the workspace's Pi settings.
+It runs only when Pi can resolve enabled Second Brain tools and a database path.
+It follows Pi's saved trust settings and does not install missing packages.
+The capture runs in a separate fork with only Second Brain tools and helpers.
+It uses the tools from the published release, not the workspace's package copy.
+Ordinary closes, idle reaping, and earlier archives do not trigger capture.
+
+To migrate from the standalone listener, move `~/.config/pimote/extensions/archive-memory/`
+out of `extensions/` before deploying. If you set a model override, copy its
+`config.json` to `~/.config/pimote/archive-memory.json`. The override accepts a
+`model` (`provider/model`) and a `thinkingLevel`. Both fields are optional.
+
+Look for `[archive-memory]` in `journalctl --user -u pimote.service`. Forks live in
+`${XDG_STATE_HOME:-$HOME/.local/state}/pimote/archive-memory/runs/`. They do not
+change the source session. Run `node --test packages/pi-second-brain/pimote/archive-memory.integration.mjs`
+to check archive capture without a live model or database.
 
 ### Upgrade to articles
 

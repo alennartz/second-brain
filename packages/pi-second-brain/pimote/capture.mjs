@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pi from '@earendil-works/pi-coding-agent';
 import { obj } from '@earendil-works/pi-schema';
@@ -125,9 +125,12 @@ function openWorkspaceSettings(cwd, agentDir) {
   return settings;
 }
 
-async function hasSecondBrainTools(cwd, agentDir, settingsManager) {
+async function hasSecondBrainTools(cwd, agentDir, settingsManager, additionalExtensionPaths) {
   const packages = new pi.DefaultPackageManager({ cwd, agentDir, settingsManager });
-  const { extensions } = await packages.resolve(async () => 'skip');
+  const configured = await packages.resolve(async () => 'skip');
+  const localPaths = additionalExtensionPaths.filter(isAbsolute);
+  const additional = localPaths.length ? await packages.resolveExtensionSources(localPaths, { temporary: true }) : null;
+  const extensions = [...configured.extensions, ...(additional?.extensions ?? [])];
   const roots = new Set(extensions.filter(({ enabled, metadata, path }) =>
     enabled && metadata.packageRoot && memoryExtensions.includes(relative(metadata.packageRoot, path))
   ).map(({ metadata }) => metadata.packageRoot));
@@ -148,7 +151,9 @@ export async function captureMemory(archive, options = {}) {
   const workspace = openWorkspaceSettings(cwd, agentDir);
   const { defaultProvider, defaultModel, secondBrain: config } = workspace.getSettings();
   if (typeof config?.dbPath !== 'string' || !config.dbPath.trim()) return 'skipped: no Second Brain database configured';
-  if (!await hasSecondBrainTools(cwd, agentDir, workspace)) return 'skipped: Second Brain tools are not enabled';
+  if (!await hasSecondBrainTools(cwd, agentDir, workspace, options.additionalExtensionPaths ?? [])) {
+    return 'skipped: Second Brain tools are not enabled';
+  }
 
   const { forkPath, runDir } = await saveFork(archive, options.forksDir ?? forksDir);
   options.onForkCreated?.(forkPath);

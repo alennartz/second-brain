@@ -59,8 +59,14 @@ sessions after a release. `make deploy` updates the separate Docker service.
 `make deploy-pi-package` also installs the Pimote listener. Run `/reload` in
 Pimote after publishing. Keep `pi-parse` on the Pimote service's `PATH`.
 
-When you archive a session, the listener checks the workspace's Pi settings.
-It runs only when Pi can resolve enabled Second Brain tools and a database path.
+To enable Second Brain in all Pimote persona sessions, add the installed package
+path to `personaExtensions` in `~/.config/pimote/config.json`. Keep each
+workspace's `secondBrain.dbPath`. You do not need a `packages` entry in those
+workspaces unless you also use Second Brain from standalone Pi.
+
+When you archive a session, the listener checks both the workspace's Pi settings
+and any extra paths the Pimote SDK supplies for that workspace. It runs only
+when Pi can resolve enabled Second Brain tools and a database path.
 It follows Pi's saved trust settings and does not install missing packages.
 The capture runs in a separate fork with only Second Brain tools and helpers.
 It uses the tools from the published release, not the workspace's package copy.

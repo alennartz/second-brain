@@ -67,7 +67,9 @@ export default function archiveMemory(context, { capture = captureMemory, log = 
     const previous = folderRuns.get(cwd) ?? Promise.resolve();
     const run = previous.then(async () => {
       const source = JSON.stringify(archive.source);
+      const additionalExtensionPaths = await context.sessions?.additionalExtensionPaths(cwd);
       const outcome = await capture(archive, {
+        additionalExtensionPaths,
         onForkCreated: path => log.info(`${logPrefix} ${source}: fork ${JSON.stringify(path)}`),
       });
       log.info(`${logPrefix} ${source}: ${outcome}`);

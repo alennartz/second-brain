@@ -30,10 +30,12 @@ async function fixture(t) {
   return { cwd, save };
 }
 
-function subscribe(capture) {
+function subscribe(capture, additionalExtensionPaths) {
   const events = {};
   const warnings = [];
-  archiveMemory({ on: (name, handler) => { events[name] = handler; } }, {
+  const context = { on: (name, handler) => { events[name] = handler; } };
+  if (additionalExtensionPaths) context.sessions = { additionalExtensionPaths };
+  archiveMemory(context, {
     capture,
     log: { info() {}, warn: warning => warnings.push(warning) },
   });
@@ -44,7 +46,12 @@ test('reads an archive from a code workspace without changing the source', async
   const { cwd, save } = await fixture(t);
   const { filePath, data } = await save('code-session');
   const jobs = [];
-  const { archive, shutdown, warnings } = subscribe(job => jobs.push(job));
+  const extensionPath = join(cwd, 'second-brain');
+  const paths = [];
+  const { archive, shutdown, warnings } = subscribe((job, options) => {
+    jobs.push(job);
+    paths.push(...options.additionalExtensionPaths);
+  }, async workspace => workspace === cwd ? [extensionPath] : []);
 
   void archive(filePath);
   await shutdown();
@@ -52,6 +59,7 @@ test('reads an archive from a code workspace without changing the source', async
   assert.deepEqual(jobs.map(job => job.source), ['code-session']);
   assert.equal(jobs[0].cwd, cwd);
   assert.equal(jobs[0].transcriptPath, filePath);
+  assert.deepEqual(paths, [extensionPath]);
   assert.match(jobs[0].transcript, /requires a rollback window/);
   assert.equal(await readFile(filePath, 'utf8'), data);
   assert.deepEqual(warnings, []);
@@ -181,8 +189,8 @@ test('offline archive fork', async t => {
 
   const forksDir = join(cwd, 'archive-runs');
   const forkPaths = [];
-  const capture = () => captureMemory({ cwd, transcript: data, transcriptPath: filePath }, {
-    agentDir, memoryPackage, configPath, forksDir, onForkCreated: path => forkPaths.push(path),
+  const capture = (options = {}) => captureMemory({ cwd, transcript: data, transcriptPath: filePath }, {
+    agentDir, memoryPackage, configPath, forksDir, onForkCreated: path => forkPaths.push(path), ...options,
   });
   const parseFork = async path => {
     const { stdout } = await promisify(execFile)('pi-parse', ['filter', path]);
@@ -206,8 +214,9 @@ test('offline archive fork', async t => {
     await trust(true);
   });
 
-  await t.test('runs the shipped tools, not the workspace copy, and keeps memory guidance available', async () => {
-    assert.equal(await capture(), 'completed');
+  await t.test('resolves host-added tools but runs only the shipped tools and guidance', async () => {
+    await configure([]);
+    assert.equal(await capture({ additionalExtensionPaths: [join(cwd, 'current-memory')] }), 'completed');
     assert.equal(requests[0].model, 'archived-model');
     assert.equal(await readFile(toolRuns, 'utf8'), `memory-merge-nodes:${dbPath}`);
     const initialTools = [...active.map(name => name.replaceAll('-', '_')), 'memory_read_skill', 'tool_search'];
@@ -236,7 +245,8 @@ test('offline archive fork', async t => {
     assert.equal(await readFile(filePath, 'utf8'), data);
   });
 
-  await t.test('uses the configured model and thinking level', async () => {
+  await t.test('uses the configured model and thinking level with a project package', async () => {
+    await configure([source]);
     await writeFile(configPath, JSON.stringify({ model: 'test-provider/configured-model', thinkingLevel: 'high' }));
     assert.equal(await capture(), 'completed');
     assert.equal(requests.at(-1).model, 'configured-model');
